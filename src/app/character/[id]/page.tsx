@@ -20,7 +20,7 @@ export default function CharacterDetailPage() {
       <Link href="/characters" className="text-sm text-[#A78BFA] font-bold">← All characters</Link>
       <div className="glass rounded-2xl p-6 md:p-8 mt-4">
         <div className="flex flex-col sm:flex-row gap-5">
-          <Avatar name={c.name} color={color} size={110} />
+          <Avatar name={c.name} color={color} size={160} image={c.image} />
           <div>
             <h1 className="text-3xl font-black">{c.name}</h1>
             <p className="mt-1" style={{ color }}>{universeName(c.universe)} · {c.form} form</p>

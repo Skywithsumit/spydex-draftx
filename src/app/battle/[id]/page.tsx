@@ -17,7 +17,7 @@ function TeamCol({ title, ids, winner }: { title: string; ids: string[]; winner:
     <div className={`glass rounded-2xl p-5 flex-1 ${winner ? "border-[#F59E0B]/60" : ""}`}>
       <h3 className="font-black flex items-center gap-2">{title} {winner && <Crown size={18} className="text-[#F59E0B]" />}</h3>
       <div className="space-y-3 mt-4">{ids.map((id) => { const c = allCharacters().find((x) => x.id === id); if (!c) return null; return (
-        <div key={id} className="flex items-center gap-3"><Avatar name={c.name} color="#8B5CF6" size={44} /><div className="min-w-0"><div className="font-bold text-sm truncate">{c.name}</div><div className="text-xs text-[#9CA3AF]">{c.form}</div></div><span className="ml-auto font-black gradient-text">{overallRating(c.stats)}</span></div>
+        <div key={id} className="flex items-center gap-3"><Avatar name={c.name} color="#8B5CF6" size={44} image={c.image} /><div className="min-w-0"><div className="font-bold text-sm truncate">{c.name}</div><div className="text-xs text-[#9CA3AF]">{c.form}</div></div><span className="ml-auto font-black gradient-text">{overallRating(c.stats)}</span></div>
       ); })}</div>
     </div>
   );

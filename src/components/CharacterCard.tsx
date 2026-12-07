@@ -4,8 +4,13 @@ import type { Character } from "@/lib/data";
 import { ratingOf, universeName, universeColor } from "@/lib/data";
 import { ratingTier } from "@/lib/rating";
 
-export function Avatar({ name, color, size = 56 }: { name: string; color: string; size?: number }) {
+import Image from "next/image";
+
+export function Avatar({ name, color, size = 56, image }: { name: string; color: string; size?: number; image?: string }) {
   const initials = name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase();
+  if (image) {
+    return <Image src={image} alt={name} width={size} height={size} className="rounded-2xl object-cover shrink-0" style={{ width: size, height: size }} />;
+  }
   return (
     <div className="rounded-2xl flex items-center justify-center font-black shrink-0" style={{ width: size, height: size, background: `linear-gradient(135deg, ${color}, #8B5CF6)`, fontSize: size * 0.32 }}>{initials}</div>
   );
@@ -26,7 +31,7 @@ export default function CharacterCard({ c, onPick, disabled, picked }: { c: Char
   return (
     <motion.div layout whileHover={{ y: -4 }} className={`glass rounded-2xl p-4 card-hover ${picked ? "opacity-40 grayscale" : ""}`}>
       <div className="flex items-start gap-3">
-        <Avatar name={c.name} color={color} />
+        <Avatar name={c.name} color={color} image={c.image} />
         <div className="min-w-0">
           <div className="font-bold leading-tight truncate">{c.name}</div>
           <div className="text-xs mt-0.5" style={{ color }}>{universeName(c.universe)} · {c.form}</div>

@@ -8,6 +8,8 @@ export interface Universe { id: string; name: string; color: string; tagline: st
 export interface Character {
   id: string; name: string; universe: string; form: string; description: string;
   stats: Stats; abilities: string[]; strengths: string[]; weaknesses: string[];
+  /** Original AI portrait at /public/characters/<id>.jpg (see data.ts header). */
+  image?: string;
 }
 
 export const UNIVERSES: Universe[] = [
@@ -90,8 +92,18 @@ const ROWS: Row[] = [
   ["gray", "Gray Fullbuster", "fairy-tail", "Base", "The Ice-Make mage of Fairy Tail.", 86, 84, 84, 90, 86, 86, "Ice-Make, Devil Slayer Magic, Ice Shell", "Creative ice constructs", "Emotional triggers"],
 ];
 
+/** Characters that have a generated portrait in /public/characters/.
+ * The rest keep the gradient-initial avatar until their portrait is made. */
+const WITH_IMAGE = new Set([
+  "goku-ui", "naruto-kcm", "luffy-gear5", "gojo",
+  "saitama", "sukuna", "ichigo-bankai", "vegeta-ue",
+  "sasuke-rinnegan", "madara", "aizen", "tanjiro",
+  "eren-founding", "levi", "deku", "all-might",
+]);
+
 export const CHARACTERS: Character[] = ROWS.map(([id, name, universe, form, description, attack, speed, durability, abilities, intelligence, experience, ab, st, wk]) => ({
   id, name, universe, form, description,
+  image: WITH_IMAGE.has(id) ? `/characters/${id}.jpg` : undefined,
   stats: { attack, speed, durability, abilities, intelligence, experience },
   abilities: ab.split(", ").map((s) => s.trim()),
   strengths: st.split(", ").map((s) => s.trim()),

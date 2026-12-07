@@ -108,6 +108,27 @@ export async function resetPasswordWithSupabase(email: string): Promise<AuthResu
   return { ok: true };
 }
 
+/** Re-send the signup confirmation email (for users who never confirmed). */
+export async function resendConfirmationEmail(email: string): Promise<AuthResult> {
+  const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
+  const { error } = await sb.auth.resend({ type: "signup", email });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
+/** Turn raw Supabase Auth errors into plain-language messages. Supabase's
+ * free plan only allows a few auth emails per hour, so repeated
+ * signups/resets quickly hit "email rate limit exceeded" — the user just
+ * needs to wait about an hour, not a new password. */
+export function friendlyAuthError(message: string): string {
+  const m = message.toLowerCase();
+  if (m.includes("rate limit") || m.includes("over_email")) return "Too many emails sent — please wait about an hour, then try again. Your account is safe, nothing is broken.";
+  if (m.includes("email not confirmed") || m.includes("not confirmed")) return "Please confirm your email first — check your inbox (and spam) for the confirmation link, then log in again.";
+  if (m.includes("invalid login credentials")) return "Wrong email or password. If you just signed up, confirm your email first, then try again.";
+  if (m.includes("already registered") || m.includes("already exists")) return "This email already has an account — try logging in instead, or use Forgot password.";
+  return message;
+}
+
 export async function getSupabaseAuthUser(): Promise<SupabaseUser | null> {
   const sb = getSupabase(); if (!sb) return null;
   const { data } = await sb.auth.getSession();

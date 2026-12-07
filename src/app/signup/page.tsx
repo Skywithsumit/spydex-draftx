@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { z } from "zod";
 import { getUsers, saveUsers, setSession, uid, AVATAR_COLORS } from "@/lib/store";
-import { getBackendMode, signUpWithSupabase } from "@/lib/supabase";
+import { getBackendMode, signUpWithSupabase, friendlyAuthError } from "@/lib/supabase";
 
 const schema = z.object({
   username: z.string().min(3, "Username needs at least 3 characters").max(20),
@@ -28,7 +28,7 @@ export default function SignupPage() {
     if (mode === "supabase") {
       const res = await signUpWithSupabase(form.email.trim(), form.password, form.username.trim(), avatarColor);
       setBusy(false);
-      if (!res.ok) { setErr(res.error || "Sign-up failed."); return; }
+      if (!res.ok) { setErr(friendlyAuthError(res.error || "Sign-up failed.")); return; }
       if (res.needsConfirmation) { setMsg("Account created — check your email to confirm it, then log in."); return; }
       window.dispatchEvent(new Event("sdx-session"));
       router.push("/dashboard");

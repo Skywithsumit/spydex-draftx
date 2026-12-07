@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { z } from "zod";
 import { getUsers, setSession } from "@/lib/store";
-import { getBackendMode, signInWithSupabase, resetPasswordWithSupabase } from "@/lib/supabase";
+import { getBackendMode, signInWithSupabase, resetPasswordWithSupabase, resendConfirmationEmail, friendlyAuthError } from "@/lib/supabase";
 
 const schema = z.object({ email: z.string().email("Enter a valid email"), password: z.string().min(1, "Enter your password") });
 
@@ -14,16 +14,22 @@ export default function LoginPage() {
   const [err, setErr] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showResend, setShowResend] = useState(false);
   const [form, setForm] = useState({ email: "", password: "" });
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const parsed = schema.safeParse(form);
     if (!parsed.success) { setErr(parsed.error.issues[0].message); return; }
-    setBusy(true); setErr(""); setMsg("");
+    setBusy(true); setErr(""); setMsg(""); setShowResend(false);
     if (mode === "supabase") {
       const res = await signInWithSupabase(form.email.trim(), form.password);
       setBusy(false);
-      if (!res.ok) { setErr(res.error || "Login failed."); return; }
+      if (!res.ok) {
+        const friendly = friendlyAuthError(res.error || "Login failed.");
+        setErr(friendly);
+        if (friendly.startsWith("Please confirm your email")) setShowResend(true);
+        return;
+      }
       window.dispatchEvent(new Event("sdx-session"));
       router.push("/dashboard");
       return;
@@ -37,8 +43,16 @@ export default function LoginPage() {
     if (mode !== "supabase") { setErr("Password reset needs Supabase Auth — connect Supabase first (see README)."); return; }
     if (!form.email.includes("@")) { setErr("Enter your email above first, then reset your password."); return; }
     const res = await resetPasswordWithSupabase(form.email.trim());
-    if (!res.ok) setErr(res.error || "Could not send the reset email.");
+    if (!res.ok) setErr(friendlyAuthError(res.error || "Could not send the reset email."));
     else setMsg("Reset email sent — check your inbox (and spam).");
+  };
+  const resend = async () => {
+    if (!form.email.includes("@")) { setErr("Enter your email above first, then resend the confirmation."); return; }
+    setBusy(true); setErr(""); setMsg("");
+    const res = await resendConfirmationEmail(form.email.trim());
+    setBusy(false);
+    if (!res.ok) setErr(friendlyAuthError(res.error || "Could not re-send the confirmation email."));
+    else { setMsg("Confirmation email re-sent — check your inbox (and spam), click the link, then log in."); setShowResend(false); }
   };
   return (
     <div className="mx-auto max-w-md px-4 py-16">
@@ -56,6 +70,7 @@ export default function LoginPage() {
         <div><label className="text-sm font-bold">Password</label><input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="w-full mt-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2.5" placeholder="Your password" /></div>
         {err && <p className="text-sm text-red-400">{err}</p>}
         {msg && <p className="text-sm text-green-400">{msg}</p>}
+        {showResend && <button type="button" onClick={resend} disabled={busy} className="w-full text-sm font-bold bg-[#EC4899]/15 border border-[#EC4899]/40 text-[#F9A8D4] rounded-lg py-2.5 disabled:opacity-50">Resend confirmation email</button>}
         <button disabled={busy} className="w-full gradient-bg rounded-lg py-3 font-black disabled:opacity-50">{busy ? "LOGGING IN…" : "LOG IN"}</button>
         <button type="button" onClick={reset} className="w-full text-sm text-[#A78BFA] font-bold">Forgot password?</button>
         <p className="text-sm text-[#9CA3AF] text-center">No account yet? <Link href="/signup" className="text-[#A78BFA] font-bold">Sign up</Link></p>

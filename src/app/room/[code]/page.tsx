@@ -3,10 +3,10 @@ export const dynamic = "force-dynamic";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { Copy, Check, Play, Pause, Swords, Bot, Search } from "lucide-react";
+import { Copy, Check, Play, Pause, Swords, Bot, Search, Users } from "lucide-react";
 import { getRoom, getSession, upsertRoom, saveBattles, getBattles, allCharacters, useBrowserValue, refreshStore, type Room, type User } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
-import { fetchRoomByCode, dbRoomToRoom, updateRoomInDb, rpcMakeDraftPick, rpcCreateBattle, rpcRecordBattleRounds, rpcCompleteBattle, type DbRoomRow, type DbRoomPlayerRow, type DbPickRow } from "@/lib/supabase";
+import { fetchRoomByCode, dbRoomToRoom, updateRoomInDb, joinRoomInDb, rpcMakeDraftPick, rpcCreateBattle, rpcRecordBattleRounds, rpcCompleteBattle, type DbRoomRow, type DbRoomPlayerRow, type DbPickRow } from "@/lib/supabase";
 import { subscribeToRoom, trackRoomPresence } from "@/lib/realtime";
 import { buildDraftStateFromDb } from "@/lib/mode";
 import { startDraft, activePlayer, applyPick, roundOrder } from "@/lib/draft";
@@ -156,6 +156,19 @@ export default function RoomPage() {
     const name = BOT_NAMES.find((n) => !room.players.some((p) => p.name === n)) || `Bot-${room.players.length}`;
     upsertRoom({ ...room, players: [...room.players, { id: `bot-${Date.now()}`, name, isBot: true }] }); refresh();
   };
+  // A friend opening a shared invite link lands here as a non-member.
+  // Joining inserts them into room_players (RLS "join room" allows it for
+  // their own uid) — without this button the lobby was a dead end for them.
+  const isMember = user ? room.players.some((p) => p.id === user.id) : false;
+  const joinSbRoom = async () => {
+    if (!user) { router.push("/login"); return; }
+    setBusy(true);
+    const res = await joinRoomInDb(code, user.id);
+    setBusy(false);
+    if (!res.ok) { setError(`Could not join the room: ${res.error || "unknown error"}`); return; }
+    setError("");
+    void loadSbRoom();
+  };
   const start = async () => {
     if (room.players.length < 2) { setError("Need at least 2 players — add an AI opponent or invite a friend."); return; }
     if (mode === "supabase") {
@@ -254,8 +267,11 @@ export default function RoomPage() {
           ))}
         </div>
         {room.status === "lobby" && inLobby && (
-          <div className="mt-4 flex flex-wrap gap-3">
-            {isHost ? <button onClick={start} disabled={busy} className="gradient-bg rounded-lg px-6 py-2.5 font-black flex items-center gap-2 disabled:opacity-50"><Play size={16} /> START DRAFT</button> : <p className="text-sm text-[#9CA3AF]">Waiting for the host to start the draft…</p>}
+          <div className="mt-4 flex flex-wrap gap-3 items-center">
+            {isHost ? <button onClick={start} disabled={busy} className="gradient-bg rounded-lg px-6 py-2.5 font-black flex items-center gap-2 disabled:opacity-50"><Play size={16} /> START DRAFT</button> : mode === "supabase" && !isMember ? (
+              user ? <button onClick={joinSbRoom} disabled={busy} className="gradient-bg rounded-lg px-6 py-2.5 font-black flex items-center gap-2 disabled:opacity-50"><Users size={16} /> JOIN THIS ROOM</button>
+              : <Link href="/login" className="gradient-bg rounded-lg px-6 py-2.5 font-black">Log in to join this room</Link>
+            ) : <p className="text-sm text-[#9CA3AF]">Waiting for the host to start the draft…</p>}
             {error && <p className="text-sm text-red-400 w-full">{error}</p>}
           </div>
         )}

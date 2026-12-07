@@ -1,10 +1,12 @@
 "use client";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Swords, Users, Trophy, Zap, Search, Sparkles, Crown, Flame, Shield, Star, Flower2, UserRound } from "lucide-react";
 import { topCharacters, UNIVERSES, CHARACTERS } from "@/lib/data";
-import { computeStats, useBrowserValue, createGuestSession } from "@/lib/store";
+import { computeStats, useBrowserValue } from "@/lib/store";
+import { playAsGuest } from "@/lib/auth";
 import CharacterCard from "@/components/CharacterCard";
 import SakuraRain from "@/components/SakuraRain";
 
@@ -26,6 +28,7 @@ const FAQS = [
 
 export default function Home() {
   const router = useRouter();
+  const [guestErr, setGuestErr] = useState("");
   const leaders: PlayerStats[] = useBrowserValue("leaders", () => computeStats().slice(0, 5), []);
   const featured = topCharacters(6);
   return (
@@ -44,7 +47,8 @@ export default function Home() {
               <Link href="/join" className="glass rounded-xl px-8 py-3.5 font-black flex items-center justify-center gap-2"><Users size={18} /> JOIN ROOM</Link>
               <Link href="/characters" className="glass rounded-xl px-8 py-3.5 font-black flex items-center justify-center gap-2"><Search size={18} /> EXPLORE CHARACTERS</Link>
             </div>
-            <button onClick={() => { createGuestSession(); window.dispatchEvent(new Event("sdx-session")); router.push("/dashboard"); }} className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-[#A78BFA] hover:text-white"><UserRound size={16} /> Play as Guest — no account needed</button>
+            <button onClick={async () => { setGuestErr(""); const res = await playAsGuest(); if (!res.ok) setGuestErr("Guest play is unavailable right now — please log in or try again."); else router.push("/dashboard"); }} className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-[#A78BFA] hover:text-white"><UserRound size={16} /> Play as Guest — no account needed</button>
+            {guestErr && <p className="text-sm text-red-400 mt-2">{guestErr}</p>}
             <div className="mt-10 flex justify-center gap-8 text-sm text-[#9CA3AF]">
               <span><b className="text-white text-xl block">{CHARACTERS.length}+</b>Characters</span>
               <span><b className="text-white text-xl block">{UNIVERSES.length}</b>Universes</span>

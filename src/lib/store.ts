@@ -134,8 +134,11 @@ export function playerName(userId: string, fallback: string): string {
 
 /** Pure leaderboard math over a battle list. Sort: XP desc, then wins desc,
  * then battles desc, then username asc — so ties are deterministic. */
-export function computeStatsForBattles(battles: BattleRecord[], names?: Map<string, string>, opts?: { excludeGuests?: boolean }): PlayerStats[] {
+export function computeStatsForBattles(battles: BattleRecord[], names?: Map<string, string>, opts?: { excludeGuests?: boolean; guestIds?: Set<string> }): PlayerStats[] {
   const guestIds = opts?.excludeGuests ? new Set(getUsers().filter((u) => u.isGuest).map((u) => u.id)) : null;
+  // Supabase-mode anonymous guests live in the DB, not localStorage — the
+  // caller passes their profile ids explicitly (fetchGuestProfileIds).
+  const extraGuestIds = opts?.guestIds;
   const map = new Map<string, PlayerStats>();
   const ensure = (id: string, fallbackName: string) => {
     if (!map.has(id)) map.set(id, { userId: id, username: names?.get(id) || playerName(id, fallbackName), battles: 0, wins: 0, losses: 0, xp: 0 });
@@ -144,8 +147,8 @@ export function computeStatsForBattles(battles: BattleRecord[], names?: Map<stri
   for (const b of battles) {
     const winnerIds = b.winner === "A" ? b.teamA.playerIds : b.teamB.playerIds;
     const loserIds = b.winner === "A" ? b.teamB.playerIds : b.teamA.playerIds;
-    for (const id of winnerIds) { if (guestIds?.has(id)) continue; const s = ensure(id, b.winner === "A" ? b.teamA.name : b.teamB.name); s.battles++; s.wins++; s.xp += WIN_XP; }
-    for (const id of loserIds) { if (guestIds?.has(id)) continue; const s = ensure(id, b.winner === "A" ? b.teamB.name : b.teamA.name); s.battles++; s.losses++; s.xp += LOSS_XP; }
+    for (const id of winnerIds) { if (guestIds?.has(id) || extraGuestIds?.has(id)) continue; const s = ensure(id, b.winner === "A" ? b.teamA.name : b.teamB.name); s.battles++; s.wins++; s.xp += WIN_XP; }
+    for (const id of loserIds) { if (guestIds?.has(id) || extraGuestIds?.has(id)) continue; const s = ensure(id, b.winner === "A" ? b.teamB.name : b.teamA.name); s.battles++; s.losses++; s.xp += LOSS_XP; }
   }
   return [...map.values()].sort((a, b) => b.xp - a.xp || b.wins - a.wins || b.battles - a.battles || a.username.localeCompare(b.username));
 }

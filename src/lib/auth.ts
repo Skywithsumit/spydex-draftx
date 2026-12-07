@@ -11,8 +11,8 @@
 // (rules-of-hooks safe). During SSR it returns loading:true / user:null.
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { getSession, logout as localLogout, useBrowserValue, type User } from "./store";
-import { getBackendMode, getSupabase, getSupabaseAuthUser, fetchProfile, signOutSupabase, type DbProfile } from "./supabase";
+import { getSession, logout as localLogout, useBrowserValue, createGuestSession, clearGuestSession, type User } from "./store";
+import { getBackendMode, getSupabase, getSupabaseAuthUser, fetchProfile, signOutSupabase, signInAnonymouslyWithSupabase, type DbProfile } from "./supabase";
 import type { BackendMode } from "./mode";
 
 export interface AuthUser {
@@ -34,6 +34,26 @@ export function profileToAuth(p: DbProfile, email: string): AuthUser {
   };
 }
 
+/** "Play as Guest" — one entry point for both engines.
+ * Supabase mode: an anonymous Supabase account, so the guest's rooms live
+ * in the database and friends on other devices can join by code. Requires
+ * "Allow anonymous sign-ins" ON in Supabase Auth settings — if it is off,
+ * the call fails and the caller must show the error (never silently fall
+ * back to a local-only guest, or friend play would break again).
+ * Local mode: the localStorage guest session (this browser only). */
+export async function playAsGuest(): Promise<{ ok: boolean; error?: string }> {
+  if (getBackendMode() === "supabase") {
+    const res = await signInAnonymouslyWithSupabase();
+    if (!res.ok) return res;
+    clearGuestSession();
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("sdx-session"));
+    return { ok: true };
+  }
+  createGuestSession();
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("sdx-session"));
+  return { ok: true };
+}
+
 export function useAuth(): { user: AuthUser | null; loading: boolean; mode: BackendMode; signOut: () => Promise<void>; refresh: () => void } {
   const mode = getBackendMode();
   // Local-mode session (null in Supabase mode — localStorage holds nothing).
@@ -51,11 +71,14 @@ export function useAuth(): { user: AuthUser | null; loading: boolean; mode: Back
       if (!u) { setSbUser(null); setSbLoading(false); return; }
       const profile = await fetchProfile(u.id);
       if (cancelled) return;
-      setSbUser(profile ? profileToAuth(profile, u.email || "") : {
+      // Anonymous Supabase users are guests: real uid (rooms/battles work),
+      // but no saved levels and never on the leaderboard.
+      const isGuest = Boolean((u as { is_anonymous?: boolean }).is_anonymous) || profile?.is_guest === true;
+      setSbUser(profile ? { ...profileToAuth(profile, u.email || ""), isGuest } : {
         id: u.id,
         username: (u.user_metadata?.username as string) || u.email?.split("@")[0] || "Player",
         email: u.email || "", avatarColor: (u.user_metadata?.avatar_color as string) || "#8B5CF6",
-        isAdmin: false, createdAt: u.created_at || new Date().toISOString(), mode: "supabase", isGuest: false,
+        isAdmin: false, createdAt: u.created_at || new Date().toISOString(), mode: "supabase", isGuest,
       });
       setSbLoading(false);
     };

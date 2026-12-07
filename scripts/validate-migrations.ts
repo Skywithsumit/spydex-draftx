@@ -32,6 +32,9 @@ const KNOWN_LIMITS = [
   /function public\.close_voting/i,
   /function public\.record_battle_rounds/i,
   /grant .* to (anon|authenticated)/i, // pg-mem has no anon/authenticated roles (Supabase provides them)
+  /publication/i, // pg-mem: ALTER PUBLICATION (supabase_realtime) is not emulated
+  /function public\.get_room_by_code/i, // pg-mem: SECURITY DEFINER + SET search_path in CREATE FUNCTION is not emulated; real Postgres runs it (proven by the live run)
+  /alter table public\.profiles add column/i, // pg-mem: ALTER TABLE ... ADD COLUMN IF NOT EXISTS on the stubbed profiles table
   /insert into public\.character_forms/i, // pg-mem caches the registered gen_random_uuid, so every row gets the same id (real Postgres: unique per row — proven by the local PG16 run)
 ];
 
@@ -113,11 +116,17 @@ async function main() {
     console.log(`  auth stub FAILED: ${e instanceof Error ? e.message : e}\n`);
   }
 
+  // Order mirrors the live history: the initial seed ran before 0004/0005,
+  // and 0005's new characters reference universes the seed creates.
   for (const file of [
     "supabase/migrations/0001_initial_schema.sql",
     "supabase/migrations/0002_security_hardening.sql",
     "supabase/migrations/0003_phase10.sql",
     "supabase/seed.sql",
+    "supabase/migrations/0004_realtime_publication.sql",
+    "supabase/migrations/0005_new_characters.sql",
+    "supabase/migrations/0006_room_by_code_rpc.sql",
+    "supabase/migrations/0007_anonymous_guests.sql",
   ]) {
     const before = { ok: results.ok, failed: results.failed.length };
     console.log(`--- ${file} ---`);

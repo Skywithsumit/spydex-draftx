@@ -39,6 +39,8 @@ export function getSupabase(): SupabaseClient | null {
 export interface DbProfile {
   id: string; username: string; avatar_url: string | null; avatar_color: string;
   favourite_anime: string | null; is_admin: boolean; created_at: string; updated_at: string;
+  /** Anonymous guest account — earns no levels and never appears on the leaderboard. */
+  is_guest?: boolean;
 }
 
 export async function fetchProfile(userId: string): Promise<DbProfile | null> {
@@ -98,6 +100,33 @@ export async function signInWithSupabase(email: string, password: string): Promi
 
 export async function signOutSupabase(): Promise<void> {
   const sb = getSupabase(); if (sb) await sb.auth.signOut();
+}
+
+/** Guest play with friends (Supabase mode): an anonymous Supabase account.
+ * Anonymous users get a real auth.uid(), so rooms, joins, picks and battles
+ * all work through the existing RLS/RPCs. The handle_new_user trigger
+ * (migration 0007) creates their profile with a Guest- name and is_guest.
+ * Requires "Allow anonymous sign-ins" ON in Supabase Auth settings. */
+export async function signInAnonymouslyWithSupabase(): Promise<AuthResult> {
+  const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
+  const { data, error } = await sb.auth.signInAnonymously();
+  if (error) return { ok: false, error: error.message };
+  if (data.user) {
+    // The trigger creates the profile in the same transaction, but keep a
+    // backstop in case it ever lags: a uuid-derived Guest- name.
+    const profile = await fetchProfile(data.user.id);
+    if (!profile) await ensureProfile(data.user.id, `Guest-${data.user.id.replace(/-/g, "").slice(0, 8)}`, "#8B5CF6");
+  }
+  return { ok: true, userId: data.user?.id };
+}
+
+/** User ids of anonymous guest profiles, for keeping guests off the
+ * leaderboard. Returns [] on any error (e.g. before migration 0007). */
+export async function fetchGuestProfileIds(): Promise<string[]> {
+  const sb = getSupabase(); if (!sb) return [];
+  const { data, error } = await sb.from("profiles").select("id").eq("is_guest", true).limit(500);
+  if (error || !data) return [];
+  return (data as { id: string }[]).map((r) => r.id);
 }
 
 export async function resetPasswordWithSupabase(email: string): Promise<AuthResult> {
@@ -247,7 +276,17 @@ export async function fetchPublicRooms(): Promise<(DbRoomRow & { playerCount: nu
 export async function fetchRoomByCode(code: string): Promise<{ room: DbRoomRow; players: DbRoomPlayerRow[]; picks: DbPickRow[] } | null> {
   const sb = getSupabase(); if (!sb) return null;
   const { data: room, error } = await sb.from("rooms").select("*").eq("code", code.toUpperCase()).maybeSingle();
-  if (error || !room) return null;
+  let row = !error ? room : null;
+  if (!row) {
+    // Private rooms are invisible to non-members under RLS ("read rooms"),
+    // so a friend could never discover one to join it. Look the room up by
+    // exact code instead — the code itself is the secret (migration 0006).
+    // room_players / draft_picks SELECTs are open, so only the rooms row
+    // needs this fallback.
+    const { data: rpcRows } = await sb.rpc("get_room_by_code", { p_code: code.toUpperCase() });
+    row = ((rpcRows as DbRoomRow[] | null) || [])[0] || null;
+  }
+  if (!row) return null;
   const [{ data: players }, { data: picks }] = await Promise.all([
     sb.from("room_players").select("user_id, joined_at").eq("room_code", code.toUpperCase()).order("joined_at", { ascending: true }),
     sb.from("draft_picks").select("user_id, character_id, pick_order").eq("room_code", code.toUpperCase()).order("pick_order", { ascending: true }),
@@ -258,7 +297,7 @@ export async function fetchRoomByCode(code: string): Promise<{ room: DbRoomRow; 
     const names = new Map((profiles ?? []).map((p: { id: string; username: string }) => [p.id, p.username]));
     for (const p of rows) p.username = names.get(p.user_id) || "Player";
   }
-  return { room: room as DbRoomRow, players: rows, picks: (picks ?? []) as DbPickRow[] };
+  return { room: row as DbRoomRow, players: rows, picks: (picks ?? []) as DbPickRow[] };
 }
 
 /** Convert a DB room into the local Room shape the room page renders. */

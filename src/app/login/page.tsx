@@ -3,7 +3,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { z } from "zod";
-import { getUsers, setSession, createGuestSession, clearGuestSession } from "@/lib/store";
+import { getUsers, setSession, clearGuestSession } from "@/lib/store";
+import { playAsGuest } from "@/lib/auth";
 import { getBackendMode, signInWithSupabase, resetPasswordWithSupabase, resendConfirmationEmail, friendlyAuthError } from "@/lib/supabase";
 
 const schema = z.object({ email: z.string().email("Enter a valid email"), password: z.string().min(1, "Enter your password") });
@@ -76,8 +77,8 @@ export default function LoginPage() {
         <button type="button" onClick={reset} className="w-full text-sm text-[#A78BFA] font-bold">Forgot password?</button>
         <p className="text-sm text-[#9CA3AF] text-center">No account yet? <Link href="/signup" className="text-[#A78BFA] font-bold">Sign up</Link></p>
         <div className="flex items-center gap-3 pt-1"><span className="flex-1 h-px bg-white/10" /><span className="text-xs text-[#9CA3AF]">or</span><span className="flex-1 h-px bg-white/10" /></div>
-        <button type="button" onClick={() => { createGuestSession(); window.dispatchEvent(new Event("sdx-session")); router.push("/dashboard"); }} className="w-full rounded-lg py-3 font-bold bg-white/10 border border-white/15 hover:bg-white/15">Play as Guest — no account needed</button>
-        <p className="text-xs text-[#9CA3AF] text-center">Guests can play the full game in this browser. Log in to save XP, level up and keep win stats on the leaderboard.</p>
+        <button type="button" onClick={async () => { const res = await playAsGuest(); if (!res.ok) setErr("Guest play is unavailable right now — please log in or try again."); else router.push("/dashboard"); }} className="w-full rounded-lg py-3 font-bold bg-white/10 border border-white/15 hover:bg-white/15">Play as Guest — no account needed</button>
+        <p className="text-xs text-[#9CA3AF] text-center">Guests can play the full game, including rooms with friends. Log in to save XP, level up and keep win stats on the leaderboard.</p>
       </form>
     </div>
   );

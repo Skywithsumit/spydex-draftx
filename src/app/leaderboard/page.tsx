@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Trophy } from "lucide-react";
 import { getBattles, useBrowserValue, computeStatsForBattles, type PlayerStats, type BattleRecord } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
-import { fetchAllBattles } from "@/lib/supabase";
+import { fetchAllBattles, fetchGuestProfileIds } from "@/lib/supabase";
 import { UNIVERSES } from "@/lib/data";
 import { allCharacters } from "@/lib/store";
 import { universeName } from "@/lib/data";
@@ -16,10 +16,20 @@ export default function LeaderboardPage() {
   const localBattles = useBrowserValue("battles", () => getBattles(), []);
   const [sbBattles, setSbBattles] = useState<BattleRecord[]>([]);
   const [sbLoaded, setSbLoaded] = useState(false);
+  const [guestIds, setGuestIds] = useState<Set<string>>(new Set());
   useEffect(() => {
     if (mode !== "supabase") return;
     let cancelled = false;
     (async () => { const b = await fetchAllBattles(); if (!cancelled) { setSbBattles(b); setSbLoaded(true); } })();
+    return () => { cancelled = true; };
+  }, [mode]);
+  // Anonymous guests play in the DB too — keep them off the leaderboard
+  // (levels and the board are for logged-in players). Local guests are
+  // excluded by computeStatsForBattles itself via the users list.
+  useEffect(() => {
+    if (mode !== "supabase") return;
+    let cancelled = false;
+    (async () => { const ids = await fetchGuestProfileIds(); if (!cancelled) setGuestIds(new Set(ids)); })();
     return () => { cancelled = true; };
   }, [mode]);
   const battles = mode === "supabase" ? sbBattles : localBattles;
@@ -30,8 +40,8 @@ export default function LeaderboardPage() {
     if (universe !== "all") {
       filtered = filtered.filter((b) => [...b.teamA.characterIds, ...b.teamB.characterIds].some((id) => allCharacters().find((c) => c.id === id)?.universe === universe));
     }
-    return computeStatsForBattles(filtered, undefined, { excludeGuests: true });
-  }, [battles, tab, universe, now]);
+    return computeStatsForBattles(filtered, undefined, { excludeGuests: true, guestIds });
+  }, [battles, tab, universe, now, guestIds]);
   return (
     <div className="mx-auto max-w-4xl px-4 py-10">
       <h1 className="text-3xl font-black flex items-center gap-2"><Trophy className="text-[#F59E0B]" /> Leaderboard</h1>

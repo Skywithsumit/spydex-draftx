@@ -71,7 +71,7 @@ export default function DashboardPage() {
             <h1 className="text-3xl md:text-4xl font-black">Welcome back, <span className="gradient-text">{user.username}</span></h1>
             <p className="text-[#D1D5DB] text-sm mt-1">{user.email} · Member since {new Date(user.createdAt).toLocaleDateString()}{mode === "supabase" ? " · Supabase account" : ""}</p>
             {user.isGuest ? (
-              <p className="text-xs font-bold text-amber-300 mt-2">Guest player — progress stays in this browser only.</p>
+              <p className="text-xs font-bold text-amber-300 mt-2">{mode === "supabase" ? "Guest player — progress lives under a temporary anonymous account." : "Guest player — progress stays in this browser only."}</p>
             ) : lvl ? (
               <div className="flex items-center gap-2 mt-2">
                 <span className="text-xs font-black bg-[#F59E0B]/20 text-[#FCD34D] border border-[#F59E0B]/40 rounded-full px-2 py-0.5">Level {lvl.level}</span>
@@ -88,7 +88,7 @@ export default function DashboardPage() {
       </div>
       {user.isGuest && (
         <div className="mt-6 rounded-2xl border border-amber-400/40 bg-amber-400/10 p-4 flex flex-wrap items-center gap-3">
-          <p className="text-sm flex-1 min-w-52"><b className="text-amber-300">Playing as Guest.</b> <span className="text-[#D1D5DB]">Your battles stay in this browser only — no saved XP, no levels, no leaderboard.</span></p>
+          <p className="text-sm flex-1 min-w-52"><b className="text-amber-300">Playing as Guest.</b> <span className="text-[#D1D5DB]">{mode === "supabase" ? "Your battles are saved under a temporary guest account — no saved XP, no levels, no leaderboard." : "Your battles stay in this browser only — no saved XP, no levels, no leaderboard."}</span></p>
           <Link href="/login" className="gradient-bg rounded-lg px-4 py-2 text-sm font-bold">Log in to save progress</Link>
           <Link href="/signup" className="glass rounded-lg px-4 py-2 text-sm font-bold">Sign up free</Link>
         </div>

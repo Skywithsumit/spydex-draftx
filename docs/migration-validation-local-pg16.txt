@@ -1,0 +1,307 @@
+SPYDEX DRAFTX — Phase 10 local PostgreSQL validation
+Date: 2026-12-06T16:26:12Z | psql: psql (PostgreSQL) 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
+
+== auth stub + anon/authenticated roles: OK ==
+
+== 0001_initial_schema.sql (first run) ==
+0001_initial_schema.sql first-run exit: 0
+== 0001_initial_schema.sql (re-run, idempotency) ==
+0001_initial_schema.sql re-run exit: 0
+
+== 0002_security_hardening.sql (first run) ==
+0002_security_hardening.sql first-run exit: 0
+== 0002_security_hardening.sql (re-run, idempotency) ==
+0002_security_hardening.sql re-run exit: 0
+
+== 0003_phase10.sql (first run) ==
+0003_phase10.sql first-run exit: 0
+== 0003_phase10.sql (re-run, idempotency) ==
+0003_phase10.sql re-run exit: 0
+
+== seed.sql (first run) ==
+seed.sql first-run exit: 0
+== seed.sql (re-run, idempotency) ==
+seed.sql re-run exit: 0
+
+== Schema checks ==
+tables=16
+rls_tables=16
+policies=29
+functions=8
+characters=57
+universes=15
+goku_ui_overall=95.3
+
+== RPC functional tests (26 checks, T1-T26) ==
+--- T1: handle_new_user trigger auto-creates profiles on signup ---
+                  id                  | username | is_admin 
+--------------------------------------+----------+----------
+ 11111111-1111-1111-1111-111111111111 | alice    | f
+ 22222222-2222-2222-2222-222222222222 | bob      | f
+ 33333333-3333-3333-3333-333333333333 | carol    | f
+(3 rows)
+
+--- T2: room setup (host alice, players alice+bob, team_size 2, drafting) ---
+--- T3: bob picks first -> not-your-turn (join order alice,bob; round 1 alice first) ---
+              set_config              
+--------------------------------------
+ 22222222-2222-2222-2222-222222222222
+(1 row)
+
+             make_draft_pick             
+-----------------------------------------
+ {"ok": false, "error": "not-your-turn"}
+(1 row)
+
+--- T4: alice picks goku-ui -> ok, pick_order 1 ---
+              set_config              
+--------------------------------------
+ 11111111-1111-1111-1111-111111111111
+(1 row)
+
+              make_draft_pick              
+-------------------------------------------
+ {"ok": true, "round": 1, "pick_order": 1}
+(1 row)
+
+--- T5: alice picks again immediately -> not-your-turn ---
+             make_draft_pick             
+-----------------------------------------
+ {"ok": false, "error": "not-your-turn"}
+(1 row)
+
+--- T6: bob picks already-picked goku-ui -> already-picked ---
+              set_config              
+--------------------------------------
+ 22222222-2222-2222-2222-222222222222
+(1 row)
+
+             make_draft_pick              
+------------------------------------------
+ {"ok": false, "error": "already-picked"}
+(1 row)
+
+--- T7: bob picks saitama -> ok ---
+              make_draft_pick              
+-------------------------------------------
+ {"ok": true, "round": 1, "pick_order": 1}
+(1 row)
+
+--- T8: round 2 is snake-reversed, so bob picks first; alice picking now -> not-your-turn ---
+              set_config              
+--------------------------------------
+ 11111111-1111-1111-1111-111111111111
+(1 row)
+
+             make_draft_pick             
+-----------------------------------------
+ {"ok": false, "error": "not-your-turn"}
+(1 row)
+
+--- T9: bob picks gojo (round 2) -> ok ---
+              set_config              
+--------------------------------------
+ 22222222-2222-2222-2222-222222222222
+(1 row)
+
+              make_draft_pick              
+-------------------------------------------
+ {"ok": true, "round": 2, "pick_order": 2}
+(1 row)
+
+--- T10: alice picks naruto-kcm (round 2) -> ok, draft now complete (2v2 picks) ---
+              set_config              
+--------------------------------------
+ 11111111-1111-1111-1111-111111111111
+(1 row)
+
+              make_draft_pick              
+-------------------------------------------
+ {"ok": true, "round": 2, "pick_order": 2}
+(1 row)
+
+--- T11: alice picks again -> team-full ---
+           make_draft_pick           
+-------------------------------------
+ {"ok": false, "error": "team-full"}
+(1 row)
+
+--- T12: non-member carol picks -> not-a-member ---
+              set_config              
+--------------------------------------
+ 33333333-3333-3333-3333-333333333333
+(1 row)
+
+            make_draft_pick             
+----------------------------------------
+ {"ok": false, "error": "not-a-member"}
+(1 row)
+
+--- T13: create_battle as alice -> ok, returns battle_id ---
+              set_config              
+--------------------------------------
+ 11111111-1111-1111-1111-111111111111
+(1 row)
+
+              battle_id               
+--------------------------------------
+ 35f01c5f-b871-496e-a79e-c5d64ab31c8d
+(1 row)
+
+--- T14: record_battle_rounds as alice -> ok ---
+   record_battle_rounds    
+---------------------------
+ {"ok": true, "rounds": 2}
+(1 row)
+
+--- T15: record rounds again -> rounds-already-recorded ---
+               record_battle_rounds                
+---------------------------------------------------
+ {"ok": false, "error": "rounds-already-recorded"}
+(1 row)
+
+--- T16: alice votes for her own team A -> no-self-vote ---
+               cast_vote                
+----------------------------------------
+ {"ok": false, "error": "no-self-vote"}
+(1 row)
+
+--- T17: alice votes for team B -> ok ---
+  cast_vote   
+--------------
+ {"ok": true}
+(1 row)
+
+--- T18: alice votes again in same category -> already-voted ---
+               cast_vote                
+----------------------------------------
+ {"ok": false, "error": "no-self-vote"}
+(1 row)
+
+--- T19: spectator carol votes for team A -> ok ---
+              set_config              
+--------------------------------------
+ 33333333-3333-3333-3333-333333333333
+(1 row)
+
+  cast_vote   
+--------------
+ {"ok": true}
+(1 row)
+
+--- T20: carol (not a participant) closes voting -> not-a-participant ---
+                close_voting                 
+---------------------------------------------
+ {"ok": false, "error": "not-a-participant"}
+(1 row)
+
+--- T21: alice closes voting -> ok; second close -> already-closed, still ok ---
+              set_config              
+--------------------------------------
+ 11111111-1111-1111-1111-111111111111
+(1 row)
+
+ close_voting 
+--------------
+ {"ok": true}
+(1 row)
+
+             close_voting             
+--------------------------------------
+ {"ok": true, "already-closed": true}
+(1 row)
+
+--- T22: vote after close -> votes-closed ---
+              set_config              
+--------------------------------------
+ 33333333-3333-3333-3333-333333333333
+(1 row)
+
+               cast_vote                
+----------------------------------------
+ {"ok": false, "error": "votes-closed"}
+(1 row)
+
+--- T23: complete_battle (A wins 4-2, MVP goku-ui) -> ok ---
+              set_config              
+--------------------------------------
+ 11111111-1111-1111-1111-111111111111
+(1 row)
+
+ complete_battle 
+-----------------
+ {"ok": true}
+(1 row)
+
+--- T24: XP awarded exactly once (alice 100/1W, bob 25/1L) ---
+               user_id                | battles | wins | losses | xp  
+--------------------------------------+---------+------+--------+-----
+ 11111111-1111-1111-1111-111111111111 |       1 |    1 |      0 | 100
+ 22222222-2222-2222-2222-222222222222 |       1 |    0 |      1 |  25
+(2 rows)
+
+--- T25: complete_battle again -> already-complete, XP unchanged ---
+              complete_battle               
+--------------------------------------------
+ {"ok": false, "error": "already-complete"}
+(1 row)
+
+               user_id                | battles | wins | losses | xp  
+--------------------------------------+---------+------+--------+-----
+ 11111111-1111-1111-1111-111111111111 |       1 |    1 |      0 | 100
+ 22222222-2222-2222-2222-222222222222 |       1 |    0 |      1 |  25
+(2 rows)
+
+--- T26: non-admin alice tries self-promotion -> trigger raises exception ---
+              set_config              
+--------------------------------------
+ 11111111-1111-1111-1111-111111111111
+(1 row)
+
+psql:/tmp/sdx-mig/validate-rpc-tests.sql:132: ERROR:  is_admin can only be changed by an administrator
+CONTEXT:  PL/pgSQL function prevent_is_admin_escalation() line 8 at RAISE
+
+== RLS tests (R1-R7, R2b-R4b) ==
+--- R1: select characters as authenticated (public read policy) ---
+ characters_visible 
+--------------------
+                 57
+(1 row)
+
+--- R2: direct insert into draft_picks (no insert policy) -> denied ---
+              set_config              
+--------------------------------------
+ 11111111-1111-1111-1111-111111111111
+(1 row)
+
+psql:/tmp/sdx-mig/validate-rls-tests.sql:14: ERROR:  permission denied for table draft_picks
+--- R3: direct insert into votes -> denied ---
+psql:/tmp/sdx-mig/validate-rls-tests.sql:19: ERROR:  permission denied for table votes
+--- R4: direct insert into player_statistics (XP cheat) -> denied ---
+psql:/tmp/sdx-mig/validate-rls-tests.sql:23: ERROR:  permission denied for table player_statistics
+--- R5: RPC make_draft_pick as authenticated alice -> works (SECURITY DEFINER) ---
+           make_draft_pick           
+-------------------------------------
+ {"ok": false, "error": "team-full"}
+(1 row)
+
+--- R6: insert profile with is_admin=true -> RLS policy denial ---
+psql:/tmp/sdx-mig/validate-rls-tests.sql:31: ERROR:  new row violates row-level security policy for table "profiles"
+--- R7: update own profile username -> allowed; update someone elses -> 0 rows ---
+                  id                  |    username    
+--------------------------------------+----------------
+ 11111111-1111-1111-1111-111111111111 | alice-rls-test
+ 22222222-2222-2222-2222-222222222222 | bob
+(2 rows)
+
+--- R2b/R3b/R4b: same direct writes WITH insert privilege -> RLS must deny ---
+              set_config              
+--------------------------------------
+ 11111111-1111-1111-1111-111111111111
+(1 row)
+
+psql:/tmp/sdx-mig/validate-rls-tests.sql:45: ERROR:  new row violates row-level security policy for table "draft_picks"
+psql:/tmp/sdx-mig/validate-rls-tests.sql:46: ERROR:  new row violates row-level security policy for table "votes"
+psql:/tmp/sdx-mig/validate-rls-tests.sql:47: ERROR:  new row violates row-level security policy for table "player_statistics"
+
+== done ==

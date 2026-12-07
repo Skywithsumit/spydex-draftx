@@ -1,0 +1,105 @@
+// Seed character database — SPYDEX DRAFTX
+// Original game stats (game-balancing estimates, not canonical measurements).
+// Artwork: original gradient/initial avatars only — no scraped copyrighted images.
+import type { Stats } from "./rating";
+import { overallRating } from "./rating";
+
+export interface Universe { id: string; name: string; color: string; tagline: string; }
+export interface Character {
+  id: string; name: string; universe: string; form: string; description: string;
+  stats: Stats; abilities: string[]; strengths: string[]; weaknesses: string[];
+}
+
+export const UNIVERSES: Universe[] = [
+  { id: "naruto", name: "Naruto", color: "#F97316", tagline: "Chakra, shinobi clans and the Will of Fire." },
+  { id: "dragon-ball", name: "Dragon Ball", color: "#F59E0B", tagline: "Saiyans, ki blasts and universe-shaking power." },
+  { id: "one-piece", name: "One Piece", color: "#EF4444", tagline: "Pirates, Devil Fruits and the Grand Line." },
+  { id: "bleach", name: "Bleach", color: "#38BDF8", tagline: "Soul Reapers, Bankai and the Soul Society." },
+  { id: "jujutsu-kaisen", name: "Jujutsu Kaisen", color: "#8B5CF6", tagline: "Cursed energy, domains and sorcerers." },
+  { id: "demon-slayer", name: "Demon Slayer", color: "#EC4899", tagline: "Breathing styles against the demons." },
+  { id: "attack-on-titan", name: "Attack on Titan", color: "#A16207", tagline: "Titans, ODM gear and the walls." },
+  { id: "one-punch-man", name: "One Punch Man", color: "#FACC15", tagline: "Heroes, monsters and one punch." },
+  { id: "my-hero-academia", name: "My Hero Academia", color: "#22C55E", tagline: "Quirks, heroes and UA High." },
+  { id: "hunter-x-hunter", name: "Hunter x Hunter", color: "#14B8A6", tagline: "Nen, Hunters and the Chimera Ants." },
+  { id: "black-clover", name: "Black Clover", color: "#84CC16", tagline: "Magic knights and grimoires." },
+  { id: "solo-leveling", name: "Solo Leveling", color: "#A78BFA", tagline: "Hunters, gates and the Shadow Monarch." },
+  { id: "chainsaw-man", name: "Chainsaw Man", color: "#F97316", tagline: "Devils, contracts and devil hunters." },
+  { id: "tokyo-ghoul", name: "Tokyo Ghoul", color: "#DC2626", tagline: "Ghouls, kagune and the wards of Tokyo." },
+  { id: "fairy-tail", name: "Fairy Tail", color: "#FB7185", tagline: "Dragon Slayers and the Fairy Tail guild." },
+];
+
+type Row = [id: string, name: string, universe: string, form: string, desc: string, atk: number, spd: number, dur: number, abl: number, int: number, exp: number, abilities: string, strengths: string, weaknesses: string];
+
+const ROWS: Row[] = [
+  ["naruto-base", "Naruto Uzumaki", "naruto", "Base", "The hyperactive ninja of Konoha who never gives up, carrying the Nine-Tails' chakra.", 86, 82, 80, 88, 76, 85, "Shadow Clone Jutsu, Rasengan, Nine-Tails Chakra", "Huge chakra reserves, relentless stamina", "Reckless charges, limited long-range finesse"],
+  ["naruto-kcm", "Naruto Uzumaki", "naruto", "Kurama Chakra Mode", "Naruto in full synchronisation with Kurama — blazing speed and overwhelming chakra.", 95, 96, 90, 94, 82, 90, "Kurama Chakra Mode, Tailed Beast Bomb, Sage Sensing", "Blinding speed, massive energy output", "Chakra drain over long fights"],
+  ["sasuke-base", "Sasuke Uchiha", "naruto", "Base", "The last Uchiha, master of lightning and the Sharingan's piercing insight.", 88, 88, 78, 90, 92, 88, "Chidori, Sharingan, Fireball Jutsu", "Precise counters, elite tactics", "Lower durability than brawlers"],
+  ["sasuke-rinnegan", "Sasuke Uchiha", "naruto", "Rinnegan", "Sasuke wielding the Rinnegan — space-time ninjutsu and god-tier perception.", 95, 93, 85, 97, 95, 92, "Amenotejikara, Rinnegan, Susanoo", "Space-time control, near-perfect reads", "Heavy chakra cost per technique"],
+  ["kakashi", "Kakashi Hatake", "naruto", "Base", "The Copy Ninja — over a thousand techniques and a strategist's mind.", 84, 86, 76, 90, 97, 95, "Chidori, Kamui, Copy Technique", "Tactical genius, technique variety", "Limited chakra reserves"],
+  ["madara", "Madara Uchiha", "naruto", "Final", "The legendary Uchiha whose name alone ended wars.", 97, 92, 94, 97, 94, 99, "Perfect Susanoo, Limbo, Wood Release", "Overwhelming in every stat", "Arrogance invites traps"],
+  ["goku-base", "Goku", "dragon-ball", "Base", "The cheerful Saiyan who grows stronger with every fight.", 90, 90, 88, 88, 70, 95, "Kamehameha, Instant Transmission, Spirit Bomb", "Limitless growth, fight instinct", "Lets opponents power up"],
+  ["goku-ui", "Goku", "dragon-ball", "Ultra Instinct", "Goku's body reacting on its own — the angels' technique.", 99, 99, 93, 97, 78, 97, "Ultra Instinct, Autonomous Dodge, Kamehameha", "Near-untouchable reflexes", "Stamina burn, hard to sustain"],
+  ["vegeta-base", "Vegeta", "dragon-ball", "Base", "The proud Prince of all Saiyans, driven by rivalry.", 92, 89, 90, 87, 82, 96, "Galick Gun, Final Flash, Big Bang Attack", "Relentless pride-fuelled power", "Pride can be exploited"],
+  ["vegeta-ue", "Vegeta", "dragon-ball", "Ultra Ego", "Vegeta embracing destruction itself — stronger the more damage he takes.", 98, 92, 96, 95, 84, 96, "Ultra Ego, Hakai, Damage Conversion", "Grows stronger when hurt", "Takes hits on purpose"],
+  ["frieza", "Frieza", "dragon-ball", "Golden", "The galactic tyrant in his golden form.", 96, 90, 88, 92, 88, 90, "Death Beam, Golden Form, Planet Destroyer", "Ruthless efficiency, huge ki", "Underestimates opponents"],
+  ["broly", "Broly", "dragon-ball", "Legendary Super Saiyan", "The Legendary Super Saiyan whose power has no ceiling.", 99, 88, 97, 90, 55, 70, "Legendary Power, Eraser Cannon, Berserker Rage", "Raw power beyond measure", "Uncontrolled rage"],
+  ["luffy-gear5", "Monkey D. Luffy", "one-piece", "Gear 5", "Luffy awakened — freedom itself, bending reality like rubber.", 97, 94, 92, 98, 74, 88, "Gear 5, Toon Force, Conqueror's Haki", "Reality-bending freedom", "Drains stamina fast"],
+  ["luffy-base", "Luffy", "one-piece", "Base", "The future Pirate King, stretching toward his dream.", 85, 84, 86, 84, 68, 82, "Gum-Gum Pistol, Gear Second, Haki", "Creative fighting, huge willpower", "Impulsive, simple tactics"],
+  ["zoro", "Roronoa Zoro", "one-piece", "Base", "The three-sword swordsman chasing the world's greatest title.", 90, 85, 88, 82, 80, 90, "Three Sword Style, Asura, Conqueror's Haki", "Devastating swordsmanship", "Gets lost, literally"],
+  ["sanji", "Sanji", "one-piece", "Base", "The Black Leg cook whose kicks burn hotter than fire.", 86, 92, 82, 84, 88, 88, "Diable Jambe, Ifrit Jambe, Sky Walk", "Blazing speed kicks", "Won't fight women"],
+  ["shanks", "Shanks", "one-piece", "Base", "The red-haired Emperor whose Haki splits the sky.", 95, 90, 90, 94, 92, 97, "Conqueror's Haki, Divine Departure, Future Sight", "Supreme Haki mastery", "Fights rarely, few feats"],
+  ["kaido", "Kaido", "one-piece", "Hybrid", "The Strongest Creature, a dragon that cannot die.", 97, 85, 99, 93, 78, 95, "Dragon Form, Thunder Bagua, Conqueror's Coating", "Near-indestructible body", "Slow to take fights seriously"],
+  ["ichigo-bankai", "Ichigo Kurosaki", "bleach", "Bankai", "The substitute Soul Reaper in Bankai — blinding speed, crushing Getsuga.", 92, 96, 88, 90, 74, 86, "Bankai, Getsuga Tensho, Hollow Mask", "Explosive speed bursts", "Inconsistent control"],
+  ["ichigo-final", "Ichigo Kurosaki", "bleach", "Final Form", "Ichigo's true power — every bloodline unleashed at once.", 98, 97, 94, 97, 80, 90, "True Bankai, Getsuga, Quincy-Schinigami Power", "Overwhelming all-round power", "Burns out fast"],
+  ["byakuya", "Byakuya Kuchiki", "bleach", "Bankai", "The noble captain whose petals cut a thousand ways.", 88, 90, 82, 93, 90, 92, "Senbonzakura, Bankai, Kido Mastery", "Elegant, precise control", "Pride in tradition"],
+  ["kenpachi", "Kenpachi Zaraki", "bleach", "Bankai", "The captain who lives only for the thrill of battle.", 97, 82, 95, 88, 60, 92, "Bankai, Nozarashi, Battle Frenzy", "Monstrous raw strength", "No strategy, pure brawl"],
+  ["aizen", "Sosuke Aizen", "bleach", "Final", "The mastermind who planned everything from the start.", 94, 90, 92, 99, 99, 97, "Kyoka Suigetsu, Hogyoku, Complete Hypnosis", "Perfect illusions, genius planning", "Overconfidence in plans"],
+  ["gojo", "Satoru Gojo", "jujutsu-kaisen", "Base", "The Strongest sorcerer — Infinity keeps the world at arm's length.", 94, 92, 90, 99, 94, 92, "Infinity, Limitless, Domain Expansion", "Functionally untouchable", "Domain can be countered"],
+  ["sukuna", "Ryomen Sukuna", "jujutsu-kaisen", "True Form", "The King of Curses, with twenty fingers of malice.", 97, 90, 94, 98, 92, 99, "Malevolent Shrine, Cleave, Dismantle", "Devastating domain, vast experience", "Arrogant, toys with prey"],
+  ["yuji", "Yuji Itadori", "jujutsu-kaisen", "Base", "A boy with superhuman strength carrying Sukuna inside.", 84, 86, 90, 78, 76, 78, "Divergent Fist, Black Flash, Superhuman Strength", "Absurd physical toughness", "Limited technique range"],
+  ["megumi", "Megumi Fushiguro", "jujutsu-kaisen", "Base", "The Ten Shadows user who summons shikigami to fight.", 82, 84, 76, 92, 86, 82, "Ten Shadows, Domain Expansion, Mahoraga", "Versatile summons", "Fragile body"],
+  ["tanjiro", "Tanjiro Kamado", "demon-slayer", "Base", "The kind-hearted slayer mastering Sun Breathing.", 84, 88, 82, 88, 84, 80, "Sun Breathing, Water Breathing, Hinokami Kagura", "Adaptive breathing, sharp senses", "Human limits"],
+  ["nezuko", "Nezuko Kamado", "demon-slayer", "Awakened", "The demon girl who fights to protect humans.", 86, 90, 92, 88, 70, 72, "Blood Demon Art, Exploding Blood, Regeneration", "Rapid regeneration", "Sunlight weakness"],
+  ["rengoku", "Kyojuro Rengoku", "demon-slayer", "Base", "The Flame Hashira, burning bright to the very end.", 89, 87, 86, 88, 82, 88, "Flame Breathing, Ninth Form, Rengoku", "Blazing offence, unbreakable will", "No demon regeneration"],
+  ["muzan", "Muzan Kibutsuji", "demon-slayer", "Final", "The first demon, progenitor of all demons.", 95, 93, 96, 96, 90, 99, "Blood Demon Art, Regeneration, Demon Control", "Near-immortal regeneration", "Sunlight is fatal"],
+  ["eren-founding", "Eren Yeager", "attack-on-titan", "Founding Titan", "The boy who became the Rumbling itself.", 95, 70, 96, 97, 88, 86, "Founding Titan, Rumbling, Titan Control", "Army-scale destruction", "Slow, huge target"],
+  ["levi", "Levi Ackerman", "attack-on-titan", "Base", "Humanity's Strongest Soldier, a blur of blades.", 84, 97, 78, 86, 92, 94, "ODM Mastery, Ackerman Power, Blade Storm", "Fastest human alive", "Human durability"],
+  ["mikasa", "Mikasa Ackerman", "attack-on-titan", "Base", "The Ackerman protector, flawless with ODM gear.", 82, 94, 78, 82, 88, 90, "ODM Mastery, Ackerman Power, Dual Blades", "Elite speed and precision", "Overprotective focus"],
+  ["saitama", "Saitama", "one-punch-man", "Base", "A hero for fun — one punch is all it ever takes.", 100, 96, 100, 90, 82, 90, "Serious Punch, Serious Series, Limitless Power", "Unmatched raw power", "Bored, holds back"],
+  ["genos", "Genos", "one-punch-man", "Base", "The cyborg disciple chasing the perfect upgrade.", 88, 86, 82, 90, 84, 80, "Incineration Cannon, Machine Gun Blows, Boosters", "Heavy firepower", "Overheats, breaks down"],
+  ["garou", "Garou", "one-punch-man", "Cosmic", "The Hero Hunter who became a cosmic terror.", 97, 95, 94, 96, 88, 90, "Cosmic Fear Mode, Martial Arts, Radiation", "Copies any technique", "Losing his humanity"],
+  ["deku", "Izuku Midoriya", "my-hero-academia", "Base", "Deku, inheritor of One For All and six Quirks.", 90, 88, 86, 94, 88, 82, "One For All, Danger Sense, Blackwhip", "Versatile Quirk stack", "Body strain"],
+  ["bakugo", "Katsuki Bakugo", "my-hero-academia", "Base", "The explosive rival who refuses to lose.", 88, 86, 84, 90, 86, 86, "Explosion, Howitzer Impact, Cluster", "Explosive mobility and power", "Reckless temper"],
+  ["all-might", "All Might", "my-hero-academia", "Base", "The Symbol of Peace in his prime.", 98, 92, 95, 90, 84, 97, "One For All, Detroit Smash, United States of Smash", "Peak heroic power", "Time-limited form"],
+  ["shigaraki", "Tomura Shigaraki", "my-hero-academia", "Awakened", "The decay villain who wants to destroy everything.", 94, 88, 92, 96, 80, 84, "Decay, All For One, Regeneration", "Touch = total decay", "Unstable body"],
+  ["gon", "Gon Freecss", "hunter-x-hunter", "Base", "The cheerful Hunter with boundless potential.", 82, 86, 80, 84, 78, 74, "Jajanken, Enhanced Senses, Nen", "Explosive growth", "Inexperienced"],
+  ["killua", "Killua Zoldyck", "hunter-x-hunter", "Base", "The ex-assassin with lightning in his veins.", 86, 97, 78, 90, 92, 80, "Godspeed, Lightning Palm, Assassin Arts", "Fastest Nen user alive", "Low raw durability"],
+  ["hisoka", "Hisoka Morow", "hunter-x-hunter", "Base", "The magician who hunts strong opponents for fun.", 88, 90, 84, 95, 94, 90, "Bungee Gum, Texture Surprise, Card Throw", "Deceptive, brilliant tactician", "Fights for fun, not to win"],
+  ["netero", "Isaac Netero", "hunter-x-hunter", "Base", "The chairman whose prayer outspeeds sound itself.", 92, 98, 84, 94, 96, 99, "100-Type Guanyin, Zero Hand, Nen Mastery", "Fastest hands alive", "Ageing body"],
+  ["asta", "Asta", "black-clover", "Devil Union", "The boy with no magic who cuts magic itself.", 88, 90, 86, 94, 76, 84, "Anti-Magic, Devil Union, Demon-Slayer Sword", "Cancels all magic", "No magic of his own"],
+  ["yuno", "Yuno Grinberryall", "black-clover", "Spirit Dive", "The wind prodigy blessed by the spirits.", 90, 92, 82, 94, 84, 86, "Wind Magic, Spirit Dive, Star Magic", "Massive mana, spirit power", "Mana drain"],
+  ["yami", "Yami Sukehiro", "black-clover", "Base", "The Dark Magic captain who surpasses his limits.", 92, 88, 88, 90, 86, 92, "Dark Magic, Dimension Slash, Ki Sensing", "Cuts through dimensions", "Reckless charges"],
+  ["jinwoo", "Sung Jinwoo", "solo-leveling", "Shadow Monarch", "The weakest hunter who became the Shadow Monarch.", 97, 94, 92, 98, 88, 90, "Shadow Army, Ruler's Reach, Monarch Power", "An army that never dies", "Army needs shadows"],
+  ["denji", "Denji", "chainsaw-man", "Chainsaw Man", "The devil hunter with chainsaws for a head and arms.", 88, 84, 94, 86, 60, 74, "Chainsaw Form, Regeneration, Devil Contract", "Near-immortal regeneration", "Needs blood to heal"],
+  ["makima", "Makima", "chainsaw-man", "Base", "The Control Devil — everyone is her puppet.", 92, 84, 90, 99, 97, 92, "Control, Bang, Contract Manipulation", "Controls anyone weaker", "Arrogant control"],
+  ["power", "Power", "chainsaw-man", "Base", "The Blood Fiend with wild, bloody power.", 84, 86, 84, 88, 58, 70, "Blood Manipulation, Blood Hammer, Regeneration", "Creative blood weapons", "Chaotic, selfish"],
+  ["kaneki", "Ken Kaneki", "tokyo-ghoul", "Kakuja", "The One-Eyed King in his full kakuja form.", 92, 90, 92, 90, 84, 86, "Kagune, Kakuja, Regeneration", "Devastating kagune", "Mental instability"],
+  ["touka", "Touka Kirishima", "tokyo-ghoul", "Base", "The ghoul waitress with a razor wing.", 82, 90, 78, 84, 82, 80, "Ukaku Kagune, Wing Blades, Speed", "High-speed wing attacks", "Limited stamina"],
+  ["natsu", "Natsu Dragneel", "fairy-tail", "Dragon Force", "The Fire Dragon Slayer of Fairy Tail.", 90, 86, 88, 90, 74, 86, "Fire Dragon Roar, Dragon Force, Fire Eating", "Eats fire to power up", "Motion sickness"],
+  ["erza", "Erza Scarlet", "fairy-tail", "Base", "Titania, the requip knight with a hundred armours.", 88, 86, 90, 92, 88, 90, "Requip, Heaven's Wheel, Nakagami Armour", "Endless armour options", "Mana-heavy requips"],
+  ["gray", "Gray Fullbuster", "fairy-tail", "Base", "The Ice-Make mage of Fairy Tail.", 86, 84, 84, 90, 86, 86, "Ice-Make, Devil Slayer Magic, Ice Shell", "Creative ice constructs", "Emotional triggers"],
+];
+
+export const CHARACTERS: Character[] = ROWS.map(([id, name, universe, form, description, attack, speed, durability, abilities, intelligence, experience, ab, st, wk]) => ({
+  id, name, universe, form, description,
+  stats: { attack, speed, durability, abilities, intelligence, experience },
+  abilities: ab.split(", ").map((s) => s.trim()),
+  strengths: st.split(", ").map((s) => s.trim()),
+  weaknesses: wk.split(", ").map((s) => s.trim()),
+}));
+
+export function getCharacter(id: string): Character | undefined { return CHARACTERS.find((c) => c.id === id); }
+export function ratingOf(c: Character): number { return overallRating(c.stats); }
+export function universeName(id: string): string { return UNIVERSES.find((u) => u.id === id)?.name || id; }
+export function universeColor(id: string): string { return UNIVERSES.find((u) => u.id === id)?.color || "#8B5CF6"; }
+export function topCharacters(n = 8): Character[] { return [...CHARACTERS].sort((a, b) => ratingOf(b) - ratingOf(a)).slice(0, n); }

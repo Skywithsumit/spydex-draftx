@@ -1,0 +1,54 @@
+
+> spydex-draftx@0.1.0 test:logic
+> tsx scripts/test-logic.ts
+
+  PASS rating: Goku UI overall = weighted sum
+  PASS rating: 0-100 range for all characters
+  PASS rating: 48+ characters seeded
+  PASS simulator: deterministic (same seed => same result)
+  PASS simulator: different seed can differ
+  PASS simulator: rounds logged
+  PASS simulator: MVP named
+  PASS simulator: explanation generated from result
+  PASS simulator: disclaimer present
+  PASS simulator: underdog can win a close matchup (not highest-rated always)
+  info: lower-rated team won 8/40 seeds in a close matchup (variance active)
+  PASS simulator: stronger team usually wins close matchup
+  PASS simulator: huge rating gap still usually decides it
+  PASS simulator: countered attacker is penalised (barrier beats energy more often)
+  PASS simulator: empty team throws
+  PASS simulator: round scores are the rating plus a bounded bonus
+  PASS draft: starts drafting with turn order
+  PASS draft: non-active player cannot pick
+  PASS draft: empty character id rejected
+  PASS draft: paused draft rejects picks
+  PASS draft: snake order reverses on round 2
+  PASS draft: active player picks
+  PASS draft: duplicate pick rejected
+  PASS draft: completes after all rounds
+  PASS draft: no active player once complete
+  PASS synergy: same-universe team scores higher
+  PASS synergy: 0-10 range
+  PASS leaderboard: win=100 XP, loss=25 XP
+  PASS leaderboard: battles/wins counted
+  PASS leaderboard: XP desc order
+  PASS leaderboard: empty battles => empty board
+  PASS leaderboard: tie broken by wins then name
+  PASS voting: spectator may vote either team
+  PASS voting: self-vote blocked
+  PASS voting: participant may vote for the other team
+  PASS voting: duplicate vote in same category blocked
+  PASS voting: same voter may vote in a different category
+  PASS voting: not logged in blocked
+  PASS voting: closed voting blocked
+  PASS voting: unknown battle blocked
+  PASS achievements: no battles => none earned
+  PASS achievements: first battle => First Draft + Battle Champion
+  PASS achievements: 3 wins => Multiverse Master
+  PASS achievements: 5 universes => Anime Explorer
+  PASS achievements: 10 different characters => Character Collector
+  PASS achievements: avg rating 90+ => Perfect Draft
+  PASS achievements: no duplicate awards
+
+46 passed, 0 failed
+TEST_EXIT:0

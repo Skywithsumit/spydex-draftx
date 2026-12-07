@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #09090f;
+  --color-surface: #151522;
+  --color-primary: #8b5cf6;
+  --color-secondary: #38bdf8;
+  --color-accent: #a78bfa;
+  --color-muted: #9ca3af;
+}
+
+html { scroll-behavior: smooth; }
+body { background: #09090f; color: #fff; font-family: var(--font-geist-sans), system-ui, sans-serif; }
+::selection { background: #8b5cf6; color: #fff; }
+
+.glass { background: rgba(21,21,34,.72); backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.08); }
+.gradient-text { background: linear-gradient(90deg,#a78bfa,#8b5cf6,#38bdf8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.gradient-bg { background: linear-gradient(135deg,#8b5cf6,#38bdf8); }
+.card-hover { transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease; }
+.card-hover:hover { transform: translateY(-4px); border-color: rgba(139,92,246,.55); box-shadow: 0 12px 40px rgba(139,92,246,.25); }
+.glow { box-shadow: 0 0 40px rgba(139,92,246,.35); }
+@keyframes floaty { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
+.floaty { animation: floaty 5s ease-in-out infinite; }
+/* Sakura (pink flower) anime accents for the homepage hero */
+.sakura-text { background: linear-gradient(90deg,#F9A8D4,#EC4899,#A78BFA,#38BDF8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sakura-glow { box-shadow: 0 0 44px rgba(236,72,153,.45); }
+@keyframes sakura-float { 0%,100%{transform:translateY(0) rotate(-4deg)} 50%{transform:translateY(-12px) rotate(5deg)} }
+.sakura-float { animation: sakura-float 6s ease-in-out infinite; }
+/* Anime menu button: gradient-ring pill, animated hamburger -> X */
+.menu-btn { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 999px; font-size: 11px; font-weight: 900; letter-spacing: 0.18em; color: #fff; background: linear-gradient(#151522, #151522) padding-box, linear-gradient(135deg, #8B5CF6, #EC4899, #38BDF8) border-box; border: 1.5px solid transparent; box-shadow: 0 0 18px rgba(236,72,153,0.25); transition: box-shadow .25s ease, transform .25s ease; }
+@media (min-width: 768px) { .menu-btn { display: none; } }
+.menu-btn:hover { box-shadow: 0 0 26px rgba(236,72,153,0.5); transform: translateY(-1px); }
+.menu-btn .lines { position: relative; width: 18px; height: 12px; }
+.menu-btn .lines span { position: absolute; left: 0; width: 18px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, #F9A8D4, #A78BFA); transition: transform .3s ease, opacity .2s ease, top .3s ease; }
+.menu-btn .lines span:nth-child(1) { top: 0; }
+.menu-btn .lines span:nth-child(2) { top: 5px; }
+.menu-btn .lines span:nth-child(3) { top: 10px; }
+.menu-btn.open .lines span:nth-child(1) { top: 5px; transform: rotate(45deg); }
+.menu-btn.open .lines span:nth-child(2) { opacity: 0; }
+.menu-btn.open .lines span:nth-child(3) { top: 5px; transform: rotate(-45deg); }
+/* Desktop nav links: gradient underline sweep on hover */
+.nav-link { position: relative; padding: 6px 2px; transition: color .2s ease; }
+.nav-link::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: 0; border-radius: 2px; background: linear-gradient(90deg, #EC4899, #8B5CF6, #38BDF8); transition: width .25s ease; }
+.nav-link:hover::after { width: 100%; }
+@keyframes pulse-glow { 0%,100%{opacity:.55} 50%{opacity:1} }
+.pulse-glow { animation: pulse-glow 2.2s ease-in-out infinite; }
+input, select, textarea { color-scheme: dark; }
+input:focus, select:focus, textarea:focus { outline: 2px solid #8b5cf6; outline-offset: 1px; }

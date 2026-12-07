@@ -1,0 +1,428 @@
+// Supabase integration — SPYDEX DRAFTX Phase 10.
+// Real backend when NEXT_PUBLIC_SUPABASE_URL + NEXT_PUBLIC_SUPABASE_ANON_KEY
+// are set to REAL values (see lib/mode.ts). Local demo mode otherwise.
+//
+// SECURITY RULES (never break these):
+// - The anon key is the ONLY key this frontend ever uses. There is no
+//   service-role key anywhere in this repo, in .env.example, or in docs.
+// - Server-side enforcement lives in RLS + the SECURITY DEFINER RPCs
+//   (migrations 0001–0003). The client-side validators in lib/mode.ts only
+//   fail fast with clear messages; they are not a security boundary.
+// - Local-mode passwords are plaintext in localStorage (demo-only). In
+//   Supabase mode passwords go ONLY to supabase.auth — never to localStorage,
+//   never to our own tables.
+import { createClient, type SupabaseClient, type User as SupabaseUser } from "@supabase/supabase-js";
+import { isRealSupabaseConfig, resolveMode, type BackendMode, validatePickArgs, validateVoteArgs, validateCompleteBattleArgs, validateCreateBattleArgs, validateRoundsArgs, type BattleRoundInput } from "./mode";
+import type { Room, BattleRecord, Vote } from "./store";
+import type { Character } from "./data";
+
+export function isSupabaseConfigured(): boolean {
+  return isRealSupabaseConfig(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+}
+
+/** "supabase" only when the env vars are real values; "local" otherwise. */
+export function getBackendMode(): BackendMode {
+  return resolveMode(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+}
+
+let client: SupabaseClient | null = null;
+export function getSupabase(): SupabaseClient | null {
+  if (!isSupabaseConfigured()) return null;
+  if (!client) {
+    client = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
+  }
+  return client;
+}
+
+// ---------- Profiles ----------
+
+export interface DbProfile {
+  id: string; username: string; avatar_url: string | null; avatar_color: string;
+  favourite_anime: string | null; is_admin: boolean; created_at: string; updated_at: string;
+}
+
+export async function fetchProfile(userId: string): Promise<DbProfile | null> {
+  const sb = getSupabase(); if (!sb) return null;
+  const { data, error } = await sb.from("profiles").select("*").eq("id", userId).maybeSingle();
+  if (error || !data) return null;
+  return data as DbProfile;
+}
+
+/** Create the profile row for a newly signed-up user. Never sets is_admin
+ * (DB default false + insert policy + trigger forbid self-escalation). */
+export async function ensureProfile(userId: string, username: string, avatarColor: string): Promise<DbProfile | null> {
+  const sb = getSupabase(); if (!sb) return null;
+  const { data, error } = await sb.from("profiles")
+    .upsert({ id: userId, username, avatar_color: avatarColor, is_admin: false }, { onConflict: "id", ignoreDuplicates: true })
+    .select().single();
+  if (error) return fetchProfile(userId);
+  return data as DbProfile;
+}
+
+export async function updateProfile(userId: string, patch: { username?: string; avatar_color?: string; favourite_anime?: string | null }): Promise<boolean> {
+  const sb = getSupabase(); if (!sb) return false;
+  const { error } = await sb.from("profiles").update(patch).eq("id", userId);
+  return !error;
+}
+
+// ---------- Auth ----------
+
+export interface AuthResult { ok: boolean; error?: string; needsConfirmation?: boolean; userId?: string; }
+
+export async function signUpWithSupabase(email: string, password: string, username: string, avatarColor: string): Promise<AuthResult> {
+  const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
+  const { data, error } = await sb.auth.signUp({
+    email, password,
+    options: { data: { username, avatar_color: avatarColor } },
+  });
+  if (error) return { ok: false, error: error.message };
+  // With email confirmation ON (Supabase default), there is no session yet.
+  if (!data.session) return { ok: true, needsConfirmation: true, userId: data.user?.id };
+  if (data.user) await ensureProfile(data.user.id, username, avatarColor);
+  return { ok: true, userId: data.user?.id };
+}
+
+export async function signInWithSupabase(email: string, password: string): Promise<AuthResult> {
+  const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
+  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) return { ok: false, error: error.message };
+  if (data.user) {
+    const profile = await fetchProfile(data.user.id);
+    if (!profile) {
+      const meta = data.user.user_metadata as { username?: string; avatar_color?: string } | undefined;
+      await ensureProfile(data.user.id, meta?.username || data.user.email?.split("@")[0] || "Player", meta?.avatar_color || "#8B5CF6");
+    }
+  }
+  return { ok: true, userId: data.user?.id };
+}
+
+export async function signOutSupabase(): Promise<void> {
+  const sb = getSupabase(); if (sb) await sb.auth.signOut();
+}
+
+export async function resetPasswordWithSupabase(email: string): Promise<AuthResult> {
+  const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
+  const redirectTo = typeof window !== "undefined" ? `${window.location.origin}/login` : undefined;
+  const { error } = await sb.auth.resetPasswordForEmail(email, redirectTo ? { redirectTo } : undefined);
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
+export async function getSupabaseAuthUser(): Promise<SupabaseUser | null> {
+  const sb = getSupabase(); if (!sb) return null;
+  const { data } = await sb.auth.getSession();
+  return data.session?.user ?? null;
+}
+
+// ---------- RPC wrappers (server-side enforcement) ----------
+
+export interface RpcResult<T = Record<string, unknown>> { ok: boolean; error?: string; data?: T; }
+
+function rpcError(e: unknown): string {
+  if (e && typeof e === "object" && "message" in e) return String((e as { message: unknown }).message);
+  return "rpc-failed";
+}
+
+/** Draft pick — validated + enforced server-side by make_draft_pick. */
+export async function rpcMakeDraftPick(roomCode: string, characterId: string): Promise<RpcResult<{ pick_order?: number; round?: number }>> {
+  const localErr = validatePickArgs(roomCode, characterId);
+  if (localErr) return { ok: false, error: localErr };
+  const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
+  const { data, error } = await sb.rpc("make_draft_pick", { p_room: roomCode, p_character: characterId });
+  if (error) return { ok: false, error: rpcError(error) };
+  const d = data as { ok?: boolean; error?: string; pick_order?: number; round?: number } | null;
+  if (!d || d.ok !== true) return { ok: false, error: d?.error || "rpc-failed" };
+  return { ok: true, data: d };
+}
+
+/** Vote — enforced server-side by cast_vote (no self-vote, one per category). */
+export async function rpcCastVote(battleId: string, category: "team" | "strategy" | "pick", choice: "A" | "B"): Promise<RpcResult> {
+  const localErr = validateVoteArgs(battleId, category, choice);
+  if (localErr) return { ok: false, error: localErr };
+  const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
+  const { data, error } = await sb.rpc("cast_vote", { p_battle: battleId, p_category: category, p_choice: choice });
+  if (error) return { ok: false, error: rpcError(error) };
+  const d = data as { ok?: boolean; error?: string } | null;
+  if (!d || d.ok !== true) return { ok: false, error: d?.error || "rpc-failed" };
+  return { ok: true };
+}
+
+/** Close voting — participant-only, idempotent (migration 0003). */
+export async function rpcCloseVoting(battleId: string): Promise<RpcResult> {
+  const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
+  const { data, error } = await sb.rpc("close_voting", { p_battle: battleId });
+  if (error) return { ok: false, error: rpcError(error) };
+  const d = data as { ok?: boolean; error?: string } | null;
+  if (!d || d.ok !== true) return { ok: false, error: d?.error || "rpc-failed" };
+  return { ok: true };
+}
+
+/** Record battle rounds — participant-only, once per battle (migration 0003). */
+export async function rpcRecordBattleRounds(battleId: string, rounds: BattleRoundInput[]): Promise<RpcResult> {
+  const localErr = validateRoundsArgs(battleId, rounds);
+  if (localErr) return { ok: false, error: localErr };
+  const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
+  const payload = rounds.map((r) => ({ round_no: r.round, log_text: r.text, a_score: r.aScore ?? 0, b_score: r.bScore ?? 0 }));
+  const { data, error } = await sb.rpc("record_battle_rounds", { p_battle: battleId, p_rounds: payload });
+  if (error) return { ok: false, error: rpcError(error) };
+  const d = data as { ok?: boolean; error?: string } | null;
+  if (!d || d.ok !== true) return { ok: false, error: d?.error || "rpc-failed" };
+  return { ok: true };
+}
+
+/** Create a battle + its two teams — member-only (migration 0002). */
+export async function rpcCreateBattle(roomCode: string, mode: string, seed: string, teamA: string[], teamB: string[], charsA: string[], charsB: string[]): Promise<RpcResult<{ battle_id?: string }>> {
+  const localErr = validateCreateBattleArgs(roomCode, mode, teamA, teamB, charsA, charsB);
+  if (localErr) return { ok: false, error: localErr };
+  const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
+  const { data, error } = await sb.rpc("create_battle", {
+    p_room: roomCode, p_mode: mode, p_seed: seed,
+    p_team_a: teamA, p_team_b: teamB, p_chars_a: charsA, p_chars_b: charsB,
+  });
+  if (error) return { ok: false, error: rpcError(error) };
+  const d = data as { ok?: boolean; error?: string; battle_id?: string } | null;
+  if (!d || d.ok !== true) return { ok: false, error: d?.error || "rpc-failed" };
+  return { ok: true, data: d };
+}
+
+/** Complete a battle — records the result + XP exactly once (idempotent). */
+export async function rpcCompleteBattle(battleId: string, winner: "A" | "B", aPoints: number, bPoints: number, mvp: string | null, explanation: string): Promise<RpcResult> {
+  const localErr = validateCompleteBattleArgs(battleId, winner, aPoints, bPoints, mvp);
+  if (localErr) return { ok: false, error: localErr };
+  const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
+  const { data, error } = await sb.rpc("complete_battle", {
+    p_battle: battleId, p_winner: winner, p_a_points: aPoints, p_b_points: bPoints, p_mvp: mvp, p_explanation: explanation,
+  });
+  if (error) return { ok: false, error: rpcError(error) };
+  const d = data as { ok?: boolean; error?: string } | null;
+  if (!d || d.ok !== true) return { ok: false, error: d?.error || "rpc-failed" };
+  return { ok: true };
+}
+
+// ---------- Rooms (Supabase mode) ----------
+
+export interface DbRoomRow {
+  code: string; name: string; host_id: string; mode: "draft" | "1v1" | "team";
+  universe_id: string | null; team_size: number; player_limit: number; timer_sec: number;
+  is_public: boolean; status: "lobby" | "drafting" | "battle" | "finished";
+  paused: boolean; current_turn_index: number; current_round: number; created_at: string;
+}
+export interface DbRoomPlayerRow { user_id: string; joined_at: string; username?: string; }
+export interface DbPickRow { user_id: string; character_id: string; pick_order: number; }
+
+export async function fetchPublicRooms(): Promise<(DbRoomRow & { playerCount: number; hostName: string })[]> {
+  const sb = getSupabase(); if (!sb) return [];
+  const { data: rooms, error } = await sb.from("rooms").select("*").eq("is_public", true).eq("status", "lobby").order("created_at", { ascending: false }).limit(50);
+  if (error || !rooms) return [];
+  const out: (DbRoomRow & { playerCount: number; hostName: string })[] = [];
+  for (const r of rooms as DbRoomRow[]) {
+    const { data: players } = await sb.from("room_players").select("user_id").eq("room_code", r.code);
+    const host = await fetchProfile(r.host_id);
+    out.push({ ...r, playerCount: players?.length ?? 0, hostName: host?.username || "Host" });
+  }
+  return out;
+}
+
+export async function fetchRoomByCode(code: string): Promise<{ room: DbRoomRow; players: DbRoomPlayerRow[]; picks: DbPickRow[] } | null> {
+  const sb = getSupabase(); if (!sb) return null;
+  const { data: room, error } = await sb.from("rooms").select("*").eq("code", code.toUpperCase()).maybeSingle();
+  if (error || !room) return null;
+  const [{ data: players }, { data: picks }] = await Promise.all([
+    sb.from("room_players").select("user_id, joined_at").eq("room_code", code.toUpperCase()).order("joined_at", { ascending: true }),
+    sb.from("draft_picks").select("user_id, character_id, pick_order").eq("room_code", code.toUpperCase()).order("pick_order", { ascending: true }),
+  ]);
+  const rows = (players ?? []) as DbRoomPlayerRow[];
+  if (rows.length) {
+    const { data: profiles } = await sb.from("profiles").select("id, username").in("id", rows.map((p) => p.user_id));
+    const names = new Map((profiles ?? []).map((p: { id: string; username: string }) => [p.id, p.username]));
+    for (const p of rows) p.username = names.get(p.user_id) || "Player";
+  }
+  return { room: room as DbRoomRow, players: rows, picks: (picks ?? []) as DbPickRow[] };
+}
+
+/** Convert a DB room into the local Room shape the room page renders. */
+export function dbRoomToRoom(db: DbRoomRow, players: DbRoomPlayerRow[], hostName: string): Room {
+  return {
+    code: db.code, name: db.name, hostId: db.host_id, hostName,
+    mode: db.mode, universe: db.universe_id || "all", teamSize: db.team_size, rounds: db.team_size,
+    timerSec: db.timer_sec, playerLimit: db.player_limit, isPublic: db.is_public,
+    status: db.status, players: players.map((p) => ({ id: p.user_id, name: p.username || "Player" })),
+    draft: null, createdAt: db.created_at,
+  };
+}
+
+export async function createRoomInDb(input: {
+  code: string; name: string; hostId: string; mode: "draft" | "1v1" | "team";
+  universe: string; teamSize: number; playerLimit: number; timerSec: number; isPublic: boolean;
+}): Promise<{ ok: boolean; error?: string }> {
+  const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
+  const { error } = await sb.from("rooms").insert({
+    code: input.code, name: input.name, host_id: input.hostId, mode: input.mode,
+    universe_id: input.universe === "all" ? null : input.universe,
+    team_size: input.teamSize, player_limit: input.playerLimit, timer_sec: input.timerSec,
+    is_public: input.isPublic, status: "lobby",
+  });
+  if (error) return { ok: false, error: error.message };
+  const { error: joinErr } = await sb.from("room_players").insert({ room_code: input.code, user_id: input.hostId });
+  if (joinErr) return { ok: false, error: joinErr.message };
+  return { ok: true };
+}
+
+export async function joinRoomInDb(code: string, userId: string): Promise<{ ok: boolean; error?: string }> {
+  const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
+  const { error } = await sb.from("room_players").insert({ room_code: code.toUpperCase(), user_id: userId });
+  if (error) {
+    // Unique violation = already a member (the DB is the backstop).
+    if (String(error.code) === "23505" || /duplicate/i.test(error.message)) return { ok: true };
+    return { ok: false, error: error.message };
+  }
+  return { ok: true };
+}
+
+export async function updateRoomInDb(code: string, patch: Partial<{ status: string; paused: boolean }>): Promise<boolean> {
+  const sb = getSupabase(); if (!sb) return false;
+  const { error } = await sb.from("rooms").update(patch).eq("code", code);
+  return !error;
+}
+
+// ---------- Battles / votes / stats (Supabase mode) ----------
+
+export async function fetchBattleById(id: string): Promise<{ battle: BattleRecord; votes: Vote[] } | null> {
+  const sb = getSupabase(); if (!sb) return null;
+  const { data: battle, error } = await sb.from("battles").select("*").eq("id", id).maybeSingle();
+  if (error || !battle) return null;
+  const [{ data: teams }, { data: result }, { data: rounds }, { data: votes }] = await Promise.all([
+    sb.from("battle_teams").select("*").eq("battle_id", id),
+    sb.from("battle_results").select("*").eq("battle_id", id).maybeSingle(),
+    sb.from("battle_rounds").select("*").eq("battle_id", id).order("round_no", { ascending: true }),
+    sb.from("votes").select("*").eq("battle_id", id),
+  ]);
+  const teamA = (teams ?? []).find((t: { side: string }) => t.side === "A");
+  const teamB = (teams ?? []).find((t: { side: string }) => t.side === "B");
+  if (!teamA || !teamB) return null;
+  const playerIds = [...(teamA.player_ids as string[]), ...(teamB.player_ids as string[])];
+  const names = new Map<string, string>();
+  if (playerIds.length) {
+    const { data: profiles } = await sb.from("profiles").select("id, username").in("id", playerIds);
+    for (const p of (profiles ?? []) as { id: string; username: string }[]) names.set(p.id, p.username);
+  }
+  const nameOf = (ids: string[]) => ids.map((x) => names.get(x) || "Player").join(" & ");
+  const rec: BattleRecord = {
+    id: battle.id, roomCode: battle.room_code || "", mode: battle.mode,
+    createdAt: battle.created_at,
+    teamA: { name: nameOf(teamA.player_ids), playerIds: teamA.player_ids, characterIds: teamA.character_ids },
+    teamB: { name: nameOf(teamB.player_ids), playerIds: teamB.player_ids, characterIds: teamB.character_ids },
+    winner: (result?.winner as "A" | "B") || "A",
+    aPoints: result?.a_points ?? 0, bPoints: result?.b_points ?? 0,
+    mvp: result?.mvp_character_id || "",
+    seed: battle.seed,
+    rounds: (rounds ?? []).map((r: { round_no: number; log_text: string }) => ({ round: r.round_no, text: r.log_text })),
+    explanation: result?.explanation || "",
+    votesClosed: Boolean(battle.votes_closed),
+  };
+  return {
+    battle: rec,
+    votes: (votes ?? []).map((v: { battle_id: string; category: string; voter_id: string; choice: string }) => ({
+      battleId: v.battle_id, category: v.category as Vote["category"], voterId: v.voter_id, choice: v.choice as "A" | "B",
+    })),
+  };
+}
+
+export async function fetchAllBattles(limit = 200): Promise<BattleRecord[]> {
+  const sb = getSupabase(); if (!sb) return [];
+  const { data, error } = await sb.from("battles").select("id").order("created_at", { ascending: false }).limit(limit);
+  if (error || !data) return [];
+  const out: BattleRecord[] = [];
+  for (const row of data as { id: string }[]) { const r = await fetchBattleById(row.id); if (r) out.push(r.battle); }
+  return out;
+}
+
+export async function fetchBattlesForUser(userId: string): Promise<BattleRecord[]> {
+  const sb = getSupabase(); if (!sb) return [];
+  const { data: teams, error } = await sb.from("battle_teams").select("battle_id").contains("player_ids", [userId]).limit(100);
+  if (error || !teams?.length) return [];
+  const ids = [...new Set(teams.map((t: { battle_id: string }) => t.battle_id))];
+  const out: BattleRecord[] = [];
+  for (const id of ids) { const r = await fetchBattleById(id); if (r) out.push(r.battle); }
+  return out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export interface DbLeaderboardRow { userId: string; username: string; battles: number; wins: number; losses: number; xp: number; }
+
+export async function fetchLeaderboard(): Promise<DbLeaderboardRow[]> {
+  const sb = getSupabase(); if (!sb) return [];
+  const { data, error } = await sb.from("player_statistics").select("user_id, battles, wins, losses, xp").order("xp", { ascending: false }).limit(100);
+  if (error || !data) return [];
+  const ids = data.map((r: { user_id: string }) => r.user_id);
+  const names = new Map<string, string>();
+  if (ids.length) {
+    const { data: profiles } = await sb.from("profiles").select("id, username").in("id", ids);
+    for (const p of (profiles ?? []) as { id: string; username: string }[]) names.set(p.id, p.username);
+  }
+  return data.map((r: { user_id: string; battles: number; wins: number; losses: number; xp: number }) => ({
+    userId: r.user_id, username: names.get(r.user_id) || "Player",
+    battles: r.battles, wins: r.wins, losses: r.losses, xp: r.xp,
+  }));
+}
+
+export async function fetchAllProfiles(): Promise<DbProfile[]> {
+  const sb = getSupabase(); if (!sb) return [];
+  const { data, error } = await sb.from("profiles").select("*").order("created_at", { ascending: false }).limit(200);
+  if (error || !data) return [];
+  return data as DbProfile[];
+}
+
+export async function fetchRecentBattles(limit = 20): Promise<BattleRecord[]> {
+  const sb = getSupabase(); if (!sb) return [];
+  const { data, error } = await sb.from("battles").select("id").order("created_at", { ascending: false }).limit(limit);
+  if (error || !data) return [];
+  const out: BattleRecord[] = [];
+  for (const row of data as { id: string }[]) { const r = await fetchBattleById(row.id); if (r) out.push(r.battle); }
+  return out;
+}
+
+// ---------- Characters / universes (admin, Supabase mode) ----------
+
+/** DB characters carry ratings; abilities/strengths/weaknesses lists are not
+ * stored in the DB schema (see DEPLOYMENT.md) — they come back empty and the
+ * UI renders the rating breakdown instead. Seed characters (data.ts) are the
+ * source for the full lists. */
+export async function fetchDbCharacters(): Promise<Character[]> {
+  const sb = getSupabase(); if (!sb) return [];
+  const { data, error } = await sb.from("characters").select("*, character_ratings (attack, speed, durability, abilities, intelligence, experience)").order("name", { ascending: true });
+  if (error || !data) return [];
+  return (data as { id: string; name: string; universe_id: string; form: string; description: string; character_ratings: { attack: number; speed: number; durability: number; abilities: number; intelligence: number; experience: number } | null }[])
+    .filter((c) => c.character_ratings)
+    .map((c) => ({
+      id: c.id, name: c.name, universe: c.universe_id, form: c.form, description: c.description || "",
+      stats: { attack: c.character_ratings!.attack, speed: c.character_ratings!.speed, durability: c.character_ratings!.durability, abilities: c.character_ratings!.abilities, intelligence: c.character_ratings!.intelligence, experience: c.character_ratings!.experience },
+      abilities: [], strengths: [], weaknesses: [],
+    }));
+}
+
+export async function upsertDbCharacter(c: Character): Promise<{ ok: boolean; error?: string }> {
+  const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
+  const { error } = await sb.from("characters").upsert({ id: c.id, name: c.name, universe_id: c.universe, form: c.form, description: c.description }, { onConflict: "id" });
+  if (error) return { ok: false, error: error.message };
+  const { error: rErr } = await sb.from("character_ratings").upsert({ character_id: c.id, ...c.stats }, { onConflict: "character_id" });
+  if (rErr) return { ok: false, error: rErr.message };
+  return { ok: true };
+}
+
+export async function deleteDbCharacter(id: string): Promise<boolean> {
+  const sb = getSupabase(); if (!sb) return false;
+  const { error } = await sb.from("characters").delete().eq("id", id);
+  return !error;
+}
+
+export async function upsertDbUniverse(id: string, name: string, tagline: string): Promise<{ ok: boolean; error?: string }> {
+  const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
+  const { error } = await sb.from("anime_universes").upsert({ id, name, tagline }, { onConflict: "id" });
+  return error ? { ok: false, error: error.message } : { ok: true };
+}
+
+export async function deleteDbUniverse(id: string): Promise<boolean> {
+  const sb = getSupabase(); if (!sb) return false;
+  const { error } = await sb.from("anime_universes").delete().eq("id", id);
+  return !error;
+}

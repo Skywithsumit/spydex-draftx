@@ -1,0 +1,892 @@
+
+> spydex-draftx@0.1.0 validate:migrations
+> tsx scripts/validate-migrations.ts
+
+pg-mem migration validation (NOT a live Supabase run)
+
+Setting up auth stub (auth.users + auth.uid()) …
+  auth stub OK
+
+--- supabase/migrations/0001_initial_schema.sql ---
+  20 statements OK, 72 failed
+    [pg-mem limit] create extension if not exists "pgcrypto";
+      -> Extension does not exist: pgcrypto
+
+💥 This is a nasty error, which was unexpected by pg-mem. Also known "a bug" 😁 Please file an issue !
+
+*️⃣ Failed SQL statement: create extension if not exists "pgcrypto";;
+
+👉 You can file an issue at https://github.com/oguimbal/pg-mem along with a way to reprod
+    [pg-mem limit] alter table public.profiles enable row level security;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] alter table public.anime_universes enable row level security;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] alter table public.characters enable row level security;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] alter table public.character_forms enable row level security;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] alter table public.character_ratings enable row level security;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] alter table public.rooms enable row level security;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] alter table public.room_players enable row level security;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] alter table public.draft_picks enable row level security;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] alter table public.battles enable row level security;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] alter table public.battle_teams enable row level security;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] alter table public.battle_results enable row level security;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] alter table public.battle_rounds enable row level security;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] alter table public.votes enable row level security;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] alter table public.achievements enable row level security;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] alter table public.user_achievements enable row level security;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] alter table public.player_statistics enable row level security;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] drop policy if exists "public read universes" on public.anime_universes;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create policy "public read universes" on public.anime_universes for select using (true);
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] drop policy if exists "admin write universes" on public.anime_universes;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create policy "admin write universes" on public.anime_universes for all using (exists (select 1 from public.profiles p w
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] drop policy if exists "public read characters" on public.characters;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create policy "public read characters" on public.characters for select using (true);
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] drop policy if exists "admin write characters" on public.characters;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create policy "admin write characters" on public.characters for all using (exists (select 1 from public.profiles p where
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] drop policy if exists "public read forms" on public.character_forms;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create policy "public read forms" on public.character_forms for select using (true);
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] drop policy if exists "admin write forms" on public.character_forms;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create policy "admin write forms" on public.character_forms for all using (exists (select 1 from public.profiles p where
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] drop policy if exists "public read ratings" on public.character_ratings;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create policy "public read ratings" on public.character_ratings for select using (true);
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] drop policy if exists "admin write ratings" on public.character_ratings;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create policy "admin write ratings" on public.character_ratings for all using (exists (select 1 from public.profiles p w
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] drop policy if exists "public read achievements" on public.achievements;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create policy "public read achievements" on public.achievements for select using (true);
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] drop policy if exists "read profiles" on public.profiles;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create policy "read profiles" on public.profiles for select using (true);
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] drop policy if exists "edit own profile" on public.profiles;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create policy "edit own profile" on public.profiles for update using (auth.uid() = id);
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] drop policy if exists "insert own profile" on public.profiles;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create policy "insert own profile" on public.profiles for insert with check (auth.uid() = id);
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] drop policy if exists "read rooms" on public.rooms;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create policy "read rooms" on public.rooms for select using (is_public or host_id = auth.uid() or exists (select 1 from 
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] drop policy if exists "create room" on public.rooms;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create policy "create room" on public.rooms for insert with check (auth.uid() = host_id);
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] drop policy if exists "host updates room" on public.rooms;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create policy "host updates room" on public.rooms for update using (auth.uid() = host_id);
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] drop policy if exists "read room players" on public.room_players;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create policy "read room players" on public.room_players for select using (true);
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] drop policy if exists "join room" on public.room_players;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create policy "join room" on public.room_players for insert with check (auth.uid() = user_id);
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] drop policy if exists "leave room" on public.room_players;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create policy "leave room" on public.room_players for delete using (auth.uid() = user_id);
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] drop policy if exists "read picks" on public.draft_picks;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create policy "read picks" on public.draft_picks for select using (true);
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] drop policy if exists "read battles" on public.battles;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create policy "read battles" on public.battles for select using (true);
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] drop policy if exists "read battle teams" on public.battle_teams;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create policy "read battle teams" on public.battle_teams for select using (true);
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] drop policy if exists "read battle results" on public.battle_results;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create policy "read battle results" on public.battle_results for select using (true);
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] drop policy if exists "read battle rounds" on public.battle_rounds;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create policy "read battle rounds" on public.battle_rounds for select using (true);
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] drop policy if exists "read votes" on public.votes;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create policy "read votes" on public.votes for select using (true);
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] drop policy if exists "read own achievements" on public.user_achievements;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create policy "read own achievements" on public.user_achievements for select using (auth.uid() = user_id);
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] drop policy if exists "read stats" on public.player_statistics;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create policy "read stats" on public.player_statistics for select using (true);
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create or replace function public.make_draft_pick(p_room text, p_character text) returns jsonb language plpgsql security
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create or replace function public.cast_vote(p_battle uuid, p_category text, p_choice text) returns jsonb language plpgsq
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create or replace function public.complete_battle(p_battle uuid, p_winner text, p_a_points int, p_b_points int, p_mvp te
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+--- supabase/migrations/0002_security_hardening.sql ---
+  6 statements OK, 15 failed
+    [pg-mem limit] drop policy if exists "insert own profile" on public.profiles;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create policy "insert own profile" on public.profiles for insert with check (auth.uid() = id and is_admin = false);
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create or replace function public.prevent_is_admin_escalation() returns trigger language plpgsql as $$ begin if old.is_a
+      -> Unkonwn language "plpgsql". If you plan to use a script language, you must declare it to pg-mem via ".registerLanguage()"
+
+🐜 This seems to be an execution error, which means that your request syntax seems okay,
+    but the resulting statement cannot be executed → Probably not a pg-mem error.
+
+*️⃣ F
+    [pg-mem limit] drop trigger if exists trg_prevent_is_admin_escalation on public.profiles;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create trigger trg_prevent_is_admin_escalation before update on public.profiles for each row execute function public.pre
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] drop policy if exists "admin write achievements" on public.achievements;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create policy "admin write achievements" on public.achievements for all using (exists (select 1 from public.profiles p w
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] drop policy if exists "admin grant achievements" on public.user_achievements;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create policy "admin grant achievements" on public.user_achievements for insert with check (exists (select 1 from public
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] drop policy if exists "host deletes room" on public.rooms;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create policy "host deletes room" on public.rooms for delete using (auth.uid() = host_id);
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create or replace function public.make_draft_pick(p_room text, p_character text) returns jsonb language plpgsql security
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create or replace function public.cast_vote(p_battle uuid, p_category text, p_choice text) returns jsonb language plpgsq
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create or replace function public.complete_battle(p_battle uuid, p_winner text, p_a_points int, p_b_points int, p_mvp te
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create or replace function public.create_battle(p_room text, p_mode text, p_seed text, p_team_a uuid[], p_team_b uuid[],
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+--- supabase/migrations/0003_phase10.sql ---
+  1 statements OK, 10 failed
+    [pg-mem limit] create or replace function public.close_voting(p_battle uuid) returns jsonb language plpgsql security definer as $$ decl
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create or replace function public.record_battle_rounds(p_battle uuid, p_rounds jsonb) returns jsonb language plpgsql sec
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create or replace function public.handle_new_user() returns trigger language plpgsql security definer as $$ begin insert
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] drop trigger if exists on_auth_user_created on auth.users;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] create trigger on_auth_user_created after insert on auth.users for each row execute function public.handle_new_user();
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] grant usage on schema public to anon, authenticated;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] grant select on all tables in schema public to anon, authenticated;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] grant insert, update, delete on public.rooms, public.room_players, public.profiles to authenticated;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] grant usage, select on all sequences in schema public to anon, authenticated;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+    [pg-mem limit] grant execute on all functions in schema public to anon, authenticated;
+      -> 💔 Your query failed to parse.
+This is most likely due to a SQL syntax error. However, you might also have hit a bug, or an unimplemented feature of pg-mem.
+If this is the case, please file an issue at https://github.com/oguimbal/pg-mem along with a query that reproduces this syntax error.
+
+👉 Faile
+--- supabase/seed.sql ---
+  130 statements OK, 56 failed
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('naruto-kcm', 'Kurama Chakra Mode', 'N
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('sasuke-base', 'Base', 'The last Uchih
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('sasuke-rinnegan', 'Rinnegan', 'Sasuke
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('kakashi', 'Base', 'The Copy Ninja — o
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('madara', 'Final', 'The legendary Uchi
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('goku-base', 'Base', 'The cheerful Sai
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('goku-ui', 'Ultra Instinct', 'Goku''s 
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('vegeta-base', 'Base', 'The proud Prin
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('vegeta-ue', 'Ultra Ego', 'Vegeta embr
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('frieza', 'Golden', 'The galactic tyra
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('broly', 'Legendary Super Saiyan', 'Th
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('luffy-gear5', 'Gear 5', 'Luffy awaken
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('luffy-base', 'Base', 'The future Pira
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('zoro', 'Base', 'The three-sword sword
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('sanji', 'Base', 'The Black Leg cook w
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('shanks', 'Base', 'The red-haired Empe
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('kaido', 'Hybrid', 'The Strongest Crea
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('ichigo-bankai', 'Bankai', 'The substi
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('ichigo-final', 'Final Form', 'Ichigo'
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('byakuya', 'Bankai', 'The noble captai
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('kenpachi', 'Bankai', 'The captain who
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('aizen', 'Final', 'The mastermind who 
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('gojo', 'Base', 'The Strongest sorcere
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('sukuna', 'True Form', 'The King of Cu
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('yuji', 'Base', 'A boy with superhuman
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('megumi', 'Base', 'The Ten Shadows use
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('tanjiro', 'Base', 'The kind-hearted s
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('nezuko', 'Awakened', 'The demon girl 
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('rengoku', 'Base', 'The Flame Hashira,
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('muzan', 'Final', 'The first demon, pr
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('eren-founding', 'Founding Titan', 'Th
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('levi', 'Base', 'Humanity''s Strongest
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('mikasa', 'Base', 'The Ackerman protec
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('saitama', 'Base', 'A hero for fun — o
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('genos', 'Base', 'The cyborg disciple 
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('garou', 'Cosmic', 'The Hero Hunter wh
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('deku', 'Base', 'Deku, inheritor of On
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('bakugo', 'Base', 'The explosive rival
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('all-might', 'Base', 'The Symbol of Pe
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('shigaraki', 'Awakened', 'The decay vi
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('gon', 'Base', 'The cheerful Hunter wi
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('killua', 'Base', 'The ex-assassin wit
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('hisoka', 'Base', 'The magician who hu
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('netero', 'Base', 'The chairman whose 
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('asta', 'Devil Union', 'The boy with n
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('yuno', 'Spirit Dive', 'The wind prodi
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('yami', 'Base', 'The Dark Magic captai
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('jinwoo', 'Shadow Monarch', 'The weake
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('denji', 'Chainsaw Man', 'The devil hu
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('makima', 'Base', 'The Control Devil —
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('power', 'Base', 'The Blood Fiend with
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('kaneki', 'Kakuja', 'The One-Eyed King
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('touka', 'Base', 'The ghoul waitress w
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('natsu', 'Dragon Force', 'The Fire Dra
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('erza', 'Base', 'Titania, the requip k
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+    [pg-mem limit] insert into public.character_forms (character_id, form_name, description) values ('gray', 'Base', 'The Ice-Make mage of 
+      -> ERROR: insert into "character_forms" (character_id, form_name, description, id) values ($1, $2, $3, $4) returning "id" - duplicate key value violates unique constraint "character_forms_pkey"
+DETAIL: Key (id)=(4a82e3a6-d5b5-4d4f-b2eb-6a4d2d059b32) already exists.
+
+🐜 This seems to be an execution err
+
+--- Sanity checks ---
+  tables: [{"n":17}]
+  characters seeded: [{"n":57}]
+  universes seeded: [{"n":15}]
+  ratings seeded: [{"n":57}]
+  achievements seeded: [{"n":7}]
+
+TOTAL: 157 statements OK, 153 failed (153 pg-mem limitations, 0 real failures)
+No real failures. NOTE: RPC bodies, RLS policies and triggers were NOT executed by pg-mem — a live Supabase run is still required.

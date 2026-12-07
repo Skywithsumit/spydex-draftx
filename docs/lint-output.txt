@@ -1,0 +1,5 @@
+
+> spydex-draftx@0.1.0 lint
+> eslint
+
+LINT_EXIT:0

@@ -1,0 +1,227 @@
+// Local-mode store (localStorage). Used until Supabase is configured — see lib/supabase.ts.
+// All keys are prefixed sdx_. Nothing here is money or betting: points/XP only.
+import type { Character } from "./data";
+import { CHARACTERS } from "./data";
+import type { DraftState } from "./draft";
+import { overallRating, teamSynergy } from "./rating";
+
+export interface User { id: string; username: string; email: string; password: string; avatarColor: string; createdAt: string; isAdmin?: boolean; favouriteAnime?: string; }
+export interface Room {
+  code: string; name: string; hostId: string; hostName: string; mode: "draft" | "1v1" | "team";
+  universe: string; teamSize: number; rounds: number; timerSec: number; playerLimit: number;
+  isPublic: boolean; status: "lobby" | "drafting" | "battle" | "finished";
+  players: { id: string; name: string; isBot?: boolean }[];
+  draft: DraftState | null; createdAt: string;
+}
+export interface BattleRecord {
+  id: string; roomCode: string; mode: string; createdAt: string;
+  teamA: { name: string; playerIds: string[]; characterIds: string[] };
+  teamB: { name: string; playerIds: string[]; characterIds: string[] };
+  winner: "A" | "B"; aPoints: number; bPoints: number; mvp: string; seed: string;
+  rounds: { round: number; text: string }[]; explanation: string; votesClosed?: boolean;
+}
+export interface Vote { battleId: string; category: "team" | "strategy" | "pick"; voterId: string; choice: "A" | "B"; }
+
+const K = { users: "sdx_users", session: "sdx_session", rooms: "sdx_rooms", battles: "sdx_battles", votes: "sdx_votes", customChars: "sdx_custom_chars", customUniverses: "sdx_custom_universes", admin: "sdx_admin" };
+
+function read<T>(key: string, fallback: T): T { try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) as T : fallback; } catch { return fallback; } }
+function write(key: string, v: unknown) { try { localStorage.setItem(key, JSON.stringify(v)); if (typeof window !== "undefined") window.dispatchEvent(new Event("sdx-store")); } catch { /* storage full/blocked */ } }
+import { useSyncExternalStore, useCallback } from "react";
+export const isBrowser = typeof window !== "undefined";
+/** Safe lazy-initialiser for state that reads localStorage: returns fallback
+ * during server rendering (where localStorage does not exist). */
+export function clientValue<T>(fn: () => T, fallback: T): T { try { return isBrowser ? fn() : fallback; } catch { return fallback; } }
+
+/** The correct way to read browser-only (localStorage) data in a component:
+ * useSyncExternalStore returns the server snapshot (fallback) during SSR and
+ * hydration, then the real browser value afterwards — with NO hydration
+ * mismatch error (React error #418), unlike a lazy useState initializer,
+ * which renders different HTML on the client during hydration.
+ * Every store write dispatches "sdx-store", so subscribers re-read. */
+const snapshotCache = new Map<string, unknown>();
+export function refreshStore() { snapshotCache.clear(); if (isBrowser) window.dispatchEvent(new Event("sdx-store")); }
+export function useBrowserValue<T>(key: string, read: () => T, fallback: T): T {
+  const subscribe = useCallback((onStoreChange: () => void) => {
+    const handler = () => { snapshotCache.delete(key); onStoreChange(); };
+    window.addEventListener("storage", handler);
+    window.addEventListener("sdx-store", handler);
+    window.addEventListener("sdx-session", handler);
+    return () => { window.removeEventListener("storage", handler); window.removeEventListener("sdx-store", handler); window.removeEventListener("sdx-session", handler); };
+  }, [key]);
+  const getSnapshot = useCallback((): T => {
+    if (!snapshotCache.has(key)) snapshotCache.set(key, clientValue(read, fallback));
+    return snapshotCache.get(key) as T;
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps -- read is keyed by `key`
+  const getServerSnapshot = useCallback((): T => fallback, [fallback]);
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+}
+
+export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+
+export const AVATAR_COLORS = ["#8B5CF6", "#38BDF8", "#F97316", "#EC4899", "#22C55E", "#F59E0B", "#EF4444", "#14B8A6"];
+
+// --- Auth ---
+export function getUsers(): User[] { return read<User[]>(K.users, []); }
+export function saveUsers(u: User[]) { write(K.users, u); }
+export function getSession(): User | null { return read<User | null>(K.session, null); }
+export function setSession(u: User | null) { write(K.session, u); }
+export function logout() { setSession(null); }
+export function initials(name: string) { return name.split(/[\s_]+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase(); }
+
+// --- Rooms ---
+export function getRooms(): Room[] { return read<Room[]>(K.rooms, []); }
+export function saveRooms(r: Room[]) { write(K.rooms, r); }
+export function getRoom(code: string): Room | undefined { return getRooms().find((r) => r.code.toUpperCase() === code.toUpperCase()); }
+export function upsertRoom(room: Room) { const rooms = getRooms(); const i = rooms.findIndex((r) => r.code === room.code); if (i >= 0) rooms[i] = room; else rooms.push(room); saveRooms(rooms); }
+export function genRoomCode(): string { const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; let c = ""; for (let i = 0; i < 6; i++) c += chars[Math.floor(Math.random() * chars.length)]; return getRoom(c) ? genRoomCode() : c; }
+
+// --- Battles / votes ---
+export function getBattles(): BattleRecord[] { return read<BattleRecord[]>(K.battles, []); }
+export function saveBattles(b: BattleRecord[]) { write(K.battles, b); }
+export function getBattle(id: string): BattleRecord | undefined { return getBattles().find((b) => b.id === id); }
+export function getVotes(): Vote[] { return read<Vote[]>(K.votes, []); }
+export function saveVotes(v: Vote[]) { write(K.votes, v); }
+
+// --- Custom (admin-added) characters & universes ---
+export function getCustomCharacters(): Character[] { return read<Character[]>(K.customChars, []); }
+export function saveCustomCharacters(c: Character[]) { write(K.customChars, c); }
+export function allCharacters(): Character[] { return [...CHARACTERS, ...getCustomCharacters()]; }
+export function getCustomUniverses(): { id: string; name: string; color: string; tagline: string }[] { return read(K.customUniverses, []); }
+export function saveCustomUniverses(u: { id: string; name: string; color: string; tagline: string }[]) { write(K.customUniverses, u); }
+export function isAdmin(): boolean { return read<boolean>(K.admin, false); }
+export function setAdmin(v: boolean) { write(K.admin, v); }
+
+// --- Derived stats (computed from stored battles — the source of truth) ---
+export interface PlayerStats { userId: string; username: string; battles: number; wins: number; losses: number; xp: number; }
+export const WIN_XP = 100;
+export const LOSS_XP = 25;
+
+/** Resolve a display name: registered users win over the team name recorded on
+ * the battle (a team name is shared by every player on that team, so using it
+ * as a username mislabels multi-player teams and bots). */
+export function playerName(userId: string, fallback: string): string {
+  return getUsers().find((u) => u.id === userId)?.username || fallback;
+}
+
+/** Pure leaderboard math over a battle list. Sort: XP desc, then wins desc,
+ * then battles desc, then username asc — so ties are deterministic. */
+export function computeStatsForBattles(battles: BattleRecord[], names?: Map<string, string>): PlayerStats[] {
+  const map = new Map<string, PlayerStats>();
+  const ensure = (id: string, fallbackName: string) => {
+    if (!map.has(id)) map.set(id, { userId: id, username: names?.get(id) || playerName(id, fallbackName), battles: 0, wins: 0, losses: 0, xp: 0 });
+    return map.get(id)!;
+  };
+  for (const b of battles) {
+    const winnerIds = b.winner === "A" ? b.teamA.playerIds : b.teamB.playerIds;
+    const loserIds = b.winner === "A" ? b.teamB.playerIds : b.teamA.playerIds;
+    for (const id of winnerIds) { const s = ensure(id, b.winner === "A" ? b.teamA.name : b.teamB.name); s.battles++; s.wins++; s.xp += WIN_XP; }
+    for (const id of loserIds) { const s = ensure(id, b.winner === "A" ? b.teamB.name : b.teamA.name); s.battles++; s.losses++; s.xp += LOSS_XP; }
+  }
+  return [...map.values()].sort((a, b) => b.xp - a.xp || b.wins - a.wins || b.battles - a.battles || a.username.localeCompare(b.username));
+}
+
+export function computeStats(): PlayerStats[] {
+  const stats = computeStatsForBattles(getBattles());
+  const seen = new Set(stats.map((s) => s.userId));
+  for (const u of getUsers()) if (!seen.has(u.id)) stats.push({ userId: u.id, username: u.username, battles: 0, wins: 0, losses: 0, xp: 0 }); // include players with 0 battles
+  return stats.sort((a, b) => b.xp - a.xp || b.wins - a.wins || b.battles - a.battles || a.username.localeCompare(b.username));
+}
+
+// --- Voting (pure validation — the same rules the Supabase cast_vote RPC enforces) ---
+export type VoteError = "battle-not-found" | "not-logged-in" | "votes-closed" | "no-self-vote" | "already-voted" | null;
+export function validateVote(existing: Vote[], battle: BattleRecord | undefined, voterId: string | null, category: Vote["category"], choice: "A" | "B"): VoteError {
+  if (!battle) return "battle-not-found";
+  if (!voterId) return "not-logged-in";
+  if (battle.votesClosed) return "votes-closed";
+  const myTeam = battle.teamA.playerIds.includes(voterId) ? "A" : battle.teamB.playerIds.includes(voterId) ? "B" : null;
+  if (myTeam === choice) return "no-self-vote";
+  if (existing.some((v) => v.battleId === battle.id && v.category === category && v.voterId === voterId)) return "already-voted";
+  return null;
+}
+/** Append a vote if valid. Returns the error string, or null on success. */
+export function castVote(battleId: string, voterId: string | null, category: Vote["category"], choice: "A" | "B"): VoteError {
+  const battle = getBattle(battleId);
+  const votes = getVotes();
+  const err = validateVote(votes, battle, voterId, category, choice);
+  if (err) return err;
+  saveVotes([...votes, { battleId, category, voterId: voterId!, choice }]);
+  return null;
+}
+/** Only a logged-in participant may close voting. Returns true if it closed. */
+export function closeVoting(battleId: string, userId: string | null): boolean {
+  const battles = getBattles();
+  const b = battles.find((x) => x.id === battleId);
+  if (!b || !userId || ![...b.teamA.playerIds, ...b.teamB.playerIds].includes(userId) || b.votesClosed) return false;
+  b.votesClosed = true;
+  saveBattles(battles);
+  return true;
+}
+
+// --- Favourites / activity (derived from stored battles) ---
+/** Pure favourite-anime over an explicit battle list (used by Supabase mode,
+ * where battles come from the DB instead of localStorage). */
+export function favouriteAnimeFor(battles: BattleRecord[], userId: string, characters: Character[]): string | null {
+  const counts = new Map<string, number>();
+  for (const b of battles) {
+    const team = b.teamA.playerIds.includes(userId) ? b.teamA : b.teamB.playerIds.includes(userId) ? b.teamB : null;
+    if (!team) continue;
+    for (const cid of team.characterIds) { const u = characters.find((c) => c.id === cid)?.universe; if (u) counts.set(u, (counts.get(u) || 0) + 1); }
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+}
+export function favouriteCharactersFor(battles: BattleRecord[], userId: string, n = 4): { id: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const b of battles) {
+    const team = b.teamA.playerIds.includes(userId) ? b.teamA : b.teamB.playerIds.includes(userId) ? b.teamB : null;
+    if (!team) continue;
+    for (const cid of team.characterIds) counts.set(cid, (counts.get(cid) || 0) + 1);
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map(([id, count]) => ({ id, count }));
+}
+export function favouriteAnime(userId: string): string | null {
+  return favouriteAnimeFor(getBattles(), userId, allCharacters());
+}
+export function favouriteCharacters(userId: string, n = 4): { id: string; count: number }[] {
+  return favouriteCharactersFor(getBattles(), userId, n);
+}
+
+export interface Achievement { id: string; name: string; desc: string; icon: string; }
+export const ACHIEVEMENTS: Achievement[] = [
+  { id: "first-draft", name: "First Draft", desc: "Complete your first draft.", icon: "draft" },
+  { id: "anime-explorer", name: "Anime Explorer", desc: "Draft characters from 5 different universes.", icon: "explore" },
+  { id: "team-strategist", name: "Team Strategist", desc: "Build a team with synergy 8 or higher.", icon: "strategy" },
+  { id: "battle-champion", name: "Battle Champion", desc: "Win a battle.", icon: "champion" },
+  { id: "perfect-draft", name: "Perfect Draft", desc: "Draft a team averaging 90+ rating.", icon: "perfect" },
+  { id: "multiverse-master", name: "Multiverse Master", desc: "Win 3 battles.", icon: "master" },
+  { id: "character-collector", name: "Character Collector", desc: "Draft 10 different characters.", icon: "collector" },
+];
+
+/** Pure achievement check over a battle list (testable without localStorage).
+ * Achievements are DERIVED from stored records on every render — there is no
+ * stored award to double-grant, and XP is only ever computed from battles. */
+export function earnedAchievementsFor(battles: BattleRecord[], userId: string, characters: Character[]): string[] {
+  const myBattles = battles.filter((b) => [...b.teamA.playerIds, ...b.teamB.playerIds].includes(userId));
+  const myWins = myBattles.filter((b) => (b.winner === "A" ? b.teamA : b.teamB).playerIds.includes(userId));
+  const picked = new Set<string>(); const universes = new Set<string>();
+  for (const b of myBattles) { const team = b.teamA.playerIds.includes(userId) ? b.teamA : b.teamB; team.characterIds.forEach((id) => { picked.add(id); const u = characters.find((c) => c.id === id)?.universe; if (u) universes.add(u); }); }
+  const out: string[] = [];
+  if (myBattles.length >= 1) out.push("first-draft");
+  if (universes.size >= 5) out.push("anime-explorer");
+  if (myWins.length >= 1) out.push("battle-champion");
+  if (myWins.length >= 3) out.push("multiverse-master");
+  if (picked.size >= 10) out.push("character-collector");
+  for (const b of myBattles) {
+    const team = b.teamA.playerIds.includes(userId) ? b.teamA : b.teamB;
+    const chars = team.characterIds.map((id) => characters.find((c) => c.id === id)).filter((c): c is Character => Boolean(c));
+    if (chars.length) {
+      const avgRating = chars.reduce((a, c) => a + overallRating(c.stats), 0) / chars.length;
+      if (avgRating >= 90) out.push("perfect-draft");
+      if (teamSynergy(chars.map((c) => c.universe), chars.map((c) => c.abilities)) >= 8) out.push("team-strategist");
+    }
+  }
+  return [...new Set(out)];
+}
+
+export function earnedAchievements(userId: string): string[] {
+  return earnedAchievementsFor(getBattles(), userId, allCharacters());
+}

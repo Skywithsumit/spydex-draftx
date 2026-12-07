@@ -1,0 +1,22 @@
+  PASS signup -> dashboard redirect 
+  PASS dashboard shows username 
+  PASS logout + login round trip 
+  PASS create room -> room page with code P2NSA4
+  PASS draft started, turn banner visible 
+  PASS human picked a character during draft 
+  PASS draft completes 
+  PASS battle arena declares a winner 
+  PASS battle arena shows MVP 
+  PASS results page shows simulator winner 
+  PASS vote recorded (button shows Your vote) 
+  PASS leaderboard lists E2ETester 
+  PASS history lists the battle 
+  PASS character search finds Goku 
+  PASS character detail page loads 
+  PASS how-to-play loads 
+  PASS admin added a character 
+  PASS admin-added character appears in the draft pool 
+  PASS no page errors during the whole flow 
+
+19 passed, 0 failed
+E2E_EXIT:0

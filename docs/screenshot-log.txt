@@ -1,0 +1,12 @@
+desktop / -> HTTP 200 /home/hatch/workspace/spydex-draftx/docs/screenshots/home-desktop.png horizontal-overflow=0px
+desktop /characters -> HTTP 200 /home/hatch/workspace/spydex-draftx/docs/screenshots/characters-desktop.png horizontal-overflow=0px
+desktop /room/DEMO01 -> HTTP 200 /home/hatch/workspace/spydex-draftx/docs/screenshots/room-desktop.png horizontal-overflow=0px
+desktop /battle/battle-demo -> HTTP 200 /home/hatch/workspace/spydex-draftx/docs/screenshots/battle-desktop.png horizontal-overflow=0px
+desktop /dashboard -> HTTP 200 /home/hatch/workspace/spydex-draftx/docs/screenshots/dashboard-desktop.png horizontal-overflow=0px
+desktop /leaderboard -> HTTP 200 /home/hatch/workspace/spydex-draftx/docs/screenshots/leaderboard-desktop.png horizontal-overflow=0px
+mobile / -> HTTP 200 /home/hatch/workspace/spydex-draftx/docs/screenshots/home-mobile.png horizontal-overflow=0px
+mobile /characters -> HTTP 200 /home/hatch/workspace/spydex-draftx/docs/screenshots/characters-mobile.png horizontal-overflow=0px
+mobile /room/DEMO01 -> HTTP 200 /home/hatch/workspace/spydex-draftx/docs/screenshots/room-mobile.png horizontal-overflow=0px
+mobile /battle/battle-demo -> HTTP 200 /home/hatch/workspace/spydex-draftx/docs/screenshots/battle-mobile.png horizontal-overflow=0px
+mobile /dashboard -> HTTP 200 /home/hatch/workspace/spydex-draftx/docs/screenshots/dashboard-mobile.png horizontal-overflow=0px
+mobile /leaderboard -> HTTP 200 /home/hatch/workspace/spydex-draftx/docs/screenshots/leaderboard-mobile.png horizontal-overflow=0px

@@ -1,0 +1,45 @@
+
+> spydex-draftx@0.1.0 build
+> next build
+
+▲ Next.js 16.5.0 (Turbopack)
+- Environments: .env.local
+✓ Running next.config.ts took 94ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 4.1s
+  Running TypeScript ...
+  Finished TypeScript in 3.7s ...
+  Collecting page data using 3 workers ...
+  Generating static pages using 3 workers (0/16) ...
+  Generating static pages using 3 workers (4/16) 
+  Generating static pages using 3 workers (8/16) 
+  Generating static pages using 3 workers (12/16) 
+✓ Generating static pages using 3 workers (16/16) in 543ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /admin
+├ ○ /anime
+├ ƒ /battle/[id]
+├ ƒ /character/[id]
+├ ○ /characters
+├ ○ /create
+├ ○ /dashboard
+├ ○ /history
+├ ○ /how-to-play
+├ ○ /join
+├ ○ /leaderboard
+├ ○ /login
+├ ƒ /profile/[id]
+├ ƒ /results/[id]
+├ ƒ /room/[code]
+├ ○ /settings
+└ ○ /signup
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+

@@ -2,6 +2,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
+import { Users, ArrowRight, Plus, Radio } from "lucide-react";
 import { getRooms, getRoom, getSession, upsertRoom, useBrowserValue, type Room, type User } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
 import { fetchPublicRooms, fetchRoomByCode, joinRoomInDb, type DbRoomRow } from "@/lib/supabase";
@@ -65,29 +67,43 @@ export default function JoinPage() {
       ? sbRooms.map((r) => ({ code: r.code, name: r.name, hostName: r.hostName, mode: r.mode, universe: r.universe_id || "all", players: r.playerCount, playerLimit: r.player_limit, teamSize: r.team_size }))
       : rooms.map((r) => ({ code: r.code, name: r.name, hostName: r.hostName, mode: r.mode, universe: r.universe, players: r.players.length, playerLimit: r.playerLimit, teamSize: r.teamSize }));
   return (
-    <div className="mx-auto max-w-3xl px-4 py-12">
-      <h1 className="text-3xl font-black">Join <span className="gradient-text">Battle Room</span></h1>
-      {mode === "supabase" && <p className="text-xs text-green-300 bg-green-400/10 border border-green-400/30 rounded-lg px-3 py-2 mt-4">Supabase mode — public rooms are live from the database and update in realtime.</p>}
-      <form onSubmit={submit} className="glass rounded-2xl p-6 mt-6 flex flex-col sm:flex-row gap-3">
-        <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={6} className="flex-1 bg-white/5 border border-white/10 rounded-lg px-4 py-3 font-mono text-lg tracking-[0.3em] uppercase" placeholder="ROOM CODE" />
-        <button className="gradient-bg rounded-lg px-8 py-3 font-black">JOIN</button>
-      </form>
-      {err && <p className="text-sm text-red-400 mt-3">{err}</p>}
-      <h2 className="text-xl font-black mt-10">Public Rooms</h2>
-      {mode === "supabase" && !sbLoaded ? (
-        <p className="text-[#9CA3AF] text-sm mt-3">Loading public rooms from Supabase…</p>
-      ) : list.length === 0 ? (
-        <p className="text-[#9CA3AF] text-sm mt-3">No public rooms waiting right now. <Link href="/create" className="text-[#A78BFA] font-bold">Create one →</Link></p>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">{list.map((r) => (
-          <div key={r.code} className="glass rounded-2xl p-5">
-            <div className="flex justify-between"><span className="font-bold">{r.name}</span><span className="font-mono text-xs bg-white/10 rounded px-2 py-1">{r.code}</span></div>
-            <p className="text-xs text-[#9CA3AF] mt-2">Host: {r.hostName} · {r.mode === "draft" ? "Power Draft" : r.mode === "1v1" ? "1v1 Battle" : "Team vs Team"} · {r.universe === "all" ? "Multiverse" : universeName(r.universe)}</p>
-            <p className="text-xs text-[#9CA3AF] mt-1">{r.players}/{r.playerLimit} players · Team size {r.teamSize}</p>
-            <button onClick={() => joinRoom({ code: r.code, name: r.name, hostId: "", hostName: r.hostName, mode: r.mode, universe: r.universe, teamSize: r.teamSize, rounds: r.teamSize, timerSec: 60, playerLimit: r.playerLimit, isPublic: true, status: "lobby", players: [], draft: null, createdAt: "" })} className="mt-4 w-full gradient-bg rounded-lg py-2.5 text-sm font-bold">Join Room</button>
+    <div className="relative overflow-hidden">
+      {/* Original sorcerer artwork as page backdrop */}
+      <div className="absolute inset-0 -z-10">
+        <Image src="/images/join-sorcerer.jpg" alt="" fill priority className="object-cover object-center opacity-60" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#09090F]/70 via-[#09090F]/60 to-[#09090F]" />
+      </div>
+      <div className="mx-auto max-w-3xl px-4 py-12">
+        <h1 className="text-3xl md:text-4xl font-black text-center flex items-center justify-center gap-2"><Users size={28} className="text-[#A78BFA]" /> Join <span className="gradient-text">Battle Room</span></h1>
+        <p className="text-[#D1D5DB] mt-2 text-sm text-center">Enter a room code to join a private battle, or browse public rooms below.</p>
+        {mode === "supabase" && <p className="text-xs text-green-300 bg-green-400/10 border border-green-400/30 rounded-lg px-3 py-2 mt-4">Supabase mode — public rooms are live from the database and update in realtime.</p>}
+        <form onSubmit={submit} className="rounded-2xl p-6 mt-6 flex flex-col sm:flex-row gap-3 border border-[#8B5CF6]/40 bg-[#151522]/90 backdrop-blur shadow-[0_0_40px_rgba(139,92,246,0.25)]">
+          <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={6} className="flex-1 bg-white/5 border border-white/10 rounded-lg px-4 py-3 font-mono text-lg tracking-[0.3em] uppercase" placeholder="ROOM CODE" />
+          <button className="gradient-bg rounded-lg px-8 py-3 font-black flex items-center justify-center gap-2">JOIN <ArrowRight size={18} /></button>
+        </form>
+        {err && <p className="text-sm text-red-400 mt-3 text-center">{err}</p>}
+        <h2 className="text-xl font-black mt-10 flex items-center gap-2"><Radio size={20} className="text-[#A78BFA]" /> Public Rooms</h2>
+        <p className="text-sm text-[#9CA3AF] mt-1">Join an open room and start drafting with other players.</p>
+        {mode === "supabase" && !sbLoaded ? (
+          <p className="text-[#9CA3AF] text-sm mt-3">Loading public rooms from Supabase…</p>
+        ) : list.length === 0 ? (
+          <div className="rounded-2xl border border-white/10 bg-[#151522]/90 backdrop-blur p-8 mt-4 text-center">
+            <Users size={36} className="mx-auto text-[#A78BFA]" />
+            <p className="font-bold mt-3">No public rooms waiting right now.</p>
+            <p className="text-sm text-[#9CA3AF] mt-1">Be the first to create one and start a battle!</p>
+            <Link href="/create" className="inline-flex items-center gap-2 gradient-bg rounded-lg px-6 py-2.5 font-bold mt-4"><Plus size={16} /> Create One</Link>
           </div>
-        ))}</div>
-      )}
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">{list.map((r) => (
+            <div key={r.code} className="glass rounded-2xl p-5">
+              <div className="flex justify-between"><span className="font-bold">{r.name}</span><span className="font-mono text-xs bg-white/10 rounded px-2 py-1">{r.code}</span></div>
+              <p className="text-xs text-[#9CA3AF] mt-2">Host: {r.hostName} · {r.mode === "draft" ? "Power Draft" : r.mode === "1v1" ? "1v1 Battle" : "Team vs Team"} · {r.universe === "all" ? "Multiverse" : universeName(r.universe)}</p>
+              <p className="text-xs text-[#9CA3AF] mt-1">{r.players}/{r.playerLimit} players · Team size {r.teamSize}</p>
+              <button onClick={() => joinRoom({ code: r.code, name: r.name, hostId: "", hostName: r.hostName, mode: r.mode, universe: r.universe, teamSize: r.teamSize, rounds: r.teamSize, timerSec: 60, playerLimit: r.playerLimit, isPublic: true, status: "lobby", players: [], draft: null, createdAt: "" })} className="mt-4 w-full gradient-bg rounded-lg py-2.5 text-sm font-bold">Join Room</button>
+            </div>
+          ))}</div>
+        )}
+      </div>
     </div>
   );
 }

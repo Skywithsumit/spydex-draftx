@@ -2,11 +2,13 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Swords, Users, Trophy, Award, Star, Activity } from "lucide-react";
+import Image from "next/image";
+import { Swords, Users, Trophy, Award, Star, Activity, X, BarChart3 } from "lucide-react";
 import { getSession, getBattles, computeStats, earnedAchievements, earnedAchievementsFor, ACHIEVEMENTS, useBrowserValue, favouriteAnime, favouriteCharacters, favouriteAnimeFor, favouriteCharactersFor, allCharacters, initials, type User, type BattleRecord, type PlayerStats } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
 import { fetchBattlesForUser, fetchLeaderboard } from "@/lib/supabase";
 import { universeName } from "@/lib/data";
+import { Avatar } from "@/components/CharacterCard";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -44,33 +46,60 @@ export default function DashboardPage() {
     : favouriteAnime(user.id) || (localUser as User | null)?.favouriteAnime;
   const favChars = mode === "supabase" ? favouriteCharactersFor(battles, user.id, 4) : favouriteCharacters(user.id, 4);
   const mvpName = (b: BattleRecord) => allCharacters().find((c) => c.id === b.mvp)?.name || b.mvp;
+  const opponentChar = (b: BattleRecord) => {
+    const oppIds = b.teamA.playerIds.includes(user.id) ? b.teamB.characterIds : b.teamA.characterIds;
+    return allCharacters().find((c) => c.id === oppIds[0]);
+  };
   const statCards = [
-    { label: "Total Battles", value: stats.battles }, { label: "Wins", value: stats.wins }, { label: "Losses", value: stats.losses },
-    { label: "Win %", value: `${winPct}%` }, { label: "Experience (XP)", value: stats.xp },
+    { label: "Total Battles", value: stats.battles, icon: Swords, tint: "#A78BFA" },
+    { label: "Wins", value: stats.wins, icon: Trophy, tint: "#F59E0B" },
+    { label: "Losses", value: stats.losses, icon: X, tint: "#F87171" },
+    { label: "Win %", value: `${winPct}%`, icon: BarChart3, tint: "#38BDF8" },
+    { label: "Experience (XP)", value: stats.xp, icon: Star, tint: "#EC4899" },
   ];
   return (
     <div className="mx-auto max-w-7xl px-4 py-10">
-      <div className="flex flex-wrap items-center gap-4">
-        <span className="w-16 h-16 rounded-2xl flex items-center justify-center text-xl font-black" style={{ background: user.avatarColor }}>{initials(user.username)}</span>
-        <div><h1 className="text-3xl font-black">Welcome back, {user.username}</h1><p className="text-[#9CA3AF] text-sm">{user.email} · Member since {new Date(user.createdAt).toLocaleDateString()}{mode === "supabase" ? " · Supabase account" : ""}</p></div>
-        <div className="ml-auto flex gap-2">
-          <Link href="/create" className="gradient-bg rounded-lg px-5 py-2.5 font-bold flex items-center gap-1.5"><Swords size={16} /> Create Battle</Link>
-          <Link href="/join" className="glass rounded-lg px-5 py-2.5 font-bold flex items-center gap-1.5"><Users size={16} /> Join Room</Link>
+      {/* Hero banner with original anime art */}
+      <div className="relative rounded-3xl overflow-hidden border border-[#8B5CF6]/30">
+        <Image src="/images/dashboard-heroes.jpg" alt="" fill priority className="object-cover object-top" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#09090F]/95 via-[#09090F]/70 to-[#09090F]/20" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#09090F]/90 via-transparent to-transparent" />
+        <div className="relative flex flex-wrap items-center gap-4 p-6 md:p-8">
+          <span className="w-16 h-16 rounded-2xl flex items-center justify-center text-xl font-black ring-2 ring-white/20" style={{ background: user.avatarColor }}>{initials(user.username)}</span>
+          <div>
+            <h1 className="text-3xl md:text-4xl font-black">Welcome back, <span className="gradient-text">{user.username}</span></h1>
+            <p className="text-[#D1D5DB] text-sm mt-1">{user.email} · Member since {new Date(user.createdAt).toLocaleDateString()}{mode === "supabase" ? " · Supabase account" : ""}</p>
+          </div>
+          <div className="ml-auto flex gap-2">
+            <Link href="/create" className="gradient-bg rounded-lg px-5 py-2.5 font-bold flex items-center gap-1.5"><Swords size={16} /> Create Battle</Link>
+            <Link href="/join" className="glass rounded-lg px-5 py-2.5 font-bold flex items-center gap-1.5"><Users size={16} /> Join Room</Link>
+          </div>
         </div>
       </div>
       {mode === "supabase" && !sbLoaded && <p className="text-sm text-[#9CA3AF] mt-6">Loading your battles from Supabase…</p>}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mt-8">
-        {statCards.map((s) => <div key={s.label} className="glass rounded-2xl p-4"><div className="text-2xl font-black">{s.value}</div><div className="text-xs text-[#9CA3AF] mt-1">{s.label}</div></div>)}
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mt-6">
+        {statCards.map((s) => <div key={s.label} className="glass rounded-2xl p-4">
+          <s.icon size={20} style={{ color: s.tint }} />
+          <div className="text-2xl font-black mt-2">{s.value}</div>
+          <div className="text-xs text-[#9CA3AF] mt-1">{s.label}</div>
+        </div>)}
       </div>
       <div className="grid md:grid-cols-2 gap-4 mt-6">
         <div className="glass rounded-2xl p-5">
-          <h2 className="font-black flex items-center gap-2"><Trophy size={18} className="text-[#F59E0B]" /> Recent Battles</h2>
+          <div className="flex items-center justify-between">
+            <h2 className="font-black flex items-center gap-2"><Trophy size={18} className="text-[#F59E0B]" /> Recent Battles</h2>
+            <Link href="/history" className="text-xs text-[#A78BFA] font-bold">View All →</Link>
+          </div>
           {myBattles.length === 0 ? <p className="text-sm text-[#9CA3AF] mt-3">No battles yet. <Link href="/create" className="text-[#A78BFA] font-bold">Start your first battle →</Link></p> :
-            <div className="space-y-2 mt-3">{myBattles.map((b) => { const won = (b.winner === "A" ? b.teamA : b.teamB).playerIds.includes(user.id); return (
-              <Link key={b.id} href={`/results/${b.id}`} className="flex items-center justify-between bg-white/5 rounded-xl px-4 py-3 hover:bg-white/10">
-                <span className="text-sm font-bold">{b.teamA.name} vs {b.teamB.name}</span>
-                <span className={`text-sm font-black ${won ? "text-green-400" : "text-red-400"}`}>{won ? "WIN" : "LOSS"} {b.aPoints}–{b.bPoints}</span>
-              </Link>); })}</div>}
+            <div className="space-y-2 mt-3">{myBattles.map((b) => {
+              const won = (b.winner === "A" ? b.teamA : b.teamB).playerIds.includes(user.id);
+              const opp = opponentChar(b);
+              return (
+                <Link key={b.id} href={`/results/${b.id}`} className="flex items-center gap-3 bg-white/5 rounded-xl px-4 py-3 hover:bg-white/10">
+                  {opp && <Avatar name={opp.name} color="#8B5CF6" size={40} image={opp.image} />}
+                  <span className="text-sm font-bold">vs {b.teamA.playerIds.includes(user.id) ? b.teamB.name : b.teamA.name}</span>
+                  <span className={`ml-auto text-sm font-black ${won ? "text-green-400" : "text-red-400"}`}>{won ? "WIN" : "LOSS"} {b.aPoints}–{b.bPoints}</span>
+                </Link>); })}</div>}
           <Link href="/history" className="text-sm text-[#A78BFA] font-bold mt-4 inline-block">Full history →</Link>
         </div>
         <div className="glass rounded-2xl p-5">
@@ -89,10 +118,19 @@ export default function DashboardPage() {
           <h2 className="font-black flex items-center gap-2"><Star size={18} className="text-[#F59E0B]" /> Favourites</h2>
           <p className="text-sm text-[#9CA3AF] mt-3">Favourite anime: <b className="text-white">{favAnime ? universeName(favAnime) : "— (draft a battle to find out)"}</b></p>
           {favChars.length === 0 ? <p className="text-sm text-[#9CA3AF] mt-2">No favourite characters yet.</p> :
-            <div className="flex flex-wrap gap-2 mt-3">{favChars.map(({ id, count }) => { const c = allCharacters().find((x) => x.id === id); if (!c) return null; return <Link key={id} href={`/character/${id}`} className="glass rounded-full px-4 py-2 text-sm font-bold">{c.name} · picked {count}×</Link>; })}</div>}
+            <div className="grid grid-cols-3 gap-3 mt-3">{favChars.slice(0, 3).map(({ id, count }) => { const c = allCharacters().find((x) => x.id === id); if (!c) return null; return (
+              <Link key={id} href={`/character/${id}`} className="rounded-xl overflow-hidden border border-white/10 card-hover bg-white/5">
+                {c.image
+                  ? <Image src={c.image} alt={c.name} width={300} height={160} className="w-full h-24 object-cover object-top" />
+                  : <div className="w-full h-24 flex items-center justify-center text-2xl font-black" style={{ background: "linear-gradient(135deg, #8B5CF6, #EC4899)" }}>{initials(c.name)}</div>}
+                <div className="p-2"><div className="text-sm font-bold truncate">{c.name}</div><div className="text-[11px] text-[#9CA3AF]">Picked {count}×</div></div>
+              </Link>); })}</div>}
         </div>
         <div className="glass rounded-2xl p-5">
-          <h2 className="font-black flex items-center gap-2"><Activity size={18} className="text-[#38BDF8]" /> Activity History</h2>
+          <div className="flex items-center justify-between">
+            <h2 className="font-black flex items-center gap-2"><Activity size={18} className="text-[#38BDF8]" /> Activity History</h2>
+            <Link href="/history" className="text-xs text-[#A78BFA] font-bold">View All →</Link>
+          </div>
           {myBattles.length === 0 ? <p className="text-sm text-[#9CA3AF] mt-3">No activity yet — your battles and votes will show up here.</p> :
             <div className="space-y-2 mt-3">{myBattles.map((b) => { const won = (b.winner === "A" ? b.teamA : b.teamB).playerIds.includes(user.id); return (
               <div key={b.id} className="flex items-center justify-between bg-white/5 rounded-xl px-4 py-2.5 text-sm">

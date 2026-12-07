@@ -1,24 +1,47 @@
 import Link from "next/link";
+import Image from "next/image";
 import { Swords, Users, Zap, Trophy, Vote, Shield } from "lucide-react";
 
 const STEPS = [
-  { icon: Users, t: "Create or join a room", d: "Create a private or public room, or join with a 6-letter code. Rooms support 2–8 players, configurable team sizes (1–5), turn timers and universe restrictions." },
-  { icon: Swords, t: "Draft in snake order", d: "Players take turns picking characters. Round 1 goes in order, round 2 reverses, and so on. A picked character is unavailable to everyone else. The host can pause or resume." },
-  { icon: Zap, t: "Analyse your team", d: "After the draft, compare total power, average rating, attack/speed/durability and synergy (0–10) before the battle." },
-  { icon: Trophy, t: "Run the battle simulator", d: "The seeded simulator plays rounds using ratings, speed edges, ability counters, synergy and per-round variance. The highest-rated team does not automatically win — comebacks happen. Same teams + same seed = same result." },
-  { icon: Vote, t: "Vote & climb", d: "Vote for best team, best strategy and best pick (no self-voting, one vote per category, results hidden until voting closes). Wins earn 100 XP, losses 25 XP." },
+  { icon: Users, t: "Create or join a room", d: "Create a private or public room, or join with a 6-letter code. Rooms support 2–8 players, configurable team sizes (1–5), turn timers and universe restrictions.", img: "/characters/naruto-kcm.jpg", alt: "Naruto" },
+  { icon: Swords, t: "Draft in snake order", d: "Players take turns picking characters. Round 1 goes in order, round 2 reverses, and so on. A picked character is unavailable to everyone else.", img: "/characters/sasuke-rinnegan.jpg", alt: "Sasuke" },
+  { icon: Zap, t: "Analyse your team", d: "After the draft, compare total power, average rating, attack/speed/durability and synergy (0–10) before the battle.", img: "/characters/gojo.jpg", alt: "Gojo" },
+  { icon: Trophy, t: "Run the battle simulator", d: "The seeded simulator plays rounds using ratings, speed edges, ability counters, synergy and per-round variance. The highest-rated team does not automatically win — comebacks happen.", img: "/characters/goku-ui.jpg", alt: "Goku" },
+  { icon: Vote, t: "Vote & climb", d: "Vote for best team, best strategy and best pick (no self-voting, one vote per category, results hidden until voting closes). Wins earn 100 XP, losses 25 XP.", img: "/characters/luffy-gear5.jpg", alt: "Luffy" },
 ];
 export default function HowToPlayPage() {
   return (
-    <div className="mx-auto max-w-4xl px-4 py-10">
-      <h1 className="text-3xl font-black">How to <span className="gradient-text">Play</span></h1>
-      <p className="text-[#9CA3AF] mt-2">Three modes: <b className="text-white">Anime Power Draft</b> (turn-based team building), <b className="text-white">1v1 Character Battle</b> (one character each), and <b className="text-white">Team vs Team</b> (full squads). All free, points-based play — no cash, no betting.</p>
-      <div className="space-y-4 mt-8">{STEPS.map((s, i) => <div key={s.t} className="glass rounded-2xl p-5 flex gap-4"><span className="w-10 h-10 shrink-0 rounded-xl gradient-bg flex items-center justify-center font-black">{i + 1}</span><div><h2 className="font-black flex items-center gap-2"><s.icon size={18} className="text-[#A78BFA]" /> {s.t}</h2><p className="text-sm text-[#9CA3AF] mt-1">{s.d}</p></div></div>)}</div>
+    <div className="mx-auto max-w-6xl px-4 py-10">
+      {/* Hero banner with original crew artwork */}
+      <div className="relative rounded-3xl overflow-hidden border border-[#8B5CF6]/30">
+        <Image src="/images/howto-crew.jpg" alt="" fill priority className="object-cover object-top" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#09090F]/95 via-[#09090F]/70 to-[#09090F]/20" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#09090F]/90 via-transparent to-transparent" />
+        <div className="relative p-6 md:p-8">
+          <h1 className="text-3xl md:text-4xl font-black flex items-center gap-2">How to <span className="gradient-text">Play</span></h1>
+          <p className="text-[#D1D5DB] mt-2 max-w-2xl">Three modes: <b className="text-white">Anime Power Draft</b> (turn-based team building), <b className="text-white">1v1 Character Battle</b> (one character each), and <b className="text-white">Team vs Team</b> (full squads). All free, points-based play — no cash, no betting.</p>
+        </div>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mt-6">
+        {STEPS.map((s, i) => (
+          <div key={s.t} className="glass rounded-2xl overflow-hidden flex flex-col">
+            <div className="p-5 pb-3">
+              <span className="w-10 h-10 rounded-xl gradient-bg flex items-center justify-center font-black">{i + 1}</span>
+              <h2 className="font-black flex items-center gap-2 mt-3"><s.icon size={18} className="text-[#A78BFA] shrink-0" /> {s.t}</h2>
+              <p className="text-sm text-[#9CA3AF] mt-1">{s.d}</p>
+            </div>
+            <div className="mt-auto relative h-28">
+              <Image src={s.img} alt={s.alt} fill className="object-cover object-top" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#151522] via-transparent to-transparent" />
+            </div>
+          </div>
+        ))}
+      </div>
       <div className="glass rounded-2xl p-5 mt-6">
         <h2 className="font-black flex items-center gap-2"><Shield size={18} className="text-[#A78BFA]" /> The rating formula</h2>
         <p className="text-sm text-[#9CA3AF] mt-2">Overall = Attack × 0.25 + Speed × 0.15 + Durability × 0.15 + Abilities × 0.20 + Intelligence × 0.10 + Experience × 0.15 (out of 100). These are game-balancing estimates, not official canonical anime power measurements. Cross-universe battles are fictional simulations.</p>
       </div>
-      <div className="flex gap-3 mt-8"><Link href="/create" className="gradient-bg rounded-lg px-6 py-3 font-black">START BATTLE</Link><Link href="/characters" className="glass rounded-lg px-6 py-3 font-bold">Explore characters</Link></div>
+      <div className="flex flex-wrap gap-3 mt-8"><Link href="/create" className="gradient-bg rounded-lg px-6 py-3 font-black flex items-center gap-2"><Swords size={16} /> Start Battle</Link><Link href="/characters" className="glass rounded-lg px-6 py-3 font-bold flex items-center gap-2"><Users size={16} /> Explore characters</Link></div>
     </div>
   );
 }

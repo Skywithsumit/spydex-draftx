@@ -28,6 +28,13 @@ export const UNIVERSES: Universe[] = [
   { id: "chainsaw-man", name: "Chainsaw Man", color: "#F97316", tagline: "Devils, contracts and devil hunters." },
   { id: "tokyo-ghoul", name: "Tokyo Ghoul", color: "#DC2626", tagline: "Ghouls, kagune and the wards of Tokyo." },
   { id: "fairy-tail", name: "Fairy Tail", color: "#FB7185", tagline: "Dragon Slayers and the Fairy Tail guild." },
+  { id: "death-note", name: "Death Note", color: "#818CF8", tagline: "Gods of death, notebooks and genius minds." },
+  { id: "fullmetal-alchemist", name: "Fullmetal Alchemist", color: "#C2410C", tagline: "Alchemy, sacrifice and the Philosopher's Stone." },
+  { id: "pokemon", name: "Pokémon", color: "#FBBF24", tagline: "Pocket monsters, trainers and legendary battles." },
+  { id: "evangelion", name: "Evangelion", color: "#9333EA", tagline: "EVAs, Angels and the fate of humanity." },
+  { id: "assassination-classroom", name: "Assassination Classroom", color: "#65A30D", tagline: "A classroom, an unkillable teacher and 3-E." },
+  { id: "berserk", name: "Berserk", color: "#991B1B", tagline: "Swords, demons and the Brand of Sacrifice." },
+  { id: "jojos-bizarre-adventure", name: "JoJo's Bizarre Adventure", color: "#DB2777", tagline: "Stands, Hamon and bizarre adventures." },
 ];
 
 type Row = [id: string, name: string, universe: string, form: string, desc: string, atk: number, spd: number, dur: number, abl: number, int: number, exp: number, abilities: string, strengths: string, weaknesses: string];
@@ -90,6 +97,38 @@ const ROWS: Row[] = [
   ["natsu", "Natsu Dragneel", "fairy-tail", "Dragon Force", "The Fire Dragon Slayer of Fairy Tail.", 90, 86, 88, 90, 74, 86, "Fire Dragon Roar, Dragon Force, Fire Eating", "Eats fire to power up", "Motion sickness"],
   ["erza", "Erza Scarlet", "fairy-tail", "Base", "Titania, the requip knight with a hundred armours.", 88, 86, 90, 92, 88, 90, "Requip, Heaven's Wheel, Nakagami Armour", "Endless armour options", "Mana-heavy requips"],
   ["gray", "Gray Fullbuster", "fairy-tail", "Base", "The Ice-Make mage of Fairy Tail.", 86, 84, 84, 90, 86, 86, "Ice-Make, Devil Slayer Magic, Ice Shell", "Creative ice constructs", "Emotional triggers"],
+  // --- Death Note ---
+  ["light-yagami", "Light Yagami", "death-note", "Base", "The genius student who found the Death Note and became Kira.", 55, 70, 50, 85, 100, 80, "Death Note, Kira's Judgement, God Complex", "Unmatched intellect, perfect planning", "Physically ordinary, needs the Note"],
+  ["l-lawliet", "L", "death-note", "Base", "The world's greatest detective, hunting Kira from the shadows.", 50, 65, 55, 80, 100, 95, "Deduction, Surveillance, Mind Games", "Sees through any lie", "Physically weak, sugar-fuelled"],
+  ["ryuk", "Ryuk", "death-note", "Base", "The Shinigami who dropped the Death Note into the human world for fun.", 80, 85, 90, 88, 82, 99, "Death Note, Shinigami Eyes, Flight", "Immortal death god", "Bored, won't help directly"],
+  // --- Fullmetal Alchemist ---
+  ["edward-elric", "Edward Elric", "fullmetal-alchemist", "Base", "The Fullmetal Alchemist, seeking the Philosopher's Stone.", 82, 86, 80, 92, 90, 84, "Alchemy, Transmutation, Automail Arm", "Alchemy without circles", "Short temper, short height"],
+  ["alphonse-elric", "Alphonse Elric", "fullmetal-alchemist", "Base", "Edward's brother, a gentle soul bound to a suit of armour.", 84, 80, 95, 88, 84, 82, "Alchemy, Armour Body, Soul Binding", "Near-indestructible armour body", "Cannot eat or sleep"],
+  ["roy-mustang", "Roy Mustang", "fullmetal-alchemist", "Base", "The Flame Alchemist, a colonel with a snap of his fingers.", 88, 78, 76, 94, 92, 90, "Flame Alchemy, Snap Ignition, Tactics", "Devastating flame control", "Useless in the rain"],
+  // --- Pokémon ---
+  ["pikachu", "Pikachu", "pokemon", "Base", "The electric mouse Pokémon and Ash's best friend.", 70, 95, 65, 88, 75, 90, "Thunderbolt, Quick Attack, Iron Tail", "Blinding speed, huge voltage", "Fragile, ground-type weakness"],
+  ["charizard", "Charizard", "pokemon", "Base", "The flame Pokémon whose fire burns hotter than any forge.", 88, 85, 82, 86, 72, 88, "Flamethrower, Fire Blast, Fly", "Soaring flame power", "Weak to water and rock"],
+  ["mewtwo", "Mewtwo", "pokemon", "Base", "The genetically engineered legendary Pokémon.", 96, 92, 88, 97, 95, 85, "Psystrike, Psychic, Aura Sphere", "Overwhelming psychic power", "Arrogant, lonely"],
+  // --- Evangelion ---
+  ["shinji-ikari", "Shinji Ikari", "evangelion", "Base", "The reluctant pilot of EVA-01.", 78, 80, 85, 82, 70, 72, "EVA-01, AT Field, Berserk Mode", "EVA-01's godlike power", "Crippling self-doubt"],
+  ["asuka-langley", "Asuka Langley Soryu", "evangelion", "Base", "The fiery pilot of EVA-02.", 82, 84, 82, 85, 78, 80, "EVA-02, Progressive Knife, AT Field", "Fierce, proud combat style", "Pride hides deep wounds"],
+  ["rei-ayanami", "Rei Ayanami", "evangelion", "Base", "The quiet pilot of EVA-00.", 76, 78, 84, 86, 82, 76, "EVA-00, AT Field, Clone Resilience", "Calm under any pressure", "Emotionally distant"],
+  // --- Assassination Classroom ---
+  ["koro-sensei", "Koro-sensei", "assassination-classroom", "Base", "The unkillable octopus teacher of Class 3-E.", 90, 100, 92, 95, 96, 98, "Mach 20 Speed, Tentacles, Absolute Defence", "Faster than any weapon", "Must never harm his students"],
+  ["karma-akabane", "Karma Akabane", "assassination-classroom", "Base", "The sadistic genius of Class 3-E.", 80, 88, 72, 86, 94, 82, "Assassination Arts, Strategy, Knife Skills", "Brilliant sadistic tactics", "Overconfident show-off"],
+  ["nagisa-shiota", "Nagisa Shiota", "assassination-classroom", "Base", "The quiet boy with a killer's instinct.", 78, 90, 70, 88, 90, 84, "Bloodlust, Stun Clap, Assassination", "Undetectable killing intent", "Small and physically weak"],
+  // --- Berserk ---
+  ["guts", "Guts", "berserk", "Base", "The Black Swordsman, marked by the Brand of Sacrifice.", 96, 85, 94, 88, 78, 92, "Dragonslayer, Berserker Armour, Cannon Arm", "Inhuman willpower and strength", "The Brand attracts demons"],
+  ["griffith", "Griffith", "berserk", "Base", "The charismatic leader of the Band of the Hawk.", 88, 90, 84, 92, 96, 94, "Sword Mastery, Femto Power, Charisma", "Brilliant leader and tactician", "Ambition above all else"],
+  ["casca", "Casca", "berserk", "Base", "The swordswoman who fought beside Guts.", 82, 88, 78, 84, 86, 88, "Sword Mastery, Tactics, Falcon Sword", "Elite swordswoman", "Haunted by the Eclipse"],
+  // --- JoJo's Bizarre Adventure ---
+  ["jotaro-kujo", "Jotaro Kujo", "jojos-bizarre-adventure", "Base", "The delinquent with the unstoppable Star Platinum.", 92, 98, 90, 94, 88, 90, "Star Platinum, Ora Ora Rush, Time Stop", "Fastest Stand alive", "Short temper, few words"],
+  ["giorno-giovanna", "Giorno Giovanna", "jojos-bizarre-adventure", "Base", "The gang-star with a dream of Gold Experience.", 88, 86, 84, 96, 90, 84, "Gold Experience, Life Creation, Requiem", "Creates life from anything", "Overthinks his ideals"],
+  ["dio-brando", "Dio Brando", "jojos-bizarre-adventure", "Base", "The vampire who declared himself the World.", 94, 90, 96, 95, 90, 99, "The World, Time Stop, Vampirism", "Stops time itself", "Arrogant to the core"],
+  // --- Extra legends in existing universes ---
+  ["itachi", "Itachi Uchiha", "naruto", "Base", "The prodigy who carried the Uchiha's burden alone.", 92, 92, 82, 96, 98, 95, "Tsukuyomi, Amaterasu, Susanoo", "Genjutsu beyond measure", "Dying body, failing eyes"],
+  ["beerus", "Beerus", "dragon-ball", "Base", "The God of Destruction, who naps between universes.", 99, 96, 95, 97, 90, 99, "Hakai, God Ki, Destruction", "Can erase anything", "Lazy, loves good food"],
+  ["ace", "Portgas D. Ace", "one-piece", "Base", "The fire-fist pirate, Whitebeard's second division commander.", 90, 88, 84, 90, 82, 86, "Flame-Flame Fruit, Fire Fist, Haki", "Burning logia power", "Reckless loyalty"],
 ];
 
 /** Characters that have a generated portrait in /public/characters/.
@@ -99,6 +138,12 @@ const WITH_IMAGE = new Set([
   "saitama", "sukuna", "ichigo-bankai", "vegeta-ue",
   "sasuke-rinnegan", "madara", "aizen", "tanjiro",
   "eren-founding", "levi", "deku", "all-might",
+  "light-yagami", "l-lawliet", "ryuk", "edward-elric",
+  "alphonse-elric", "roy-mustang", "pikachu", "charizard",
+  "mewtwo", "shinji-ikari", "asuka-langley", "rei-ayanami",
+  "koro-sensei", "karma-akabane", "nagisa-shiota", "guts",
+  "griffith", "casca", "jotaro-kujo", "giorno-giovanna",
+  "dio-brando", "itachi", "beerus", "ace",
 ]);
 
 export const CHARACTERS: Character[] = ROWS.map(([id, name, universe, form, description, attack, speed, durability, abilities, intelligence, experience, ab, st, wk]) => ({

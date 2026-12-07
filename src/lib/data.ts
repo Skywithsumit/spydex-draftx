@@ -144,6 +144,17 @@ const WITH_IMAGE = new Set([
   "koro-sensei", "karma-akabane", "nagisa-shiota", "guts",
   "griffith", "casca", "jotaro-kujo", "giorno-giovanna",
   "dio-brando", "itachi", "beerus", "ace",
+  // Batch 3 (2026-12-07): the remaining 41 — every character now has a portrait.
+  "naruto-base", "sasuke-base", "kakashi", "goku-base",
+  "vegeta-base", "frieza", "broly", "luffy-base",
+  "zoro", "sanji", "shanks", "kaido",
+  "ichigo-final", "byakuya", "kenpachi", "yuji",
+  "megumi", "nezuko", "rengoku", "muzan",
+  "mikasa", "genos", "garou", "bakugo",
+  "shigaraki", "gon", "killua", "hisoka",
+  "netero", "asta", "yuno", "yami",
+  "jinwoo", "denji", "makima", "power",
+  "kaneki", "touka", "natsu", "erza", "gray",
 ]);
 
 export const CHARACTERS: Character[] = ROWS.map(([id, name, universe, form, description, attack, speed, durability, abilities, intelligence, experience, ab, st, wk]) => ({

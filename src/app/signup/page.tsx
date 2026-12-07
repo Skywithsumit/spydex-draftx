@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { z } from "zod";
-import { getUsers, saveUsers, setSession, uid, AVATAR_COLORS } from "@/lib/store";
+import { getUsers, saveUsers, setSession, uid, AVATAR_COLORS, clearGuestSession } from "@/lib/store";
 import { getBackendMode, signUpWithSupabase, friendlyAuthError } from "@/lib/supabase";
 
 const schema = z.object({
@@ -30,6 +30,7 @@ export default function SignupPage() {
       setBusy(false);
       if (!res.ok) { setErr(friendlyAuthError(res.error || "Sign-up failed.")); return; }
       if (res.needsConfirmation) { setMsg("Account created — check your email to confirm it, then log in."); return; }
+      clearGuestSession();
       window.dispatchEvent(new Event("sdx-session"));
       router.push("/dashboard");
       return;
@@ -50,6 +51,9 @@ export default function SignupPage() {
         {mode === "supabase"
           ? "Free forever. Your account is a real Supabase Auth account — password hashed server-side, session persists across devices."
           : "Free forever. Local demo mode stores your account in this browser until Supabase is connected."}
+      </p>
+      <p className="text-xs text-[#A78BFA] bg-[#8B5CF6]/10 border border-[#8B5CF6]/30 rounded-lg px-3 py-2 mt-4">
+        An account saves your XP, levels and win stats, and puts you on the leaderboard. Guests can play too — but their progress stays in their browser only.
       </p>
       {mode === "local" && (
         <p className="text-xs text-amber-300 bg-amber-400/10 border border-amber-400/30 rounded-lg px-3 py-2 mt-4">

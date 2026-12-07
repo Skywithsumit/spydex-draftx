@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { Swords, Users, Trophy, Award, Star, Activity, X, BarChart3 } from "lucide-react";
-import { getSession, getBattles, computeStats, earnedAchievements, earnedAchievementsFor, ACHIEVEMENTS, useBrowserValue, favouriteAnime, favouriteCharacters, favouriteAnimeFor, favouriteCharactersFor, allCharacters, initials, type User, type BattleRecord, type PlayerStats } from "@/lib/store";
+import { getSession, getBattles, statsForUser, levelForXp, earnedAchievements, earnedAchievementsFor, ACHIEVEMENTS, useBrowserValue, favouriteAnime, favouriteCharacters, favouriteAnimeFor, favouriteCharactersFor, allCharacters, initials, type User, type BattleRecord, type PlayerStats } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
 import { fetchBattlesForUser, fetchLeaderboard } from "@/lib/supabase";
 import { universeName } from "@/lib/data";
@@ -37,10 +37,11 @@ export default function DashboardPage() {
   const battles = mode === "supabase" ? sbBattles : localBattles;
   const stats = mode === "supabase"
     ? sbStats || { userId: user.id, username: user.username, battles: 0, wins: 0, losses: 0, xp: 0 }
-    : computeStats().find((s) => s.userId === user.id) || { battles: 0, wins: 0, losses: 0, xp: 0 };
+    : statsForUser(user.id);
+  const lvl = user.isGuest ? null : levelForXp(stats.xp);
   const winPct = stats.battles ? Math.round((stats.wins / stats.battles) * 100) : 0;
   const myBattles = battles.filter((b) => [...b.teamA.playerIds, ...b.teamB.playerIds].includes(user.id)).slice(0, 5);
-  const earned = mode === "supabase" ? earnedAchievementsFor(battles, user.id, allCharacters()) : earnedAchievements(user.id);
+  const earned = user.isGuest ? [] : mode === "supabase" ? earnedAchievementsFor(battles, user.id, allCharacters()) : earnedAchievements(user.id);
   const favAnime = mode === "supabase"
     ? favouriteAnimeFor(battles, user.id, allCharacters())
     : favouriteAnime(user.id) || (localUser as User | null)?.favouriteAnime;
@@ -69,6 +70,15 @@ export default function DashboardPage() {
           <div>
             <h1 className="text-3xl md:text-4xl font-black">Welcome back, <span className="gradient-text">{user.username}</span></h1>
             <p className="text-[#D1D5DB] text-sm mt-1">{user.email} · Member since {new Date(user.createdAt).toLocaleDateString()}{mode === "supabase" ? " · Supabase account" : ""}</p>
+            {user.isGuest ? (
+              <p className="text-xs font-bold text-amber-300 mt-2">Guest player — progress stays in this browser only.</p>
+            ) : lvl ? (
+              <div className="flex items-center gap-2 mt-2">
+                <span className="text-xs font-black bg-[#F59E0B]/20 text-[#FCD34D] border border-[#F59E0B]/40 rounded-full px-2 py-0.5">Level {lvl.level}</span>
+                <span className="w-28 h-1.5 rounded-full bg-white/10 overflow-hidden inline-block"><span className="block h-full rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#EC4899]" style={{ width: `${lvl.xpIntoLevel}%` }} /></span>
+                <span className="text-xs text-[#9CA3AF]">{lvl.xpIntoLevel}/100 XP to Level {lvl.level + 1}</span>
+              </div>
+            ) : null}
           </div>
           <div className="ml-auto flex gap-2">
             <Link href="/create" className="gradient-bg rounded-lg px-5 py-2.5 font-bold flex items-center gap-1.5"><Swords size={16} /> Create Battle</Link>
@@ -76,6 +86,13 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
+      {user.isGuest && (
+        <div className="mt-6 rounded-2xl border border-amber-400/40 bg-amber-400/10 p-4 flex flex-wrap items-center gap-3">
+          <p className="text-sm flex-1 min-w-52"><b className="text-amber-300">Playing as Guest.</b> <span className="text-[#D1D5DB]">Your battles stay in this browser only — no saved XP, no levels, no leaderboard.</span></p>
+          <Link href="/login" className="gradient-bg rounded-lg px-4 py-2 text-sm font-bold">Log in to save progress</Link>
+          <Link href="/signup" className="glass rounded-lg px-4 py-2 text-sm font-bold">Sign up free</Link>
+        </div>
+      )}
       {mode === "supabase" && !sbLoaded && <p className="text-sm text-[#9CA3AF] mt-6">Loading your battles from Supabase…</p>}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mt-6">
         {statCards.map((s) => <div key={s.label} className="glass rounded-2xl p-4">
@@ -110,7 +127,7 @@ export default function DashboardPage() {
                 <div className="font-bold">{has ? "✓ " : ""}{a.name}</div><div className="text-xs text-[#9CA3AF] mt-0.5">{a.desc}</div>
               </div>); })}
           </div>
-          <p className="text-xs text-[#9CA3AF] mt-3">Achievements award XP only — no purchases, no money prizes.</p>
+          <p className="text-xs text-[#9CA3AF] mt-3">{user.isGuest ? "Log in to earn achievements — guests play for fun only." : "Achievements award XP only — no purchases, no money prizes."}</p>
         </div>
       </div>
       <div className="grid md:grid-cols-2 gap-4 mt-6">

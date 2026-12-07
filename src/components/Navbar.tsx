@@ -42,7 +42,9 @@ export default function Navbar() {
               <Link href="/dashboard" className="flex items-center gap-2 text-sm font-semibold">
                 <span className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold" style={{ background: user.avatarColor }}>{initials(user.username)}</span>
                 {user.username}
+                {user.isGuest && <span className="text-[10px] font-black bg-amber-400/15 text-amber-300 rounded-full px-2 py-0.5">GUEST</span>}
               </Link>
+              {user.isGuest && <Link href="/login" className="px-3 py-2 text-sm font-bold text-[#A78BFA]">Log in</Link>}
               <Link href="/create" className="gradient-bg rounded-lg px-4 py-2 text-sm font-bold flex items-center gap-1.5"><Swords size={16} /> Start Battle</Link>
               <button onClick={async () => { await signOut(); router.push("/"); }} className="p-2 rounded-lg hover:bg-white/10" title="Log out"><LogOut size={18} /></button>
             </>
@@ -93,7 +95,9 @@ export default function Navbar() {
                     <Link href="/dashboard" onClick={() => setOpen(false)} className="flex items-center gap-3 px-3 py-2 text-sm font-semibold">
                       <span className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold" style={{ background: user.avatarColor }}>{initials(user.username)}</span>
                       {user.username}
+                      {user.isGuest && <span className="text-[10px] font-black bg-amber-400/15 text-amber-300 rounded-full px-2 py-0.5">GUEST</span>}
                     </Link>
+                    {user.isGuest && <Link href="/login" onClick={() => setOpen(false)} className="mt-1 block px-3 py-2 text-sm font-bold text-[#A78BFA]">Log in to save progress →</Link>}
                     <Link href="/create" onClick={() => setOpen(false)} className="mt-2 gradient-bg sakura-glow rounded-xl px-4 py-3 font-bold text-center flex items-center justify-center gap-2 text-sm"><Swords size={16} /> Start Battle</Link>
                   </>
                 ) : (

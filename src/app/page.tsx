@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Swords, Users, Trophy, Zap, Search, Sparkles, Crown, Flame, Shield, Star, Flower2 } from "lucide-react";
+import { Swords, Users, Trophy, Zap, Search, Sparkles, Crown, Flame, Shield, Star, Flower2, UserRound } from "lucide-react";
 import { topCharacters, UNIVERSES, CHARACTERS } from "@/lib/data";
-import { computeStats, useBrowserValue } from "@/lib/store";
+import { computeStats, useBrowserValue, createGuestSession } from "@/lib/store";
 import CharacterCard from "@/components/CharacterCard";
 import SakuraRain from "@/components/SakuraRain";
 
@@ -19,10 +20,12 @@ const FAQS = [
   { q: "How does the battle simulator decide a winner?", a: "It combines team power, speed advantage, ability counters, synergy and seeded per-round variance. The highest-rated team does not automatically win — underdogs can stage comebacks. Results are deterministic for the same teams and seed, so battles are replayable." },
   { q: "Are the power ratings official?", a: "No. They are game-balancing estimates created for fair play, not official canonical anime power measurements. Cross-universe battles are fictional simulations." },
   { q: "Can I play alone?", a: "Yes — create a room and add AI opponents to fill it, then draft and battle right away. Invite friends with the room code for real multiplayer." },
+  { q: "Can I play without an account?", a: "Yes — Play as Guest and the full game works with no sign-up. Guests play in their browser only: log in or sign up to save XP, level up, earn achievements and climb the leaderboard." },
   { q: "Do I need Supabase to play locally?", a: "No. Local mode stores everything in your browser. Connect Supabase (see README) for real accounts and realtime multiplayer across devices." },
 ];
 
 export default function Home() {
+  const router = useRouter();
   const leaders: PlayerStats[] = useBrowserValue("leaders", () => computeStats().slice(0, 5), []);
   const featured = topCharacters(6);
   return (
@@ -41,6 +44,7 @@ export default function Home() {
               <Link href="/join" className="glass rounded-xl px-8 py-3.5 font-black flex items-center justify-center gap-2"><Users size={18} /> JOIN ROOM</Link>
               <Link href="/characters" className="glass rounded-xl px-8 py-3.5 font-black flex items-center justify-center gap-2"><Search size={18} /> EXPLORE CHARACTERS</Link>
             </div>
+            <button onClick={() => { createGuestSession(); window.dispatchEvent(new Event("sdx-session")); router.push("/dashboard"); }} className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-[#A78BFA] hover:text-white"><UserRound size={16} /> Play as Guest — no account needed</button>
             <div className="mt-10 flex justify-center gap-8 text-sm text-[#9CA3AF]">
               <span><b className="text-white text-xl block">{CHARACTERS.length}+</b>Characters</span>
               <span><b className="text-white text-xl block">{UNIVERSES.length}</b>Universes</span>

@@ -17,20 +17,20 @@ import type { BackendMode } from "./mode";
 
 export interface AuthUser {
   id: string; username: string; email: string; avatarColor: string;
-  isAdmin: boolean; createdAt: string; mode: BackendMode;
+  isAdmin: boolean; createdAt: string; mode: BackendMode; isGuest: boolean;
 }
 
 export function localUserToAuth(u: User): AuthUser {
   return {
     id: u.id, username: u.username, email: u.email, avatarColor: u.avatarColor,
-    isAdmin: Boolean(u.isAdmin), createdAt: u.createdAt, mode: "local",
+    isAdmin: Boolean(u.isAdmin), createdAt: u.createdAt, mode: "local", isGuest: Boolean(u.isGuest),
   };
 }
 
 export function profileToAuth(p: DbProfile, email: string): AuthUser {
   return {
     id: p.id, username: p.username, email, avatarColor: p.avatar_color || "#8B5CF6",
-    isAdmin: p.is_admin, createdAt: p.created_at, mode: "supabase",
+    isAdmin: p.is_admin, createdAt: p.created_at, mode: "supabase", isGuest: false,
   };
 }
 
@@ -55,7 +55,7 @@ export function useAuth(): { user: AuthUser | null; loading: boolean; mode: Back
         id: u.id,
         username: (u.user_metadata?.username as string) || u.email?.split("@")[0] || "Player",
         email: u.email || "", avatarColor: (u.user_metadata?.avatar_color as string) || "#8B5CF6",
-        isAdmin: false, createdAt: u.created_at || new Date().toISOString(), mode: "supabase",
+        isAdmin: false, createdAt: u.created_at || new Date().toISOString(), mode: "supabase", isGuest: false,
       });
       setSbLoading(false);
     };
@@ -72,14 +72,22 @@ export function useAuth(): { user: AuthUser | null; loading: boolean; mode: Back
     if (mode === "supabase") {
       await signOutSupabase();
       setSbUser(null);
+      // A guest session must not resurface after a real sign-out.
+      if (localSession?.isGuest) localLogout();
     } else {
       localLogout();
       window.dispatchEvent(new Event("sdx-session"));
     }
-  }, [mode]);
+  }, [mode, localSession]);
 
   const refresh = useCallback(() => setTick((t) => t + 1), []);
 
-  if (mode === "supabase") return { user: sbUser, loading: sbLoading, mode, signOut, refresh };
+  if (mode === "supabase") {
+    if (sbUser) return { user: sbUser, loading: sbLoading, mode, signOut, refresh };
+    // No Supabase account? A guest session (localStorage) still lets the
+    // user play the full local game — the engine runs in local mode.
+    if (localSession?.isGuest) return { user: localUserToAuth(localSession), loading: false, mode: "local", signOut, refresh };
+    return { user: null, loading: sbLoading, mode, signOut, refresh };
+  }
   return { user: localSession ? localUserToAuth(localSession) : null, loading: false, mode, signOut, refresh };
 }

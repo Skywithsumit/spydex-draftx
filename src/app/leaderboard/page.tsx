@@ -30,7 +30,7 @@ export default function LeaderboardPage() {
     if (universe !== "all") {
       filtered = filtered.filter((b) => [...b.teamA.characterIds, ...b.teamB.characterIds].some((id) => allCharacters().find((c) => c.id === id)?.universe === universe));
     }
-    return computeStatsForBattles(filtered);
+    return computeStatsForBattles(filtered, undefined, { excludeGuests: true });
   }, [battles, tab, universe, now]);
   return (
     <div className="mx-auto max-w-4xl px-4 py-10">

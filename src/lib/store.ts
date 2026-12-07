@@ -5,7 +5,7 @@ import { CHARACTERS } from "./data";
 import type { DraftState } from "./draft";
 import { overallRating, teamSynergy } from "./rating";
 
-export interface User { id: string; username: string; email: string; password: string; avatarColor: string; createdAt: string; isAdmin?: boolean; favouriteAnime?: string; }
+export interface User { id: string; username: string; email: string; password: string; avatarColor: string; createdAt: string; isAdmin?: boolean; favouriteAnime?: string; /** Guest player: plays locally with no account — no saved XP/levels, never on the leaderboard. */ isGuest?: boolean; }
 export interface Room {
   code: string; name: string; hostId: string; hostName: string; mode: "draft" | "1v1" | "team";
   universe: string; teamSize: number; rounds: number; timerSec: number; playerLimit: number;
@@ -66,6 +66,35 @@ export function saveUsers(u: User[]) { write(K.users, u); }
 export function getSession(): User | null { return read<User | null>(K.session, null); }
 export function setSession(u: User | null) { write(K.session, u); }
 export function logout() { setSession(null); }
+
+/** Guest play: a no-account session that can play the full local game
+ * (rooms, draft vs bots, battles, votes) in this browser only. Guests earn
+ * no saved XP, no levels and no achievements, and never appear on the
+ * leaderboard — those are the rewards for logging in. */
+export function createGuestSession(): User {
+  const n = Math.floor(1000 + Math.random() * 9000);
+  const guest: User = {
+    id: `guest-${uid()}`, username: `Guest-${n}`, email: "", password: "",
+    avatarColor: AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)],
+    createdAt: new Date().toISOString(), isGuest: true,
+  };
+  const users = getUsers();
+  if (!users.some((u) => u.id === guest.id)) { users.push(guest); saveUsers(users); }
+  setSession(guest);
+  return guest;
+}
+/** Drop a guest session (used when the guest logs in / signs up for real). */
+export function clearGuestSession() {
+  const s = getSession();
+  if (s?.isGuest) setSession(null);
+}
+
+/** Level curve: 100 XP per level. Win = 100 XP, loss = 25 XP, so roughly
+ * one win (or four losses) per level. Logged-in players only — guests
+ * have no level. */
+export function levelForXp(xp: number): { level: number; xpIntoLevel: number; xpForNext: number } {
+  return { level: Math.floor(xp / 100) + 1, xpIntoLevel: xp % 100, xpForNext: 100 };
+}
 export function initials(name: string) { return name.split(/[\s_]+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase(); }
 
 // --- Rooms ---
@@ -105,7 +134,8 @@ export function playerName(userId: string, fallback: string): string {
 
 /** Pure leaderboard math over a battle list. Sort: XP desc, then wins desc,
  * then battles desc, then username asc — so ties are deterministic. */
-export function computeStatsForBattles(battles: BattleRecord[], names?: Map<string, string>): PlayerStats[] {
+export function computeStatsForBattles(battles: BattleRecord[], names?: Map<string, string>, opts?: { excludeGuests?: boolean }): PlayerStats[] {
+  const guestIds = opts?.excludeGuests ? new Set(getUsers().filter((u) => u.isGuest).map((u) => u.id)) : null;
   const map = new Map<string, PlayerStats>();
   const ensure = (id: string, fallbackName: string) => {
     if (!map.has(id)) map.set(id, { userId: id, username: names?.get(id) || playerName(id, fallbackName), battles: 0, wins: 0, losses: 0, xp: 0 });
@@ -114,17 +144,28 @@ export function computeStatsForBattles(battles: BattleRecord[], names?: Map<stri
   for (const b of battles) {
     const winnerIds = b.winner === "A" ? b.teamA.playerIds : b.teamB.playerIds;
     const loserIds = b.winner === "A" ? b.teamB.playerIds : b.teamA.playerIds;
-    for (const id of winnerIds) { const s = ensure(id, b.winner === "A" ? b.teamA.name : b.teamB.name); s.battles++; s.wins++; s.xp += WIN_XP; }
-    for (const id of loserIds) { const s = ensure(id, b.winner === "A" ? b.teamB.name : b.teamA.name); s.battles++; s.losses++; s.xp += LOSS_XP; }
+    for (const id of winnerIds) { if (guestIds?.has(id)) continue; const s = ensure(id, b.winner === "A" ? b.teamA.name : b.teamB.name); s.battles++; s.wins++; s.xp += WIN_XP; }
+    for (const id of loserIds) { if (guestIds?.has(id)) continue; const s = ensure(id, b.winner === "A" ? b.teamB.name : b.teamA.name); s.battles++; s.losses++; s.xp += LOSS_XP; }
   }
   return [...map.values()].sort((a, b) => b.xp - a.xp || b.wins - a.wins || b.battles - a.battles || a.username.localeCompare(b.username));
 }
 
 export function computeStats(): PlayerStats[] {
-  const stats = computeStatsForBattles(getBattles());
+  // Guests never appear on the leaderboard — only logged-in players climb it.
+  const stats = computeStatsForBattles(getBattles(), undefined, { excludeGuests: true });
   const seen = new Set(stats.map((s) => s.userId));
-  for (const u of getUsers()) if (!seen.has(u.id)) stats.push({ userId: u.id, username: u.username, battles: 0, wins: 0, losses: 0, xp: 0 }); // include players with 0 battles
+  for (const u of getUsers()) if (!u.isGuest && !seen.has(u.id)) stats.push({ userId: u.id, username: u.username, battles: 0, wins: 0, losses: 0, xp: 0 }); // include players with 0 battles
   return stats.sort((a, b) => b.xp - a.xp || b.wins - a.wins || b.battles - a.battles || a.username.localeCompare(b.username));
+}
+
+/** One player's stats from stored battles (works for guests too — their
+ * session-only numbers for the dashboard; the leaderboard uses
+ * computeStats() instead, which excludes guests). */
+export function statsForUser(userId: string): PlayerStats {
+  const found = computeStatsForBattles(getBattles()).find((s) => s.userId === userId);
+  if (found) return found;
+  const u = getUsers().find((x) => x.id === userId);
+  return { userId, username: u?.username || playerName(userId, "Player"), battles: 0, wins: 0, losses: 0, xp: 0 };
 }
 
 // --- Voting (pure validation — the same rules the Supabase cast_vote RPC enforces) ---

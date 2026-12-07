@@ -1,12 +1,25 @@
 "use client";
 import { useMemo, useState, Suspense } from "react";
+import Image from "next/image";
 import { CHARACTERS } from "@/lib/data";
 import { useSearchParams } from "next/navigation";
-import { Search } from "lucide-react";
+import { Search, Layers, Zap, Star, ArrowUpDown, ChevronDown } from "lucide-react";
 import { UNIVERSES } from "@/lib/data";
 import { allCharacters, useBrowserValue } from "@/lib/store";
 import { ratingOf } from "@/lib/data";
 import CharacterCard from "@/components/CharacterCard";
+
+function FilterSelect({ icon, value, onChange, children, label }: { icon: React.ReactNode; value: string; onChange: (v: string) => void; children: React.ReactNode; label: string }) {
+  return (
+    <div className="relative">
+      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A78BFA] pointer-events-none">{icon}</span>
+      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className="appearance-none w-full bg-[#17172A]/90 border border-white/15 rounded-xl pl-10 pr-9 py-3 text-sm font-semibold text-white cursor-pointer hover:border-[#8B5CF6]/60 focus:border-[#8B5CF6] focus:outline-none transition">
+        {children}
+      </select>
+      <ChevronDown size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9CA3AF] pointer-events-none" />
+    </div>
+  );
+}
 
 function CharactersInner() {
   const sp = useSearchParams();
@@ -30,21 +43,63 @@ function CharactersInner() {
     return l;
   }, [q, universe, form, minRating, sort, all]);
   const forms = [...new Set(all.map((c) => c.form))];
-  const field = "bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm";
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10">
-      <h1 className="text-3xl font-black">Character <span className="gradient-text">Database</span></h1>
-      <p className="text-[#9CA3AF] mt-2 text-sm">{all.length} characters across {UNIVERSES.length} universes. Ratings are game-balancing estimates, not canonical measurements.</p>
-      <div className="flex flex-wrap gap-3 mt-6">
-        <div className="relative flex-1 min-w-56"><Search size={16} className="absolute left-3 top-3 text-[#9CA3AF]" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or ability…" className="w-full bg-white/5 border border-white/10 rounded-lg pl-9 pr-3 py-2.5" /></div>
-        <select value={universe} onChange={(e) => setUniverse(e.target.value)} className={field}><option value="all">All universes</option>{UNIVERSES.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select>
-        <select value={form} onChange={(e) => setForm(e.target.value)} className={field}><option value="all">All forms</option>{forms.map((f) => <option key={f} value={f}>{f}</option>)}</select>
-        <select value={minRating} onChange={(e) => setMinRating(Number(e.target.value))} className={field}><option value={0}>Any rating</option><option value={80}>80+</option><option value={85}>85+</option><option value={90}>90+</option><option value={95}>95+</option></select>
-        <select value={sort} onChange={(e) => setSort(e.target.value)} className={field}><option value="rating">Sort: Rating</option><option value="attack">Sort: Attack</option><option value="speed">Sort: Speed</option><option value="name">Sort: Name</option></select>
+    <div>
+      {/* Banner header — original anime art: purple moon, gothic city, cloaked swordsman */}
+      <section className="relative overflow-hidden">
+        <div className="absolute inset-0">
+          <Image src="/images/characters-banner.jpg" alt="" fill priority className="object-cover object-center" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#09090F] via-[#09090F]/55 to-[#09090F]/15" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#09090F]/85 via-transparent to-transparent" />
+        </div>
+        <div className="relative mx-auto max-w-7xl px-4 pt-16 pb-24 md:pt-20 md:pb-28">
+          <div className="flex items-center gap-3 text-[11px] md:text-xs font-black tracking-[0.35em] text-[#C4B5FD]">
+            <span className="h-px w-10 bg-gradient-to-r from-transparent to-[#A78BFA]" />
+            SPYDEXDRAFTX DATABASE
+            <span className="h-px w-10 bg-gradient-to-l from-transparent to-[#38BDF8]" />
+          </div>
+          <h1 className="mt-4 text-5xl md:text-6xl font-black tracking-tight leading-none">
+            Character <span className="gradient-text">Database</span>
+          </h1>
+          <p className="text-[#C9C9D6] mt-3 text-sm md:text-base max-w-xl">{all.length} characters across {UNIVERSES.length} universes. Ratings are game-balancing estimates, not canonical measurements.</p>
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-7xl px-4 -mt-14 relative z-10 pb-12">
+        <div className="flex flex-col lg:flex-row gap-3">
+          <div className="relative flex-1">
+            <Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#A78BFA]" />
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search name or ability…"
+              className="w-full bg-[#17172A]/95 border border-[#8B5CF6]/60 rounded-xl pl-11 pr-4 py-3 text-sm text-white placeholder:text-[#9CA3AF] shadow-[0_0_28px_rgba(139,92,246,0.35)] focus:border-[#A78BFA] focus:shadow-[0_0_36px_rgba(139,92,246,0.55)] focus:outline-none transition"
+            />
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 lg:w-[58%]">
+            <FilterSelect icon={<Layers size={15} />} value={universe} onChange={setUniverse} label="Universe filter">
+              <option value="all">All universes</option>{UNIVERSES.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+            </FilterSelect>
+            <FilterSelect icon={<Zap size={15} />} value={form} onChange={setForm} label="Form filter">
+              <option value="all">All forms</option>{forms.map((f) => <option key={f} value={f}>{f}</option>)}
+            </FilterSelect>
+            <FilterSelect icon={<Star size={15} />} value={String(minRating)} onChange={(v) => setMinRating(Number(v))} label="Rating filter">
+              <option value={0}>Any rating</option><option value={80}>80+</option><option value={85}>85+</option><option value={90}>90+</option><option value={95}>95+</option>
+            </FilterSelect>
+            <FilterSelect icon={<ArrowUpDown size={15} />} value={sort} onChange={setSort} label="Sort order">
+              <option value="rating">Sort: Rating</option><option value="attack">Sort: Attack</option><option value="speed">Sort: Speed</option><option value="name">Sort: Name</option>
+            </FilterSelect>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 mt-7">
+          <p className="text-sm shrink-0"><b className="text-[#EC4899] text-base">{list.length}</b> <span className="text-[#9CA3AF]">characters found</span></p>
+          <span className="h-px flex-1 bg-gradient-to-r from-white/20 to-transparent" />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mt-5">{list.map((c) => <CharacterCard key={c.id} c={c} />)}</div>
+        {list.length === 0 && <p className="text-[#9CA3AF] mt-6">No characters match those filters.</p>}
       </div>
-      <p className="text-sm text-[#9CA3AF] mt-4">{list.length} character{list.length === 1 ? "" : "s"} found</p>
-      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">{list.map((c) => <CharacterCard key={c.id} c={c} />)}</div>
-      {list.length === 0 && <p className="text-[#9CA3AF] mt-6">No characters match those filters.</p>}
     </div>
   );
 }

@@ -6,7 +6,7 @@ export default function AnimePage() {
     <div className="mx-auto max-w-7xl px-4 py-10">
       <h1 className="text-3xl font-black">Anime <span className="gradient-text">Universes</span></h1>
       <p className="text-[#9CA3AF] mt-2">Fifteen universes in the draft pool. Pick one for a focused draft, or mix them all in a multiverse battle.</p>
-      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-8">
         {UNIVERSES.map((u) => {
           const chars = CHARACTERS.filter((c) => c.universe === u.id);
           return (

@@ -30,10 +30,10 @@ export default function CharacterDetailPage() {
           <div className="sm:ml-auto text-center shrink-0"><div className="text-5xl font-black gradient-text">{rating}</div><div className="text-xs text-[#9CA3AF]">OVERALL RATING / 100</div></div>
         </div>
         <h2 className="font-black mt-8">Attribute Breakdown</h2>
-        <div className="grid sm:grid-cols-2 gap-x-8 gap-y-3 mt-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3 mt-3">
           {ratingBreakdown(c.stats).map((b) => <div key={b.label}><StatBar label={`${b.label} (${b.weight})`} value={b.value} /><p className="text-[11px] text-[#9CA3AF] mt-0.5">Contributes {b.contribution} pts to overall</p></div>)}
         </div>
-        <div className="grid sm:grid-cols-2 gap-4 mt-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-8">
           <div className="bg-white/5 rounded-xl p-4"><h3 className="font-bold text-green-400">Strengths</h3><ul className="text-sm text-[#9CA3AF] mt-2 space-y-1 list-disc pl-4">{c.strengths.map((s) => <li key={s}>{s}</li>)}</ul></div>
           <div className="bg-white/5 rounded-xl p-4"><h3 className="font-bold text-red-400">Weaknesses</h3><ul className="text-sm text-[#9CA3AF] mt-2 space-y-1 list-disc pl-4">{c.weaknesses.map((s) => <li key={s}>{s}</li>)}</ul></div>
         </div>
@@ -47,7 +47,7 @@ export default function CharacterDetailPage() {
       </div>
       {others.length > 0 && (
         <div className="mt-8"><h2 className="font-black text-xl">More from {universeName(c.universe)}</h2>
-        <div className="grid sm:grid-cols-3 gap-3 mt-3">{others.map((o) => <Link key={o.id} href={`/character/${o.id}`} className="glass rounded-xl p-4 card-hover"><div className="font-bold">{o.name}</div><div className="text-xs text-[#9CA3AF]">{o.form} · Rating {ratingOf(o)}</div></Link>)}</div></div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">{others.map((o) => <Link key={o.id} href={`/character/${o.id}`} className="glass rounded-xl p-4 card-hover"><div className="font-bold">{o.name}</div><div className="text-xs text-[#9CA3AF]">{o.form} · Rating {ratingOf(o)}</div></Link>)}</div></div>
       )}
     </div>
   );

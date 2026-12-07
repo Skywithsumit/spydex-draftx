@@ -79,7 +79,7 @@ export default function JoinPage() {
       ) : list.length === 0 ? (
         <p className="text-[#9CA3AF] text-sm mt-3">No public rooms waiting right now. <Link href="/create" className="text-[#A78BFA] font-bold">Create one →</Link></p>
       ) : (
-        <div className="grid sm:grid-cols-2 gap-4 mt-4">{list.map((r) => (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">{list.map((r) => (
           <div key={r.code} className="glass rounded-2xl p-5">
             <div className="flex justify-between"><span className="font-bold">{r.name}</span><span className="font-mono text-xs bg-white/10 rounded px-2 py-1">{r.code}</span></div>
             <p className="text-xs text-[#9CA3AF] mt-2">Host: {r.hostName} · {r.mode === "draft" ? "Power Draft" : r.mode === "1v1" ? "1v1 Battle" : "Team vs Team"} · {r.universe === "all" ? "Multiverse" : universeName(r.universe)}</p>

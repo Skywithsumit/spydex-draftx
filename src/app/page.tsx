@@ -67,7 +67,7 @@ export default function Home() {
 
       <section className="mx-auto max-w-7xl px-4 py-12">
         <div className="flex items-end justify-between"><div><h2 className="text-2xl md:text-3xl font-black">Popular Characters</h2><p className="text-[#9CA3AF] mt-1">Highest-rated legends in the draft pool.</p></div><Link href="/characters" className="text-sm font-bold text-[#A78BFA] shrink-0">View all →</Link></div>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-6">{featured.map((c) => <CharacterCard key={c.id} c={c} />)}</div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-6">{featured.map((c) => <CharacterCard key={c.id} c={c} />)}</div>
       </section>
 
       <section className="mx-auto max-w-7xl px-4 py-12">

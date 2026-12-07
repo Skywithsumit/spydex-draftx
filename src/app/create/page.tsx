@@ -51,7 +51,7 @@ export default function CreatePage() {
       {mode === "local" && <p className="text-xs text-amber-300 bg-amber-400/10 border border-amber-400/30 rounded-lg px-3 py-2 mt-4">Local demo mode — rooms live only in this browser. Connect Supabase for cross-device rooms.</p>}
       <form onSubmit={submit} className="glass rounded-2xl p-6 mt-6 space-y-4">
         <div><label className="text-sm font-bold">Room name</label><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={field} placeholder={`${user.username}'s Battle`} /></div>
-        <div className="grid sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div><label className="text-sm font-bold">Game mode</label><select value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value as Room["mode"] })} className={field}><option value="draft">Anime Power Draft</option><option value="1v1">1v1 Character Battle</option><option value="team">Team vs Team</option></select></div>
           <div><label className="text-sm font-bold">Anime universe</label><select value={form.universe} onChange={(e) => setForm({ ...form, universe: e.target.value })} className={field}><option value="all">All Universes (Multiverse)</option>{UNIVERSES.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></div>
           <div><label className="text-sm font-bold">Team size (draft rounds): {form.teamSize}</label><input type="range" min={1} max={5} value={form.teamSize} onChange={(e) => setForm({ ...form, teamSize: Number(e.target.value) })} className="w-full accent-[#8B5CF6]" /></div>

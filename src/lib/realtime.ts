@@ -10,7 +10,7 @@
 import { getSupabase } from "./supabase";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 
-export type RoomEventType = "room" | "players" | "picks" | "presence";
+export type RoomEventType = "room" | "players" | "picks" | "presence" | "auction";
 export interface RoomEvent { type: RoomEventType; online?: { userId: string; username: string }[]; }
 
 /** Subscribe to a room. Returns an unsubscribe function. No-op if Supabase
@@ -26,6 +26,7 @@ export function subscribeToRoom(
     .on("postgres_changes", { event: "*", schema: "public", table: "rooms", filter: `code=eq.${code.toUpperCase()}` }, () => onEvent({ type: "room" }))
     .on("postgres_changes", { event: "*", schema: "public", table: "room_players", filter: `room_code=eq.${code.toUpperCase()}` }, () => onEvent({ type: "players" }))
     .on("postgres_changes", { event: "*", schema: "public", table: "draft_picks", filter: `room_code=eq.${code.toUpperCase()}` }, () => onEvent({ type: "picks" }))
+    .on("postgres_changes", { event: "*", schema: "public", table: "auction_states", filter: `room_code=eq.${code.toUpperCase()}` }, () => onEvent({ type: "auction" }))
     .on("presence", { event: "sync" }, () => {
       const state = channel.presenceState() as Record<string, { user_id?: string; username?: string }[]>;
       const online = Object.values(state).flat().map((p) => ({ userId: String(p.user_id || ""), username: String(p.username || "Player") })).filter((p) => p.userId);

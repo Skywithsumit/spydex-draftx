@@ -2,7 +2,7 @@
 // Original game stats (game-balancing estimates, not canonical measurements).
 // Artwork: original gradient/initial avatars only — no scraped copyrighted images.
 import type { Stats } from "./rating";
-import { overallRating } from "./rating";
+import { overallRating, priceOfStats } from "./rating";
 
 export interface Universe { id: string; name: string; color: string; tagline: string; }
 export interface Character {
@@ -10,6 +10,8 @@ export interface Character {
   stats: Stats; abilities: string[]; strengths: string[]; weaknesses: string[];
   /** Original AI portrait at /public/characters/<id>.jpg (see data.ts header). */
   image?: string;
+  /** $20 Draft Challenge price ($2–$9, from rating — see priceOf in rating.ts). */
+  price: number;
 }
 
 export const UNIVERSES: Universe[] = [
@@ -157,14 +159,18 @@ const WITH_IMAGE = new Set([
   "kaneki", "touka", "natsu", "erza", "gray",
 ]);
 
-export const CHARACTERS: Character[] = ROWS.map(([id, name, universe, form, description, attack, speed, durability, abilities, intelligence, experience, ab, st, wk]) => ({
-  id, name, universe, form, description,
-  image: WITH_IMAGE.has(id) ? `/characters/${id}.jpg` : undefined,
-  stats: { attack, speed, durability, abilities, intelligence, experience },
-  abilities: ab.split(", ").map((s) => s.trim()),
-  strengths: st.split(", ").map((s) => s.trim()),
-  weaknesses: wk.split(", ").map((s) => s.trim()),
-}));
+export const CHARACTERS: Character[] = ROWS.map(([id, name, universe, form, description, attack, speed, durability, abilities, intelligence, experience, ab, st, wk]) => {
+  const stats: Stats = { attack, speed, durability, abilities, intelligence, experience };
+  return {
+    id, name, universe, form, description,
+    image: WITH_IMAGE.has(id) ? `/characters/${id}.jpg` : undefined,
+    price: priceOfStats(stats),
+    stats,
+    abilities: ab.split(", ").map((s) => s.trim()),
+    strengths: st.split(", ").map((s) => s.trim()),
+    weaknesses: wk.split(", ").map((s) => s.trim()),
+  };
+});
 
 export function getCharacter(id: string): Character | undefined { return CHARACTERS.find((c) => c.id === id); }
 export function ratingOf(c: Character): number { return overallRating(c.stats); }

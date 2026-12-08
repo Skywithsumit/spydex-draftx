@@ -111,6 +111,7 @@ export default function CharacterDetailPage() {
               </h1>
               <p className="mt-2 font-bold" style={{ color }}>{universeName(c.universe)} · {c.form} Form</p>
               <span className="inline-flex items-center gap-1.5 mt-3 text-xs font-black tracking-wider bg-[#8B5CF6]/20 text-[#C4B5FD] border border-[#8B5CF6]/40 rounded-full px-3 py-1"><Crown size={13} /> {tier}</span>
+              <span className="inline-flex items-center mt-3 ml-2 text-xs font-black bg-green-400/15 text-green-300 border border-green-400/30 rounded-full px-3 py-1" title="Draft price in the $20 Draft Challenge">${c.price} draft price</span>
             </div>
             <div className="text-center shrink-0">
               <div className="text-6xl md:text-7xl font-black" style={{ textShadow: `0 0 30px ${color}66` }}>{rating}</div>

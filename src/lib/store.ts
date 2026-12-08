@@ -3,15 +3,22 @@
 import type { Character } from "./data";
 import { CHARACTERS } from "./data";
 import type { DraftState } from "./draft";
+import type { AuctionState } from "./auction";
 import { overallRating, teamSynergy } from "./rating";
 
 export interface User { id: string; username: string; email: string; password: string; avatarColor: string; createdAt: string; isAdmin?: boolean; favouriteAnime?: string; /** Guest player: plays locally with no account — no saved XP/levels, never on the leaderboard. */ isGuest?: boolean; }
 export interface Room {
-  code: string; name: string; hostId: string; hostName: string; mode: "draft" | "1v1" | "team";
+  code: string; name: string; hostId: string; hostName: string; mode: "draft" | "1v1" | "team" | "budget" | "auction";
   universe: string; teamSize: number; rounds: number; timerSec: number; playerLimit: number;
+  /** $20 Draft Challenge: per-player spend cap. Absent = classic mode, no budget. */
+  budget?: number | null;
+  /** Character Auction: starting balance the host chose at creation ($10–$100). Null = default $100. */
+  auctionBalance?: number | null;
   isPublic: boolean; status: "lobby" | "drafting" | "battle" | "finished";
   players: { id: string; name: string; isBot?: boolean }[];
   draft: DraftState | null; createdAt: string;
+  /** Character Auction: live auction state (local mode). Absent = no auction running. */
+  auction?: AuctionState | null;
 }
 export interface BattleRecord {
   id: string; roomCode: string; mode: string; createdAt: string;

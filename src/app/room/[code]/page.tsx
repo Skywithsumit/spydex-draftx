@@ -1,21 +1,68 @@
 "use client";
 export const dynamic = "force-dynamic";
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { Copy, Check, Play, Pause, Swords, Bot, Search, Users } from "lucide-react";
+import Image from "next/image";
+import { Copy, Check, Play, Pause, Swords, Bot, Search, Users, Gavel, Timer, Crown, Coins, Star, Radio, Sparkles, Sword, Zap, Shield, Flame } from "lucide-react";
 import { getRoom, getSession, upsertRoom, saveBattles, getBattles, allCharacters, useBrowserValue, refreshStore, type Room, type User } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
-import { fetchRoomByCode, dbRoomToRoom, updateRoomInDb, joinRoomInDb, rpcMakeDraftPick, rpcCreateBattle, rpcRecordBattleRounds, rpcCompleteBattle, type DbRoomRow, type DbRoomPlayerRow, type DbPickRow } from "@/lib/supabase";
+import { fetchRoomByCode, dbRoomToRoom, updateRoomInDb, joinRoomInDb, rpcMakeDraftPick, rpcCreateBattle, rpcRecordBattleRounds, rpcCompleteBattle, fetchAuctionState, rpcStartAuction, rpcPlaceAuctionBid, rpcCloseAuctionLot, type DbRoomRow, type DbRoomPlayerRow, type DbPickRow } from "@/lib/supabase";
 import { subscribeToRoom, trackRoomPresence } from "@/lib/realtime";
 import { buildDraftStateFromDb } from "@/lib/mode";
-import { startDraft, activePlayer, applyPick, roundOrder } from "@/lib/draft";
+import { startDraft, activePlayer, applyPick, roundOrder, validatePick, affordablePicks, spentFor, remainingBudgetFor, seededShuffle } from "@/lib/draft";
+import { startAuction, placeBid, closeLot, minBid, balanceOf, winsOf, botNextBid, AUCTION_BALANCE, AUCTION_POOL_SIZE, AUCTION_TEAM_SIZE, AUCTION_LOT_SECONDS, type AuctionState } from "@/lib/auction";
 import { simulateBattle, type SimFighter } from "@/lib/simulator";
-import { overallRating, teamAverage, teamSynergy } from "@/lib/rating";
-import { getCharacter, universeName } from "@/lib/data";
+import { overallRating, teamAverage, teamSynergy, BUDGET_AMOUNT } from "@/lib/rating";
+import { getCharacter, universeName, universeColor, UNIVERSES } from "@/lib/data";
 import CharacterCard, { StatBar } from "@/components/CharacterCard";
 
 const BOT_NAMES = ["KiraBot", "NovaAI", "RinBot", "ZedAI", "MikaBot", "LeoAI", "AyaBot"];
+
+/** Team showcase slots: won characters as portrait cards (rating + amount
+    paid), empty slots as glowing dashed outlines. Purple for the user's team,
+    red for the opponent's. */
+function TeamSlots({ ids, size, accent, amounts }: { ids: string[]; size: number; accent: "purple" | "red"; amounts?: (id: string) => number | null }) {
+  const slots = Array.from({ length: size }, (_, i) => ids[i] ?? null);
+  return (
+    <div className="grid grid-cols-5 gap-2 mt-3">
+      {slots.map((id, i) => {
+        if (!id) {
+          return (
+            <div key={`empty-${i}`} className={`rounded-xl border border-dashed ${accent === "purple" ? "border-[#8B5CF6]/40" : "border-[#FF4567]/40"} bg-white/[0.03] aspect-[3/4] flex flex-col items-center justify-center gap-1`}>
+              <Sparkles size={14} className="text-[#A5A5BC]/60" />
+              <span className="text-[10px] font-bold text-[#A5A5BC]/60">SLOT {i + 1}</span>
+            </div>
+          );
+        }
+        const c = allCharacters().find((x) => x.id === id);
+        if (!c) return null;
+        const amount = amounts?.(id);
+        return (
+          <div key={id} className={`slot-pop rounded-xl overflow-hidden border ${accent === "purple" ? "border-[#8B5CF6]/50 shadow-[0_0_16px_rgba(139,92,246,0.25)]" : "border-[#FF4567]/50 shadow-[0_0_16px_rgba(255,69,103,0.25)]"} bg-[#10101E]`}>
+            <div className="relative aspect-square">
+              {c.image ? <Image src={c.image} alt={c.name} fill className="object-cover object-top" sizes="120px" /> : <div className="absolute inset-0 flex items-center justify-center font-black text-lg" style={{ background: `linear-gradient(160deg, ${universeColor(c.universe)}, #1A1A2E)` }}>{c.name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase()}</div>}
+            </div>
+            <div className="px-1.5 py-1.5 text-center">
+              <div className="text-[11px] font-bold leading-tight truncate">{c.name}</div>
+              <div className="text-[10px] font-num font-bold text-[#A5A5BC]">{overallRating(c.stats)}{amount !== null && amount !== undefined ? ` · $${amount}` : ""}</div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Small icon per ability, by keyword — the reference chips each carry their own icon. */
+function abilityIcon(a: string) {
+  if (/flame|fire|burn|inferno|blaze/i.test(a)) return <Flame size={11} />;
+  if (/sword|blade|katana|slash/i.test(a)) return <Sword size={11} />;
+  if (/speed|lightning|thunder|flash|dash/i.test(a)) return <Zap size={11} />;
+  if (/shield|defen|armor|guard|barrier/i.test(a)) return <Shield size={11} />;
+  if (/energy|chakra|aura|power|haki|reiatsu/i.test(a)) return <Zap size={11} />;
+  return <Sparkles size={11} />;
+}
 
 export default function RoomPage() {
   const params = useParams(); const code = String(params.code || "");
@@ -28,12 +75,21 @@ export default function RoomPage() {
   const [sbData, setSbData] = useState<{ room: DbRoomRow; players: DbRoomPlayerRow[]; picks: DbPickRow[] } | null>(null);
   const [sbOnline, setSbOnline] = useState<{ userId: string; username: string }[]>([]);
   const [sbLoaded, setSbLoaded] = useState(false);
+  // Supabase mode: the live auction row (null = no auction started yet).
+  const [sbAuction, setSbAuction] = useState<AuctionState | null>(null);
+  const sbPlayerIdsRef = useRef<string[]>([]);
   const [copied, setCopied] = useState(false);
   const [search, setSearch] = useState("");
   const [universe, setUniverse] = useState("all");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(0);
+  // Auction UI state: bid input + a ticking clock for the lot countdown.
+  const [bidAmount, setBidAmount] = useState("");
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  // In-flight lot close (a ref, not state — the close effect must not
+  // trigger a cascading render by setting state synchronously).
+  const auctionClosingRef = useRef(false);
 
   const loadSbRoom = useCallback(async () => {
     const data = await fetchRoomByCode(code);
@@ -41,34 +97,45 @@ export default function RoomPage() {
     setSbLoaded(true);
   }, [code]);
 
+  const loadSbAuction = useCallback(async () => {
+    const a = await fetchAuctionState(code, sbPlayerIdsRef.current);
+    if (a) setSbAuction(a);
+  }, [code]);
+
   useEffect(() => {
     if (mode !== "supabase") return;
     let cancelled = false;
     // Initial load inline (async) so the effect body itself sets no state.
-    (async () => { const data = await fetchRoomByCode(code); if (!cancelled) { if (data) setSbData(data); setSbLoaded(true); } })();
+    (async () => { const data = await fetchRoomByCode(code); if (!cancelled) { if (data) { setSbData(data); sbPlayerIdsRef.current = data.players.map((p) => p.user_id); void loadSbAuction(); } setSbLoaded(true); } })();
     const unsub = subscribeToRoom(code, (e) => {
       if (e.type === "presence" && e.online) setSbOnline(e.online);
+      else if (e.type === "auction") void loadSbAuction();
       else void loadSbRoom();
     });
     if (authUser) void trackRoomPresence(code, authUser.id, authUser.username);
-    const t = setInterval(loadSbRoom, 5000); // fallback poll if Realtime is unavailable
+    const t = setInterval(() => { void loadSbRoom(); void loadSbAuction(); }, 5000); // fallback poll if Realtime is unavailable
     return () => { cancelled = true; unsub(); clearInterval(t); };
-  }, [mode, code, loadSbRoom, authUser]);
+  }, [mode, code, loadSbRoom, loadSbAuction, authUser]);
+
+  // Keep the player-id ref current (the auction loader needs it to map the
+  // DB row, and the Realtime callback cannot read fresh state directly).
+  useEffect(() => { sbPlayerIdsRef.current = sbData?.players.map((p) => p.user_id) || []; }, [sbData]);
 
   // Derive the room + draft the page renders. In Supabase mode the DB rows
   // are converted to the local shapes (draft rebuilt from picks, using the
   // exact turn order the make_draft_pick RPC enforces).
+  const prices = useMemo(() => Object.fromEntries(allCharacters().map((c) => [c.id, c.price])), []);
   const room: Room | null = useMemo(() => {
     if (mode === "supabase") {
       if (!sbData) return null;
       const hostName = sbData.players.find((p) => p.user_id === sbData.room.host_id)?.username || "Host";
       const r = dbRoomToRoom(sbData.room, sbData.players, hostName);
       const playerIds = sbData.players.map((p) => p.user_id);
-      r.draft = buildDraftStateFromDb(sbData.room, playerIds, sbData.picks);
+      r.draft = buildDraftStateFromDb(sbData.room, playerIds, sbData.picks, prices);
       return r;
     }
     return localRoom;
-  }, [mode, sbData, localRoom]);
+  }, [mode, sbData, localRoom, prices]);
 
   // Store writes already re-render subscribers; the poll only covers the
   // (local-mode) case of another tab changing the same room.
@@ -76,9 +143,54 @@ export default function RoomPage() {
   useEffect(() => { const t = setInterval(refresh, 1500); return () => clearInterval(t); }, [refresh]);
 
   const draft = room?.draft;
-  const activeId = draft ? activePlayer(draft) : null;
+  // Auction state: the DB row in Supabase mode, the room object in local mode.
+  const auction: AuctionState | null = mode === "supabase" ? sbAuction : (room?.auction ?? null);
+  // Starting balance the host chose at creation ($100 when unset — rooms
+  // created before the balance picker existed).
+  const auctionStartBalance = room?.auctionBalance ?? AUCTION_BALANCE;
+  // No turn order in auction rooms — the "drafting…" tag and the draft
+  // auto-pick effects below must stay off while an auction runs.
+  const activeId = room?.mode === "auction" ? null : (draft ? activePlayer(draft) : null);
   const isHost = user && room?.hostId === user.id;
   const isMyTurn = activeId === user?.id;
+
+  // Auction countdown clock: ticks while a lot is open. The close is
+  // server-validated (the RPC rejects 'lot-open'), so a second of clock
+  // skew between two browsers only moves the display, never the result.
+  const auctionSecondsLeft = auction && auction.status === "running" ? Math.max(0, Math.ceil((auction.endsAt - nowMs) / 1000)) : 0;
+  const auctionLotKey = auction ? `${auction.index}-${auction.endsAt}-${auction.status}` : "none";
+  useEffect(() => {
+    if (auction?.status !== "running") return;
+    // Tick immediately (so the first displayed second is fresh) and then
+    // every 500ms; the interval alone could show a stale first second.
+    const immediate = setTimeout(() => setNowMs(Date.now()), 0);
+    const t = setInterval(() => setNowMs(Date.now()), 500);
+    return () => { clearTimeout(immediate); clearInterval(t); };
+  }, [auction?.status, auctionLotKey]);
+  // Close the lot when its timer expires. Either player's client may call
+  // the close RPC — the first call wins, the second sees the new lot still
+  // open and gets 'lot-open' (harmless). The ref stops repeat calls while
+  // one is in flight; the lot key resets it for the next lot.
+  useEffect(() => {
+    if (!auction || auction.status !== "running" || auctionSecondsLeft > 0 || auctionClosingRef.current) return;
+    auctionClosingRef.current = true;
+    (async () => {
+      if (mode === "supabase") {
+        const res = await rpcCloseAuctionLot(code);
+        if (res.ok && res.data?.done) await updateRoomInDb(code, { status: "lobby" });
+        void loadSbRoom(); void loadSbAuction();
+      } else {
+        const r = getRoom(code);
+        if (r?.auction) {
+          const closed = closeLot(r.auction, Date.now());
+          if (!("error" in closed)) upsertRoom({ ...r, auction: closed.state, status: closed.state.status === "done" ? "lobby" : "drafting" });
+        }
+        refresh();
+      }
+      auctionClosingRef.current = false;
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the lot, not the whole auction object
+  }, [auctionSecondsLeft, auctionLotKey, mode, code]);
 
   // Reset the turn timer whenever the turn changes (adjusting state during
   // render — the React-recommended pattern for derived state).
@@ -98,6 +210,7 @@ export default function RoomPage() {
   // In Supabase mode only the ACTIVE player's own browser may auto-pick —
   // the RPC authenticates as the caller, so nobody can pick for someone else.
   useEffect(() => {
+    if (room?.mode === "auction") return; // auctions have no turns — the lot timer closes lots instead
     if (!room?.draft || room.draft.status !== "drafting" || room.draft.paused || secondsLeft > 0) return;
     const ap = activePlayer(room.draft); if (!ap) return;
     const timer = setTimeout(async () => {
@@ -105,7 +218,9 @@ export default function RoomPage() {
         if (ap !== user?.id) return; // only my own client may auto-pick for me
         const pool = allCharacters().filter((c) => (room.universe === "all" || c.universe === room.universe) && !room.draft!.pickedCharacterIds.includes(c.id));
         pool.sort((a, b) => overallRating(b.stats) - overallRating(a.stats));
-        const pick = pool[0]; if (!pick) return;
+        // Budget rooms: only picks that keep the team completable within $20.
+        const legal = affordablePicks(room.draft!, ap, pool.map((c) => c.id));
+        const pick = pool.find((c) => legal.includes(c.id)); if (!pick) return;
         const res = await rpcMakeDraftPick(room.code, pick.id);
         if (res.ok) { setError(`Time ran out — you auto-picked ${pick.name}.`); void loadSbRoom(); }
         return;
@@ -113,17 +228,19 @@ export default function RoomPage() {
       const r = getRoom(code); if (!r?.draft) return;
       const pool = allCharacters().filter((c) => (r.universe === "all" || c.universe === r.universe) && !r.draft!.pickedCharacterIds.includes(c.id));
       pool.sort((a, b) => overallRating(b.stats) - overallRating(a.stats));
-      const pick = pool[0]; if (!pick) return;
+      const legal = affordablePicks(r.draft, ap, pool.map((c) => c.id));
+      const pick = pool.find((c) => legal.includes(c.id)); if (!pick) return;
       const next = applyPick(r.draft, ap, pick.id);
       if (!("error" in next)) { upsertRoom({ ...r, draft: next, status: next.status === "complete" ? "lobby" : "drafting" }); setError(`Time ran out — ${r.players.find((x) => x.id === ap)?.name || "player"} auto-picked ${pick.name}.`); }
       refresh();
     }, 300);
     return () => clearTimeout(timer);
-  }, [secondsLeft, room?.draft, room?.universe, room?.code, code, refresh, mode, user?.id, loadSbRoom]);
+  }, [secondsLeft, room?.draft, room?.universe, room?.code, room?.mode, code, refresh, mode, user?.id, loadSbRoom]);
 
   // Bot auto-pick (local mode only — bots don't exist in Supabase rooms).
   const draftKey = draft ? `${draft.round}-${draft.currentTurnIndex}-${draft.status}-${draft.paused}` : "";
   useEffect(() => {
+    if (room?.mode === "auction") return; // auctions use the bot-bidding effect below
     if (mode !== "local" || !draftKey) return;
     const r0 = getRoom(code);
     if (!r0?.draft || r0.draft.status !== "drafting" || r0.draft.paused) return;
@@ -134,13 +251,54 @@ export default function RoomPage() {
       const bot = r.players.find((x) => x.id === activePlayer(r.draft!) && x.isBot); if (!bot) return;
       const pool = allCharacters().filter((c) => (r.universe === "all" || c.universe === r.universe) && !r.draft!.pickedCharacterIds.includes(c.id));
       pool.sort((a, b) => overallRating(b.stats) - overallRating(a.stats));
-      const pick = pool[0]; if (!pick) return;
+      const legal = affordablePicks(r.draft, bot.id, pool.map((c) => c.id));
+      const pick = pool.find((c) => legal.includes(c.id)); if (!pick) return;
       const next = applyPick(r.draft, bot.id, pick.id);
       if (!("error" in next)) upsertRoom({ ...r, draft: next, status: next.status === "complete" ? "lobby" : "drafting" });
       refresh();
     }, 1200);
     return () => clearTimeout(timer);
-  }, [draftKey, code, refresh, mode]);
+  }, [draftKey, code, refresh, mode, room?.mode]);
+
+  // Bot bidding (local-mode auction rooms only). Whenever the lot or the
+  // high bid changes, the bot re-evaluates: if the lot is still below what
+  // it's worth to it, it bids the minimum after a human-like 1.5–4s pause.
+  // botNextBid returns null when the bot is already winning, its team is
+  // full, or it can't afford / doesn't want the lot — then it stays out.
+  const auctionBotKey = auction ? `${auction.index}-${auction.highBid?.playerId || ""}-${auction.highBid?.amount || 0}-${auction.status}` : "";
+  useEffect(() => {
+    if (mode !== "local" || !auction || auction.status !== "running" || !auction.current) return;
+    const r0 = getRoom(code);
+    const bot = r0?.players.find((p) => p.isBot && auction.players.includes(p.id));
+    if (!bot || !r0?.auction) return;
+    const currentId = r0.auction.current;
+    if (!currentId) return;
+    const char = getCharacter(currentId);
+    if (!char) return;
+    const amount = botNextBid(r0.auction, bot.id, char.price, prices, Math.random);
+    if (amount === null) return;
+    const highAtSchedule = r0.auction.highBid?.amount ?? null;
+    const timer = setTimeout(() => {
+      const r = getRoom(code); if (!r?.auction) return;
+      // The high bid moved since scheduling (the human outbid) — skip and
+      // let the effect re-run with the new state instead of bidding stale.
+      if ((r.auction.highBid?.amount ?? null) !== highAtSchedule) return;
+      const next = placeBid(r.auction, bot.id, amount, prices, Date.now());
+      if (!("error" in next)) upsertRoom({ ...r, auction: next });
+      refresh();
+    }, 1500 + Math.random() * 2500);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the lot/high-bid, not the whole auction object
+  }, [auctionBotKey, code, refresh, mode]);
+
+  // Reset the bid input to the new lot's minimum whenever a new lot starts
+  // (adjusting state during render — the React-recommended pattern for
+  // derived state, same as the turn timer above; keyed on the lot index
+  // only, so an anti-snipe extension doesn't wipe what the user is
+  // typing mid-lot).
+  const auctionBidKey = auction ? `${auction.index}-${auction.status}` : "none";
+  const [prevAuctionBidKey, setPrevAuctionBidKey] = useState("");
+  if (prevAuctionBidKey !== auctionBidKey) { setPrevAuctionBidKey(auctionBidKey); if (auction && auction.status === "running") setBidAmount(String(minBid(auction, prices))); }
 
   const roomUniverse = room?.universe;
   const pool = useMemo(() => allCharacters().filter((c) => (roomUniverse === undefined || roomUniverse === "all" || c.universe === roomUniverse) && (universe === "all" || c.universe === universe) && c.name.toLowerCase().includes(search.toLowerCase())), [roomUniverse, universe, search]);
@@ -149,7 +307,29 @@ export default function RoomPage() {
   const myPicks = draft?.picks[user?.id || ""] || [];
   // In local mode draft is null in the lobby; in Supabase mode the draft
   // object exists from the start with status "lobby" (rebuilt from DB rows).
-  const inLobby = !draft || draft.status === "lobby";
+  // Auction rooms have no draft at all — the lobby is "no auction started yet".
+  const inLobby = room?.mode === "auction" ? !auction : (!draft || draft.status === "lobby");
+  // Auction derivations (only meaningful in auction rooms).
+  const lotChar = auction?.current ? allCharacters().find((c) => c.id === auction.current) : undefined;
+  // Universe aura colour for the current lot: drives the hero vignette, the
+  // lot-card glow and the portrait aura (Yuji pink, Goku blue, Naruto orange…).
+  const auraColor = lotChar ? universeColor(lotChar.universe) : "#EC4899";
+  // Amount paid for a won character, from the closed-lot history.
+  const auctionAmountFor = (characterId: string) => auction?.history.find((h) => h.characterId === characterId)?.amount ?? null;
+  // Room title: the last word ("Battle" in the default "<name>'s Battle")
+  // renders in the brand gradient, like the reference design.
+  const roomTitle = (() => {
+    if (!room) return null;
+    const words = room.name.split(" ");
+    const last = words[words.length - 1];
+    if (last !== "Battle" || words.length < 2) return room.name;
+    return <>{words.slice(0, -1).join(" ")} <span className="gradient-text">{last}</span></>;
+  })();
+  const myAuctionWins = user && auction ? winsOf(auction, user.id) : [];
+  const myAuctionBalance = user && auction ? balanceOf(auction, user.id) : 0;
+  const auctionMin = auction ? minBid(auction, prices) : 0;
+  const auctionOpponent = room?.players.find((p) => p.id !== user?.id);
+  const canBid = Boolean(user && auction && auction.status === "running" && auctionSecondsLeft > 0 && myAuctionWins.length < AUCTION_TEAM_SIZE && auction.highBid?.playerId !== user.id && !busy);
 
   const addBot = () => {
     if (room.players.length >= room.playerLimit) { setError("Room is full."); return; }
@@ -171,13 +351,30 @@ export default function RoomPage() {
   };
   const start = async () => {
     if (room.players.length < 2) { setError("Need at least 2 players — add an AI opponent or invite a friend."); return; }
+    if (room.mode === "auction") {
+      // The host shuffles the 10-character pool; in Supabase mode the RPC
+      // creates the auction row + sets the room drafting atomically.
+      const pool = seededShuffle(allCharacters().map((c) => c.id), `auction-${room.code}-${Date.now()}`).slice(0, AUCTION_POOL_SIZE);
+      if (mode === "supabase") {
+        setBusy(true);
+        const res = await rpcStartAuction(room.code, pool);
+        setBusy(false);
+        if (!res.ok) { setError(`Could not start the auction: ${res.error || "unknown error"}`); return; }
+        setError("");
+        void loadSbRoom(); void loadSbAuction();
+        return;
+      }
+      const a = startAuction(room.players.map((p) => p.id), pool, Date.now(), room.auctionBalance ?? AUCTION_BALANCE);
+      upsertRoom({ ...room, auction: a, status: "drafting" }); refresh();
+      return;
+    }
     if (mode === "supabase") {
       const ok = await updateRoomInDb(room.code, { status: "drafting" });
       if (!ok) { setError("Could not start the draft in Supabase."); return; }
       void loadSbRoom();
       return;
     }
-    const d = startDraft(room.players.map((p) => p.id), room.teamSize, room.code);
+    const d = startDraft(room.players.map((p) => p.id), room.teamSize, room.code, room.mode === "budget" ? { budget: room.budget ?? BUDGET_AMOUNT, prices } : undefined);
     upsertRoom({ ...room, draft: d, status: "drafting" }); refresh();
   };
   const pick = async (charId: string) => {
@@ -187,7 +384,7 @@ export default function RoomPage() {
       const res = await rpcMakeDraftPick(room.code, charId);
       setBusy(false);
       if (!res.ok) {
-        setError(res.error === "not-your-turn" ? "It's not your turn yet (server enforced)." : res.error === "already-picked" ? "That character is already picked." : res.error === "draft-paused" ? "The draft is paused." : res.error === "team-full" ? "Your team is full." : res.error === "not-a-member" ? "You are not a member of this room." : `Pick rejected by the server: ${res.error}`);
+        setError(res.error === "not-your-turn" ? "It's not your turn yet (server enforced)." : res.error === "already-picked" ? "That character is already picked." : res.error === "draft-paused" ? "The draft is paused." : res.error === "team-full" ? "Your team is full." : res.error === "not-a-member" ? "You are not a member of this room." : res.error === "over-budget" ? "That pick would take you over the $20 budget." : res.error === "budget-incomplete" ? "That pick would leave too little budget to finish your 5-character team." : `Pick rejected by the server: ${res.error}`);
         return;
       }
       setError("");
@@ -195,7 +392,7 @@ export default function RoomPage() {
       return;
     }
     const next = applyPick(room.draft, user.id, charId);
-    if ("error" in next) { setError(next.error === "not-your-turn" ? "It's not your turn yet." : next.error === "already-picked" ? "That character is already picked." : next.error === "draft-paused" ? "The draft is paused." : next.error === "not-a-player" ? "You are not a player in this room." : next.error === "invalid-character" ? "Invalid character." : "Draft is not active."); return; }
+    if ("error" in next) { setError(next.error === "not-your-turn" ? "It's not your turn yet." : next.error === "already-picked" ? "That character is already picked." : next.error === "draft-paused" ? "The draft is paused." : next.error === "not-a-player" ? "You are not a player in this room." : next.error === "invalid-character" ? "Invalid character." : next.error === "over-budget" ? "That pick would take you over the $20 budget." : next.error === "budget-incomplete" ? "That pick would leave too little budget to finish your 5-character team." : "Draft is not active."); return; }
     setError("");
     upsertRoom({ ...room, draft: next, status: next.status === "complete" ? "lobby" : "drafting" }); refresh();
   };
@@ -205,12 +402,52 @@ export default function RoomPage() {
     upsertRoom({ ...room, draft: { ...room.draft, paused: !room.draft.paused } }); refresh();
   };
 
+  /** Plain-language auction bid errors (the server/local validator is the authority). */
+  const bidErrorText = (err: string | null | undefined): string => {
+    const min = auction ? minBid(auction, prices) : 0;
+    switch (err) {
+      case "too-low": return `That bid is below the minimum — bid at least $${min}.`;
+      case "insufficient-balance": return "That bid is more than your remaining balance.";
+      case "already-highest": return "You are already the highest bidder on this lot.";
+      case "team-full": return "Your team is full (5 characters) — you can't bid any more.";
+      case "lot-closed": return "This lot already closed — the next one is starting.";
+      case "auction-done": return "The auction is over.";
+      case "not-a-member": return "You are not a member of this room.";
+      default: return `Bid rejected: ${err || "unknown error"}`;
+    }
+  };
+
+  /** Place a bid on the current lot (both modes go through the same
+   * validation — the RPC server-side, placeBid locally). The bid does NOT
+   * deduct anything yet: money only leaves the winner's balance when the
+   * lot closes. */
+  const placeAuctionBid = async (amount: number) => {
+    if (!user || !auction || !room) return;
+    if (mode === "supabase") {
+      setBusy(true);
+      const res = await rpcPlaceAuctionBid(room.code, amount);
+      setBusy(false);
+      if (!res.ok) { setError(bidErrorText(res.error)); return; }
+      setError("");
+      void loadSbAuction();
+      return;
+    }
+    const r = getRoom(code); if (!r?.auction) return;
+    const next = placeBid(r.auction, user.id, amount, prices, Date.now());
+    if ("error" in next) { setError(bidErrorText(next.error)); return; }
+    setError("");
+    upsertRoom({ ...r, auction: next }); refresh();
+  };
+
   const runBattle = async () => {
-    if (!room.draft || room.draft.status !== "complete") return;
+    // Teams come from the auction wins, or from the draft picks.
+    const picksMap = room.mode === "auction" ? auction?.wins : room.draft?.picks;
+    if (!picksMap) return;
+    if (room.mode === "auction" ? auction?.status !== "done" : room.draft?.status !== "complete") return;
     const players = room.players;
     const half = Math.ceil(players.length / 2);
     const teamAPlayers = players.slice(0, half), teamBPlayers = players.slice(half);
-    const toFighters = (ps: typeof players): SimFighter[] => ps.flatMap((p) => (room.draft!.picks[p.id] || []).map((id) => { const c = getCharacter(id) || allCharacters().find((x) => x.id === id)!; return { id: c.id, name: c.name, universe: c.universe, stats: c.stats, abilities: c.abilities }; }));
+    const toFighters = (ps: typeof players): SimFighter[] => ps.flatMap((p) => (picksMap[p.id] || []).map((id) => { const c = getCharacter(id) || allCharacters().find((x) => x.id === id)!; return { id: c.id, name: c.name, universe: c.universe, stats: c.stats, abilities: c.abilities }; }));
     const teamA = toFighters(teamAPlayers), teamB = toFighters(teamBPlayers);
     if (!teamA.length || !teamB.length) { setError("Both teams need at least one character."); return; }
     const result = simulateBattle(teamA, teamB);
@@ -235,50 +472,88 @@ export default function RoomPage() {
     router.push(`/battle/${battle.id}`);
   };
 
-  const teamStats = (playerIds: string[]) => {
-    const chars = playerIds.flatMap((id) => (draft?.picks[id] || []).map((cid) => allCharacters().find((c) => c.id === cid)!).filter(Boolean));
-    return { chars, avg: teamAverage(chars.map((c) => c.stats)), power: Math.round(chars.reduce((a, c) => a + overallRating(c.stats), 0) * 10) / 10, synergy: teamSynergy(chars.map((c) => c.universe), chars.map((c) => c.abilities)) };
+  const teamStats = (playerIds: string[], picksMap: Record<string, string[]> | undefined = draft?.picks) => {
+    const chars = playerIds.flatMap((id) => (picksMap?.[id] || []).map((cid) => allCharacters().find((c) => c.id === cid)!).filter(Boolean));
+    return { chars, avg: teamAverage(chars.map((c) => c.stats)), power: Math.round(chars.reduce((a, c) => a + overallRating(c.stats), 0) * 10) / 10, synergy: teamSynergy(chars.map((c) => c.universe), chars.map((c) => c.abilities)), cost: chars.reduce((a, c) => a + (c.price || 0), 0) };
   };
 
   const copyLink = async () => { try { await navigator.clipboard.writeText(`${window.location.origin}/room/${room.code}`); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { setCopied(false); } };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-black">{room.name}</h1>
-          <p className="text-[#9CA3AF] text-sm mt-1">Room code <span className="font-mono font-bold text-white tracking-widest">{room.code}</span> · {room.mode === "draft" ? "Anime Power Draft" : room.mode === "1v1" ? "1v1 Character Battle" : "Team vs Team"} · {room.universe === "all" ? "Multiverse" : universeName(room.universe)} · Team size {room.teamSize} · {room.timerSec}s turns</p>
-          {mode === "supabase" && <p className="text-xs text-green-300 mt-1">● Live room — picks and turns sync in realtime via Supabase{sbOnline.length > 0 ? ` · ${sbOnline.length} online` : ""}</p>}
-          {mode === "local" && <p className="text-xs text-amber-300 mt-1">Local demo room — visible only in this browser.</p>}
-        </div>
-        <button onClick={copyLink} className="glass rounded-lg px-4 py-2.5 text-sm font-bold flex items-center gap-2">{copied ? <Check size={16} className="text-green-400" /> : <Copy size={16} />} {copied ? "Copied!" : "Copy invite link"}</button>
+    <div className="relative mx-auto max-w-7xl px-4 py-10">
+      {/* Ambient pink/purple grading, like the reference: soft glows behind the content. */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute -top-24 right-0 h-96 w-96 rounded-full bg-[#EC4899]/15 blur-[120px]" />
+        <div className="absolute top-1/3 -left-32 h-96 w-96 rounded-full bg-[#8B5CF6]/15 blur-[120px]" />
+        <div className="absolute bottom-0 right-1/4 h-80 w-80 rounded-full bg-[#DB2777]/10 blur-[100px]" />
       </div>
+      <div className="relative z-10">
+      {/* Auction rooms: the current lot character's artwork is the page hero
+          (dashboard banner art while in the lobby) — title on the left, the
+          character large on the right, like the reference design. */}
+      {room.mode === "auction" ? (
+        <div className="relative rounded-3xl overflow-hidden border border-white/10 bg-[#151522]">
+          {/* Atmospheric sparkles over the hero art. */}
+          <div aria-hidden className="pointer-events-none absolute inset-0 z-10">
+            <span className="absolute top-6 right-[30%] w-1.5 h-1.5 rounded-full bg-[#F9A8D4] pulse-glow" />
+            <span className="absolute bottom-8 right-[22%] w-1 h-1 rounded-full bg-[#A78BFA] pulse-glow" />
+            <span className="absolute top-10 right-[38%] w-1 h-1 rounded-full bg-[#38BDF8] pulse-glow" />
+          </div>
+          <div className="relative flex items-stretch">
+            <div className="flex-1 min-w-0 px-5 sm:px-8 py-7 sm:py-9">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <h1 className="gaming-title text-3xl sm:text-4xl">{roomTitle}</h1>
+                <button onClick={copyLink} className="glass rounded-lg px-4 py-2.5 text-sm font-bold flex items-center gap-2 shrink-0">{copied ? <Check size={16} className="text-green-400" /> : <Copy size={16} />} {copied ? "Copied!" : "Copy invite link"}</button>
+              </div>
+              <p className="text-[#9CA3AF] text-sm mt-2">Room code <span className="font-mono font-bold text-white tracking-widest">{room.code}</span> · Character Auction · {room.universe === "all" ? "Multiverse" : universeName(room.universe)} · Team size {room.teamSize} · {room.timerSec}s turns</p>
+              {mode === "supabase" && <p className="text-xs text-green-300 mt-1">● Live room — picks and turns sync in realtime via Supabase{sbOnline.length > 0 ? ` · ${sbOnline.length} online` : ""}</p>}
+              {mode === "local" && <p className="text-xs text-amber-300 mt-1">Local demo room — visible only in this browser.</p>}
+            </div>
+            <div className="relative w-44 sm:w-72 shrink-0">
+              <Image src={lotChar?.image || "/images/dashboard-heroes.jpg"} alt="" fill priority className="object-cover object-top" sizes="288px" />
+              <div className="absolute inset-0 bg-gradient-to-r from-[#151522] via-[#151522]/20 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#151522]/50 via-transparent to-transparent" />
+              <div className="absolute inset-0" style={{ boxShadow: `inset 0 0 70px ${auraColor}55` }} />
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="gaming-title text-3xl sm:text-4xl">{roomTitle}</h1>
+            <p className="text-[#9CA3AF] text-sm mt-1">Room code <span className="font-mono font-bold text-white tracking-widest">{room.code}</span> · {room.mode === "draft" ? "Anime Power Draft" : room.mode === "budget" ? "$20 Draft Challenge" : room.mode === "1v1" ? "1v1 Character Battle" : "Team vs Team"} · {room.universe === "all" ? "Multiverse" : universeName(room.universe)} · Team size {room.teamSize} · {room.timerSec}s turns</p>
+            {mode === "supabase" && <p className="text-xs text-green-300 mt-1">● Live room — picks and turns sync in realtime via Supabase{sbOnline.length > 0 ? ` · ${sbOnline.length} online` : ""}</p>}
+            {mode === "local" && <p className="text-xs text-amber-300 mt-1">Local demo room — visible only in this browser.</p>}
+          </div>
+          <button onClick={copyLink} className="glass rounded-lg px-4 py-2.5 text-sm font-bold flex items-center gap-2">{copied ? <Check size={16} className="text-green-400" /> : <Copy size={16} />} {copied ? "Copied!" : "Copy invite link"}</button>
+        </div>
+      )}
 
       {/* Players */}
       <div className="glass rounded-2xl p-5 mt-6">
         <div className="flex flex-wrap justify-between gap-3 items-center">
-          <h2 className="font-black">Players ({room.players.length}/{room.playerLimit})</h2>
+          <h2 className="font-black flex items-center gap-2"><Users size={18} className="text-[#A78BFA]" /> Players ({room.players.length}/{room.playerLimit})</h2>
           {room.status === "lobby" && inLobby && isHost && mode === "local" && <button onClick={addBot} className="text-sm font-bold bg-white/10 rounded-lg px-3 py-2 flex items-center gap-1.5"><Bot size={16} /> Add AI opponent</button>}
           {room.status === "lobby" && inLobby && isHost && mode === "supabase" && <p className="text-xs text-[#9CA3AF]">AI opponents are local-mode only — invite real players with the code above.</p>}
         </div>
         <div className="flex flex-wrap gap-2 mt-3">
           {room.players.map((p) => (
-            <span key={p.id} className={`rounded-full px-3 py-1.5 text-sm font-bold ${activeId === p.id ? "gradient-bg" : "bg-white/10"}`}>{p.name}{p.id === room.hostId ? " (Host)" : ""}{p.isBot ? " · AI" : ""}{activeId === p.id ? " · drafting…" : ""}{mode === "supabase" && sbOnline.some((o) => o.userId === p.id) ? " · online" : ""}</span>
+            <span key={p.id} className={`rounded-full px-3 py-1.5 text-sm font-bold inline-flex items-center gap-1.5 ${activeId === p.id ? "gradient-bg" : p.id === room.hostId ? "bg-[#8B5CF6]/30 border border-[#8B5CF6]/50" : "bg-white/10"}`}>{p.isBot ? <Bot size={14} /> : p.id === room.hostId ? <Crown size={14} className="text-[#FCD34D]" /> : null}{p.name}{p.id === room.hostId ? " (Host)" : ""}{p.isBot ? " · AI" : ""}{activeId === p.id ? " · drafting…" : ""}{mode === "supabase" && sbOnline.some((o) => o.userId === p.id) ? " · online" : ""}</span>
           ))}
         </div>
         {room.status === "lobby" && inLobby && (
           <div className="mt-4 flex flex-wrap gap-3 items-center">
-            {isHost ? <button onClick={start} disabled={busy} className="gradient-bg rounded-lg px-6 py-2.5 font-black flex items-center gap-2 disabled:opacity-50"><Play size={16} /> START DRAFT</button> : mode === "supabase" && !isMember ? (
+            {isHost ? <button onClick={start} disabled={busy} className="gradient-bg rounded-lg px-6 py-2.5 font-black flex items-center gap-2 disabled:opacity-50"><Play size={16} /> {room.mode === "auction" ? "START AUCTION" : "START DRAFT"}</button> : mode === "supabase" && !isMember ? (
               user ? <button onClick={joinSbRoom} disabled={busy} className="gradient-bg rounded-lg px-6 py-2.5 font-black flex items-center gap-2 disabled:opacity-50"><Users size={16} /> JOIN THIS ROOM</button>
               : <Link href="/login" className="gradient-bg rounded-lg px-6 py-2.5 font-black">Log in to join this room</Link>
-            ) : <p className="text-sm text-[#9CA3AF]">Waiting for the host to start the draft…</p>}
+            ) : <p className="text-sm text-[#9CA3AF]">Waiting for the host to start the {room.mode === "auction" ? "auction" : "draft"}…</p>}
             {error && <p className="text-sm text-red-400 w-full">{error}</p>}
           </div>
         )}
       </div>
 
       {/* Draft */}
-      {draft && draft.status === "drafting" && (
+      {draft && draft.status === "drafting" && room.mode !== "auction" && (
         <div className="mt-6">
           <div className="glass rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -291,36 +566,152 @@ export default function RoomPage() {
             </div>
           </div>
           {error && <p className="text-sm text-red-400 mt-3">{error}</p>}
+          {room.mode === "budget" && draft && user && (
+            <div className="glass rounded-2xl p-5 mt-4">
+              <div className="flex items-baseline justify-between">
+                <h3 className="font-black tracking-wide">YOUR DRAFT BUDGET</h3>
+                <span className="text-3xl font-black text-[#A78BFA]">${BUDGET_AMOUNT}</span>
+              </div>
+              <div className="grid grid-cols-3 gap-3 mt-4">
+                <div className="bg-white/5 rounded-xl p-3"><div className="text-xl font-black text-green-400">${spentFor(draft, user.id)}</div><div className="text-xs text-[#9CA3AF] font-bold mt-1">Spent</div></div>
+                <div className="bg-white/5 rounded-xl p-3"><div className="text-xl font-black">${remainingBudgetFor(draft, user.id)}</div><div className="text-xs text-[#9CA3AF] font-bold mt-1">Remaining</div></div>
+                <div className="bg-white/5 rounded-xl p-3"><div className="text-xl font-black">{myPicks.length}/{room.teamSize}</div><div className="text-xs text-[#9CA3AF] font-bold mt-1">Picks</div></div>
+              </div>
+              <p className="text-xs text-[#9CA3AF] mt-3">Prices come from ratings ($2–$9). Picks that would break the budget — or leave too little to finish your team — are blocked.</p>
+            </div>
+          )}
           <div className="flex flex-col sm:flex-row gap-3 mt-4">
             <div className="relative flex-1"><Search size={16} className="absolute left-3 top-3 text-[#9CA3AF]" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search characters…" className="w-full bg-white/5 border border-white/10 rounded-lg pl-9 pr-3 py-2.5" /></div>
             <select value={universe} onChange={(e) => setUniverse(e.target.value)} className="bg-white/5 border border-white/10 rounded-lg px-3 py-2.5"><option value="all">All universes</option>{[...new Set(allCharacters().map((c) => c.universe))].map((u) => <option key={u} value={u}>{universeName(u)}</option>)}</select>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
-            {pool.map((c) => <CharacterCard key={c.id} c={c} picked={draft.pickedCharacterIds.includes(c.id)} disabled={!isMyTurn || draft.paused || busy} onPick={() => pick(c.id)} />)}
+            {pool.map((c) => {
+              const pickErr = user && draft ? validatePick(draft, user.id, c.id) : null;
+              const unaffordable = pickErr === "over-budget" || pickErr === "budget-incomplete";
+              return <CharacterCard key={c.id} c={c} picked={draft.pickedCharacterIds.includes(c.id)} disabled={!isMyTurn || draft.paused || busy || unaffordable} onPick={() => pick(c.id)} />;
+            })}
           </div>
           {pool.length === 0 && <p className="text-[#9CA3AF] text-sm mt-4">No characters match that search.</p>}
-          <div className="glass rounded-2xl p-5 mt-6">
-            <h3 className="font-black">Your team ({myPicks.length}/{room.teamSize})</h3>
-            <div className="flex flex-wrap gap-2 mt-3">{myPicks.length === 0 ? <span className="text-sm text-[#9CA3AF]">No picks yet.</span> : myPicks.map((id) => { const c = allCharacters().find((x) => x.id === id)!; return <span key={id} className="bg-[#8B5CF6]/20 text-[#A78BFA] rounded-full px-3 py-1.5 text-sm font-bold">{c.name} ({overallRating(c.stats)})</span>; })}</div>
+          <div className="glass rounded-2xl p-5 mt-6" style={{ borderColor: "rgba(139,92,246,0.45)" }}>
+            <h3 className="font-black flex items-center gap-2"><Users size={16} className="text-[#A78BFA]" /> Your team ({myPicks.length}/{room.teamSize}){room.mode === "budget" && draft && user ? <span className="text-sm text-[#9CA3AF] font-bold"> · Spent ${spentFor(draft, user.id)} / ${BUDGET_AMOUNT} · ${remainingBudgetFor(draft, user.id)} left</span> : ""}</h3>
+            <TeamSlots ids={myPicks} size={room.teamSize} accent="purple" amounts={room.mode === "budget" ? (id) => allCharacters().find((x) => x.id === id)?.price ?? null : undefined} />
           </div>
         </div>
       )}
 
-      {/* Draft complete → team analysis */}
-      {draft && draft.status === "complete" && (
+      {/* Character Auction — live lot */}
+      {room.mode === "auction" && auction && auction.status === "running" && lotChar && (
         <div className="mt-6">
-          <h2 className="text-2xl font-black">Draft Complete — Team Power Analysis</h2>
+          <div className="relative overflow-hidden rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3 border border-[#C084FC]/60 bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#EC4899] shadow-[0_0_45px_rgba(168,85,247,0.45)]">
+            <div>
+              <div className="font-black text-lg flex items-center gap-2"><Gavel size={20} className="text-[#FCD34D]" /> Lot {auction.index + 1}/{auction.pool.length} — {lotChar.name} is up for auction</div>
+              <p className="text-sm text-white/85">Highest bidder wins when the timer ends. A bid in the last 5s extends the lot by 5s. Money leaves the winner&apos;s balance only when the lot closes.</p>
+            </div>
+            <div className={`flex items-center gap-2 rounded-xl bg-[#09090F]/70 border px-4 py-2 ${auctionSecondsLeft <= 5 ? "border-[#FF4567]/70 animate-pulse" : "border-white/25"}`}>
+              <Timer size={18} className={auctionSecondsLeft <= 5 ? "text-[#FF4567]" : "text-[#F472B6]"} />
+              <span className={`font-num font-bold text-3xl ${auctionSecondsLeft <= 5 ? "text-[#FF4567]" : "text-[#F472B6]"}`}>{Math.floor(auctionSecondsLeft / 60)}:{String(auctionSecondsLeft % 60).padStart(2, "0")}</span>
+            </div>
+            {/* Countdown progress: drains as the lot runs; red pulse under 5s. */}
+            <div aria-hidden className={`absolute bottom-0 left-0 h-1 transition-[width] duration-500 ${auctionSecondsLeft <= 5 ? "bg-[#FF4567] animate-pulse" : "bg-gradient-to-r from-[#EC4899] via-[#E040FB] to-[#38BDF8]"}`} style={{ width: `${Math.max(0, Math.min(100, (auctionSecondsLeft / AUCTION_LOT_SECONDS) * 100))}%` }} />
+          </div>
+          <div className="grid md:grid-cols-2 gap-4 mt-4">
+            <div className="rounded-2xl overflow-hidden flex" style={{ background: "linear-gradient(#17172A,#17172A) padding-box, linear-gradient(135deg, rgba(139,92,246,.75), rgba(236,72,153,.25) 45%, rgba(56,189,248,.4)) border-box", border: "1px solid transparent", boxShadow: `0 0 55px ${auraColor}4D` }}>
+              <div className="relative w-44 sm:w-60 shrink-0">
+                {lotChar.image ? (
+                  <Image src={lotChar.image} alt={lotChar.name} fill className="object-cover object-top" sizes="240px" />
+                ) : (
+                  <div className="absolute inset-0 flex items-center justify-center font-black text-4xl" style={{ background: `linear-gradient(160deg, ${UNIVERSES.find((u) => u.id === lotChar.universe)?.color || "#8B5CF6"}, #1A1A2E)` }}>{lotChar.name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase()}</div>
+                )}
+                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-[#17172A]/60" />
+                <div className="absolute inset-0" style={{ boxShadow: `inset 0 0 70px ${auraColor}66` }} />
+              </div>
+              <div className="flex-1 min-w-0 p-5 flex flex-col">
+                <div className="text-xs font-bold text-[#A78BFA] uppercase tracking-wide">{universeName(lotChar.universe)}{lotChar.form ? ` · ${lotChar.form}` : ""}</div>
+                <h3 className="text-3xl sm:text-4xl font-black mt-1 leading-tight">{lotChar.name}</h3>
+                <div className="flex flex-wrap gap-2 mt-3">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#8B5CF6]/20 border border-[#8B5CF6]/40 text-[#C4B5FD] px-2.5 py-1 text-sm font-bold"><Star size={13} /> Rating <b className="font-num text-white">{overallRating(lotChar.stats)}</b></span>
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-green-400/15 border border-green-400/30 text-green-300 px-2.5 py-1 text-sm font-bold"><Coins size={13} /> Starting bid <b className="font-num text-white">${lotChar.price}</b></span>
+                </div>
+                <p className="text-sm text-[#D1D5DB] mt-3">{lotChar.description}</p>
+                <div className="space-y-2 mt-4">
+                  <StatBar label="Attack" value={lotChar.stats.attack} color="#FF4567" icon={<Sword size={13} />} />
+                  <StatBar label="Speed" value={lotChar.stats.speed} color="#38BDF8" icon={<Zap size={13} />} />
+                  <StatBar label="Durability" value={lotChar.stats.durability} color="#00E89D" icon={<Shield size={13} />} />
+                  <StatBar label="Abilities" value={lotChar.stats.abilities} color="#8B5CF6" icon={<Star size={13} />} />
+                </div>
+                <div className="flex flex-wrap gap-1.5 mt-4">{lotChar.abilities.slice(0, 3).map((a) => <span key={a} className="inline-flex items-center gap-1 text-[11px] bg-[#8B5CF6]/20 text-[#C4B5FD] rounded-full px-2.5 py-1">{abilityIcon(a)}{a}</span>)}</div>
+              </div>
+            </div>
+            <div className="glass rounded-2xl p-5" style={{ background: "linear-gradient(#17172A,#17172A) padding-box, linear-gradient(135deg, rgba(139,92,246,.75), rgba(236,72,153,.25) 45%, rgba(56,189,248,.4)) border-box", border: "1px solid transparent", boxShadow: `0 0 55px ${auraColor}40` }}>
+              <div className="flex items-baseline justify-between">
+                <h3 className="font-black tracking-wide flex items-center gap-2"><Coins size={18} className="text-[#A78BFA]" /> YOUR AUCTION BALANCE</h3>
+                <span className="font-num text-4xl font-bold gradient-text-pink">${myAuctionBalance}</span>
+              </div>
+              <div className="grid grid-cols-3 gap-3 mt-4">
+                <div className="bg-white/5 rounded-xl p-3"><div className="text-xl font-black flex items-center gap-1.5"><Crown size={16} className="text-[#FCD34D] shrink-0" />{auction.highBid ? `$${auction.highBid.amount}` : "—"}</div><div className="text-xs text-[#9CA3AF] font-bold mt-1">Highest bid{auction.highBid ? ` · ${room.players.find((p) => p.id === auction.highBid!.playerId)?.name || "Player"}` : ""}</div></div>
+                <div className="bg-white/5 rounded-xl p-3"><div className="text-xl font-black flex items-center gap-1.5"><Coins size={16} className="text-green-400 shrink-0" />${auctionMin}</div><div className="text-xs text-[#9CA3AF] font-bold mt-1">Minimum bid</div></div>
+                <div className="bg-white/5 rounded-xl p-3"><div className="text-xl font-black flex items-center gap-1.5"><Users size={16} className="text-[#38BDF8] shrink-0" />{myAuctionWins.length}/{AUCTION_TEAM_SIZE}</div><div className="text-xs text-[#9CA3AF] font-bold mt-1">Your team</div></div>
+              </div>
+              <div className="flex gap-2 mt-4">
+                <input type="number" min={auctionMin} max={myAuctionBalance} value={bidAmount} onChange={(e) => setBidAmount(e.target.value)} placeholder={`Min $${auctionMin}`} aria-label="Bid amount" className="flex-1 min-w-0 bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 font-num font-bold text-lg" />
+                <button onClick={() => void placeAuctionBid(Number(bidAmount) || auctionMin)} disabled={!canBid} className="gradient-bg rounded-lg px-6 py-2.5 font-black flex items-center gap-2 disabled:opacity-50 transition hover:-translate-y-0.5 hover:shadow-[0_8px_30px_rgba(224,64,251,0.45)]"><Gavel size={16} /> BID</button>
+              </div>
+              <div className="flex flex-wrap gap-2 mt-2">
+                <button onClick={() => setBidAmount(String(auctionMin))} className="text-xs font-bold bg-white/10 rounded-lg px-3 py-1.5">Min ${auctionMin}</button>
+                <button onClick={() => setBidAmount(String(auctionMin + 5))} className="text-xs font-bold bg-white/10 rounded-lg px-3 py-1.5">+ $5 (${auctionMin + 5})</button>
+                <button onClick={() => setBidAmount(String(auctionMin + 10))} className="text-xs font-bold bg-white/10 rounded-lg px-3 py-1.5">+ $10 (${auctionMin + 10})</button>
+              </div>
+              {error && <p role="alert" className="text-sm text-[#FF4567] mt-3">{error}</p>}
+              {auction.highBid && auction.highBid.playerId === user?.id && <p className="text-sm text-[#00E89D] mt-3">You are winning this lot at ${auction.highBid.amount}.</p>}
+              {myAuctionWins.length >= AUCTION_TEAM_SIZE && <p className="text-sm text-[#FCD34D] mt-3">Your team is full — you can&apos;t bid any more.</p>}
+              <div className="mt-4">
+                <h4 className="text-xs font-black tracking-wide text-[#9CA3AF] flex items-center gap-1.5"><Radio size={13} className="text-[#EC4899]" /> LIVE BIDS</h4>
+                {auction.bids.length === 0 ? <p className="text-sm text-[#9CA3AF] mt-2">No bids yet — the opening bid is ${lotChar.price}.</p> : (
+                  <div className="space-y-1 mt-2 max-h-28 overflow-y-auto">
+                    {[...auction.bids].reverse().slice(0, 6).map((b) => (
+                      <div key={`${b.playerId}-${b.amount}-${b.at}`} className="text-sm flex justify-between"><span>{room.players.find((p) => p.id === b.playerId)?.name || "Player"}{b.playerId === user?.id ? " (you)" : ""}</span><b>${b.amount}</b></div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+          <div className="grid md:grid-cols-2 gap-4 mt-4">
+            <div className="glass rounded-2xl p-5" style={{ borderColor: "rgba(139,92,246,0.45)" }}>
+              <h3 className="font-black flex items-center gap-2"><Users size={16} className="text-[#A78BFA]" /> Your team ({myAuctionWins.length}/{AUCTION_TEAM_SIZE}) · ${auctionStartBalance - myAuctionBalance} spent</h3>
+              <TeamSlots ids={myAuctionWins} size={AUCTION_TEAM_SIZE} accent="purple" amounts={auctionAmountFor} />
+            </div>
+            <div className="glass rounded-2xl p-5" style={{ borderColor: "rgba(255,69,103,0.45)" }}>
+              <h3 className="font-black flex items-center gap-2"><Bot size={16} className="text-[#FF4567]" /> {auctionOpponent?.name || "Opponent"}&apos;s team ({auctionOpponent ? winsOf(auction, auctionOpponent.id).length : 0}/{AUCTION_TEAM_SIZE}) · ${auctionOpponent ? auctionStartBalance - balanceOf(auction, auctionOpponent.id) : 0} spent</h3>
+              <TeamSlots ids={auctionOpponent ? winsOf(auction, auctionOpponent.id) : []} size={AUCTION_TEAM_SIZE} accent="red" amounts={auctionAmountFor} />
+            </div>
+          </div>
+          {auction.history.length > 0 && (
+            <div className="glass rounded-2xl p-5 mt-4">
+              <h3 className="font-black">Auction history</h3>
+              <div className="flex flex-wrap gap-2 mt-3">{auction.history.map((h, i) => { const c = allCharacters().find((x) => x.id === h.characterId); return <span key={`${h.characterId}-${i}`} className="bg-white/10 rounded-full px-3 py-1.5 text-sm font-bold">{c?.name || h.characterId} → {h.winnerId ? `${room.players.find((p) => p.id === h.winnerId)?.name || "Player"} $${h.amount}` : "unsold"}</span>; })}</div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Auction complete → team analysis */}
+      {room.mode === "auction" && auction && auction.status === "done" && (
+        <div className="mt-6">
+          <h2 className="text-2xl font-black">Auction Complete — Team Power Analysis</h2>
+          <p className="text-sm text-[#9CA3AF] mt-1">{auction.history.filter((h) => h.winnerId).length} characters sold · {auction.unsold.length} unsold{auction.unsold.length ? ` (${auction.unsold.map((id) => allCharacters().find((c) => c.id === id)?.name || id).join(", ")})` : ""}</p>
           <div className="grid md:grid-cols-2 gap-4 mt-4">
             {[room.players.slice(0, Math.ceil(room.players.length / 2)), room.players.slice(Math.ceil(room.players.length / 2))].map((group, gi) => {
-              const s = teamStats(group.map((p) => p.id));
+              const s = teamStats(group.map((p) => p.id), auction.wins);
+              const spent = group.reduce((sum, p) => sum + (auctionStartBalance - balanceOf(auction, p.id)), 0);
               return (
                 <div key={gi} className="glass rounded-2xl p-5">
                   <h3 className="font-black">Team {gi === 0 ? "A" : "B"} — {group.map((p) => p.name).join(" & ")}</h3>
-                  <div className="flex gap-6 mt-3 text-sm"><span>Total power <b className="text-lg">{s.power}</b></span><span>Avg rating <b className="text-lg">{s.avg}</b></span><span>Synergy <b className="text-lg">{s.synergy}/10</b></span></div>
+                  <div className="flex gap-6 mt-3 text-sm"><span>Total power <b className="text-lg">{s.power}</b></span><span>Avg rating <b className="text-lg">{s.avg}</b></span><span>Synergy <b className="text-lg">{s.synergy}/10</b></span><span>Spent <b className="text-lg">${spent} / ${auctionStartBalance}</b></span></div>
                   <div className="space-y-2 mt-4">
-                    <StatBar label="Attack" value={Math.round(s.chars.reduce((a, c) => a + c.stats.attack, 0) / Math.max(1, s.chars.length))} color="#EF4444" />
+                    <StatBar label="Attack" value={Math.round(s.chars.reduce((a, c) => a + c.stats.attack, 0) / Math.max(1, s.chars.length))} color="#FF4567" />
                     <StatBar label="Speed" value={Math.round(s.chars.reduce((a, c) => a + c.stats.speed, 0) / Math.max(1, s.chars.length))} color="#38BDF8" />
-                    <StatBar label="Durability" value={Math.round(s.chars.reduce((a, c) => a + c.stats.durability, 0) / Math.max(1, s.chars.length))} color="#22C55E" />
+                    <StatBar label="Durability" value={Math.round(s.chars.reduce((a, c) => a + c.stats.durability, 0) / Math.max(1, s.chars.length))} color="#00E89D" />
                     <StatBar label="Abilities" value={Math.round(s.chars.reduce((a, c) => a + c.stats.abilities, 0) / Math.max(1, s.chars.length))} />
                   </div>
                   <div className="flex flex-wrap gap-2 mt-4">{s.chars.map((c) => <span key={c.id} className="bg-white/10 rounded-full px-3 py-1 text-xs font-bold">{c.name} · {overallRating(c.stats)}</span>)}</div>
@@ -333,6 +724,35 @@ export default function RoomPage() {
           <p className="text-xs text-[#9CA3AF] mt-3">The simulator uses seeded rounds, speed edges, ability counters and synergy — the higher-rated team does not automatically win.{mode === "supabase" ? " The result is recorded in Supabase (create_battle → record_battle_rounds → complete_battle) and XP is awarded server-side, exactly once." : ""}</p>
         </div>
       )}
+
+      {/* Draft complete → team analysis */}
+      {draft && draft.status === "complete" && room.mode !== "auction" && (
+        <div className="mt-6">
+          <h2 className="text-2xl font-black">Draft Complete — Team Power Analysis</h2>
+          <div className="grid md:grid-cols-2 gap-4 mt-4">
+            {[room.players.slice(0, Math.ceil(room.players.length / 2)), room.players.slice(Math.ceil(room.players.length / 2))].map((group, gi) => {
+              const s = teamStats(group.map((p) => p.id));
+              return (
+                <div key={gi} className="glass rounded-2xl p-5">
+                  <h3 className="font-black">Team {gi === 0 ? "A" : "B"} — {group.map((p) => p.name).join(" & ")}</h3>
+                  <div className="flex gap-6 mt-3 text-sm"><span>Total power <b className="text-lg">{s.power}</b></span><span>Avg rating <b className="text-lg">{s.avg}</b></span><span>Synergy <b className="text-lg">{s.synergy}/10</b></span>{room.mode === "budget" && <span>Cost <b className="text-lg">${s.cost} / ${BUDGET_AMOUNT}</b></span>}</div>
+                  <div className="space-y-2 mt-4">
+                    <StatBar label="Attack" value={Math.round(s.chars.reduce((a, c) => a + c.stats.attack, 0) / Math.max(1, s.chars.length))} color="#FF4567" />
+                    <StatBar label="Speed" value={Math.round(s.chars.reduce((a, c) => a + c.stats.speed, 0) / Math.max(1, s.chars.length))} color="#38BDF8" />
+                    <StatBar label="Durability" value={Math.round(s.chars.reduce((a, c) => a + c.stats.durability, 0) / Math.max(1, s.chars.length))} color="#00E89D" />
+                    <StatBar label="Abilities" value={Math.round(s.chars.reduce((a, c) => a + c.stats.abilities, 0) / Math.max(1, s.chars.length))} />
+                  </div>
+                  <div className="flex flex-wrap gap-2 mt-4">{s.chars.map((c) => <span key={c.id} className="bg-white/10 rounded-full px-3 py-1 text-xs font-bold">{c.name} · {overallRating(c.stats)}</span>)}</div>
+                </div>
+              );
+            })}
+          </div>
+          {error && <p className="text-sm text-red-400 mt-4">{error}</p>}
+          <button onClick={runBattle} disabled={busy} className="mt-6 gradient-bg glow rounded-xl px-8 py-3.5 font-black flex items-center gap-2 disabled:opacity-50"><Swords size={18} /> {busy ? "RECORDING BATTLE…" : "RUN BATTLE SIMULATION"}</button>
+          <p className="text-xs text-[#9CA3AF] mt-3">The simulator uses seeded rounds, speed edges, ability counters and synergy — the higher-rated team does not automatically win.{mode === "supabase" ? " The result is recorded in Supabase (create_battle → record_battle_rounds → complete_battle) and XP is awarded server-side, exactly once." : ""}</p>
+        </div>
+      )}
+    </div>
     </div>
   );
 }

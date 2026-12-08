@@ -19,7 +19,7 @@ export default function HowToPlayPage() {
         <div className="absolute inset-0 bg-gradient-to-t from-[#09090F]/90 via-transparent to-transparent" />
         <div className="relative p-6 md:p-8">
           <h1 className="text-3xl md:text-4xl font-black flex items-center gap-2">How to <span className="gradient-text">Play</span></h1>
-          <p className="text-[#D1D5DB] mt-2 max-w-2xl">Three modes: <b className="text-white">Anime Power Draft</b> (turn-based team building), <b className="text-white">1v1 Character Battle</b> (one character each), and <b className="text-white">Team vs Team</b> (full squads). All free, points-based play — no cash, no betting.</p>
+          <p className="text-[#D1D5DB] mt-2 max-w-2xl">Five modes: <b className="text-white">Anime Power Draft</b> (turn-based team building), <b className="text-white">$20 Draft Challenge</b> (build a 5-character team within a $20 budget — prices $2–$9 from ratings), <b className="text-white">Character Auction</b> (2 players, $20–$100 starting balance chosen at creation — bid on 10 characters one by one, 20s per lot, highest bidder wins; first to 5 wins a full team), <b className="text-white">1v1 Character Battle</b> (one character each), and <b className="text-white">Team vs Team</b> (full squads). All free, points-based play — no cash, no betting.</p>
         </div>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mt-6">

@@ -11,6 +11,54 @@ export interface DraftState {
   totalRounds: number; // = team size
   paused: boolean;
   status: "lobby" | "drafting" | "complete";
+  /** $20 Draft Challenge: per-player spend cap. Absent = classic mode, no budget. */
+  budget?: number;
+  /** characterId -> $ price. Required when budget is set. */
+  prices?: Record<string, number>;
+}
+
+/** Total spent by one player in this draft (0 when no budget/prices). */
+export function spentFor(d: DraftState, playerId: string): number {
+  if (!d.budget || !d.prices) return 0;
+  return (d.picks[playerId] || []).reduce((s, id) => s + (d.prices![id] || 0), 0);
+}
+
+export function remainingBudgetFor(d: DraftState, playerId: string): number {
+  if (!d.budget) return Infinity;
+  return d.budget - spentFor(d, playerId);
+}
+
+/**
+ * Cheapest possible cost to fill the slots a player still has AFTER taking
+ * `candidateId` — the sum of the cheapest still-unpicked characters.
+ * Guarantees a budget draft can never deadlock AT PICK TIME: a pick is
+ * only legal when the team can still be completed within the budget
+ * against the CURRENT pool. (It does not reserve characters opponents may
+ * take before the player's next turn — that would block the fun picks,
+ * e.g. a $9 first pick in a 3-player room, even when opponents are
+ * drafting stars and the cheap pool is untouched. The trade-off is
+ * documented: in 3–5 player rooms, opponents deliberately drafting the
+ * cheapest characters can strand a heavy early spender. Budget rooms are
+ * capped at 5 players because 6+ star-first drafts stall in round 5 —
+ * the $2 pool (16 deep) cannot serve 6+ players needing cheap finishers.
+ * It is a playability limit, not an arithmetic one: the cheapest 30
+ * characters cost $74, well under a 6-player combined budget of $120.)
+ */
+export function minCompletionCost(d: DraftState, playerId: string, candidateId: string): number {
+  if (!d.budget || !d.prices) return 0;
+  const slotsLeft = d.totalRounds - (d.picks[playerId] || []).length - 1;
+  if (slotsLeft <= 0) return 0;
+  const taken = new Set([...d.pickedCharacterIds, candidateId]);
+  const available = Object.entries(d.prices)
+    .filter(([id]) => !taken.has(id))
+    .map(([, p]) => p)
+    .sort((a, b) => a - b);
+  return available.slice(0, slotsLeft).reduce((s, p) => s + p, 0);
+}
+
+/** Character ids the player may legally pick right now (budget-aware). */
+export function affordablePicks(d: DraftState, playerId: string, poolIds: string[]): string[] {
+  return poolIds.filter((id) => validatePick(d, playerId, id) === null);
 }
 
 export function seededShuffle<T>(items: T[], seed: string): T[] {
@@ -27,10 +75,11 @@ export function roundOrder(turnOrder: string[], round: number): string[] {
   return round % 2 === 1 ? [...turnOrder] : [...turnOrder].reverse();
 }
 
-export function startDraft(players: string[], teamSize: number, roomCode: string): DraftState {
+export function startDraft(players: string[], teamSize: number, roomCode: string, opts?: { budget?: number; prices?: Record<string, number> }): DraftState {
   return {
     players, turnOrder: seededShuffle(players, `draft-${roomCode}`), picks: Object.fromEntries(players.map((p) => [p, []])),
     pickedCharacterIds: [], currentTurnIndex: 0, round: 1, totalRounds: teamSize, paused: false, status: "drafting",
+    ...(opts?.budget ? { budget: opts.budget, prices: opts.prices || {} } : {}),
   };
 }
 
@@ -39,7 +88,7 @@ export function activePlayer(d: DraftState): string | null {
   return roundOrder(d.turnOrder, d.round)[d.currentTurnIndex] ?? null;
 }
 
-export type PickError = "not-your-turn" | "already-picked" | "draft-not-active" | "draft-paused" | "not-a-player" | "invalid-character" | null;
+export type PickError = "not-your-turn" | "already-picked" | "draft-not-active" | "draft-paused" | "not-a-player" | "invalid-character" | "over-budget" | "budget-incomplete" | null;
 
 export function validatePick(d: DraftState, playerId: string, characterId: string): PickError {
   if (d.status !== "drafting") return "draft-not-active";
@@ -48,6 +97,12 @@ export function validatePick(d: DraftState, playerId: string, characterId: strin
   if (!characterId || typeof characterId !== "string") return "invalid-character";
   if (activePlayer(d) !== playerId) return "not-your-turn";
   if (d.pickedCharacterIds.includes(characterId)) return "already-picked";
+  if (d.budget && d.prices) {
+    const price = d.prices[characterId];
+    if (price === undefined) return "invalid-character";
+    if (spentFor(d, playerId) + price > d.budget) return "over-budget";
+    if (spentFor(d, playerId) + price + minCompletionCost(d, playerId, characterId) > d.budget) return "budget-incomplete";
+  }
   return null;
 }
 

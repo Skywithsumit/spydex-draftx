@@ -42,6 +42,8 @@ function CharactersInner() {
     if (sort === "rating") l.sort((a, b) => ratingOf(b) - ratingOf(a));
     if (sort === "attack") l.sort((a, b) => b.stats.attack - a.stats.attack);
     if (sort === "speed") l.sort((a, b) => b.stats.speed - a.stats.speed);
+    if (sort === "price-asc") l.sort((a, b) => a.price - b.price || ratingOf(b) - ratingOf(a));
+    if (sort === "price-desc") l.sort((a, b) => b.price - a.price || ratingOf(b) - ratingOf(a));
     if (sort === "name") l.sort((a, b) => a.name.localeCompare(b.name));
     return l;
   }, [q, universe, form, minRating, sort, portraitsOnly, all]);
@@ -103,7 +105,7 @@ function CharactersInner() {
               <option value={0}>Any rating</option><option value={80}>80+</option><option value={85}>85+</option><option value={90}>90+</option><option value={95}>95+</option>
             </FilterSelect>
             <FilterSelect icon={<ArrowUpDown size={15} />} value={sort} onChange={setSort} label="Sort order">
-              <option value="rating">Sort: Rating</option><option value="attack">Sort: Attack</option><option value="speed">Sort: Speed</option><option value="name">Sort: Name</option>
+              <option value="rating">Sort: Rating</option><option value="attack">Sort: Attack</option><option value="speed">Sort: Speed</option><option value="price-asc">Sort: Price ↑</option><option value="price-desc">Sort: Price ↓</option><option value="name">Sort: Name</option>
             </FilterSelect>
           </div>
         </div>

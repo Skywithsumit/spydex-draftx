@@ -35,7 +35,7 @@ await page.waitForURL("**/", { timeout: 8000 });
 await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
 await page.fill('input[type="email"]', "e2e@sdx.gg");
 await page.fill('input[type="password"]', "secret123");
-await page.click('button:has-text("LOG IN")');
+await page.click('main form button:has-text("LOG IN")');
 await page.waitForURL("**/dashboard", { timeout: 8000 });
 check("logout + login round trip", page.url().includes("/dashboard"));
 
@@ -111,7 +111,7 @@ check("leaderboard lists E2ETester", (body || "").includes("E2ETester"));
 await page.goto(`${BASE}/history`, { waitUntil: "networkidle" });
 check("history lists the battle", /E2E Room|DemoDrafter|E2ETester/.test((await page.textContent("body")) || ""));
 await page.goto(`${BASE}/characters`, { waitUntil: "networkidle" });
-await page.fill('input[placeholder*="Search name"]', "Goku");
+await page.fill('input[placeholder*="Search character"]', "Goku");
 await page.waitForTimeout(500);
 check("character search finds Goku", ((await page.textContent("body")) || "").includes("Goku"));
 await page.locator('a:has-text("Details"), button:has-text("Details")').first().click().catch(() => {});
@@ -130,7 +130,7 @@ await page.waitForTimeout(500);
 body = await page.textContent("body");
 check("admin added a character", /Added E2E Hero/.test(body || ""));
 await page.goto(`${BASE}/characters`, { waitUntil: "networkidle" });
-await page.fill('input[placeholder*="Search name"]', "E2E Hero");
+await page.fill('input[placeholder*="Search character"]', "E2E Hero");
 await page.waitForTimeout(500);
 check("admin-added character appears in the draft pool", ((await page.textContent("body")) || "").includes("E2E Hero"));
 

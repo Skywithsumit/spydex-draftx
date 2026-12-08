@@ -31,6 +31,32 @@ export function ratingTier(r: number): string {
   return "RISING";
 }
 
+// ---------- $20 Draft Challenge pricing ----------
+// Every character costs $2–$9 from their overall rating. The tiers are
+// tuned so a 5-pick team always fits the $20 budget (cheapest 5 picks sum
+// to $10) while stacking stars is impossible (priciest 5 sum to $45) —
+// AND so multiplayer drafts cannot stall: the $2 pool is 16 deep, so even
+// when all 5 players draft stars-first, enough affordable characters
+// remain for everyone to complete their team. (With only 2 characters at
+// $2, star-first drafts deadlocked in round 4 — both players needed the
+// same two $2s to finish.) The same tiers live in SQL (migration 0008) —
+// keep them in sync.
+export const BUDGET_AMOUNT = 20;
+export const BUDGET_TEAM_SIZE = 5;
+
+export function priceOf(rating: number): number {
+  if (rating >= 95) return 9;
+  if (rating >= 92) return 7;
+  if (rating >= 90) return 5;
+  if (rating >= 87) return 4;
+  if (rating >= 84) return 3;
+  return 2;
+}
+
+export function priceOfStats(s: Stats): number {
+  return priceOf(overallRating(s));
+}
+
 export function teamAverage(stats: Stats[]): number {
   if (!stats.length) return 0;
   return Math.round((stats.reduce((a, s) => a + overallRating(s), 0) / stats.length) * 10) / 10;

@@ -26,10 +26,10 @@ const TIER_STYLE: Record<string, { text: string; bg: string; border: string }> =
   RISING: { text: "#9CA3AF", bg: "rgba(255,255,255,.08)", border: "rgba(255,255,255,.18)" },
 };
 
-export function StatBar({ label, value, color = "#8B5CF6" }: { label: string; value: number; color?: string }) {
+export function StatBar({ label, value, color = "#8B5CF6", icon }: { label: string; value: number; color?: string; icon?: React.ReactNode }) {
   return (
     <div>
-      <div className="flex justify-between text-xs text-[#9CA3AF]"><span>{label}</span><span className="text-white font-bold">{value}</span></div>
+      <div className="flex justify-between text-xs text-[#9CA3AF]"><span className="flex items-center gap-1.5">{icon}{label}</span><span className="text-white font-bold">{value}</span></div>
       <div className="h-2 rounded-full bg-white/10 mt-1 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${value}%`, background: color }} /></div>
     </div>
   );
@@ -83,6 +83,7 @@ export default function CharacterCard({ c, onPick, disabled, picked }: { c: Char
             <span className="inline-flex items-center gap-1 mt-2 text-[10px] font-black tracking-wider rounded-full px-2 py-1 border" style={{ color: tierStyle.text, background: tierStyle.bg, borderColor: tierStyle.border }}>
               <Crown size={11} /> {tier}
             </span>
+            <span className="inline-flex items-center mt-2 ml-1.5 text-[11px] font-black rounded-full px-2 py-1 bg-green-400/15 text-green-300 border border-green-400/30" title="Draft price in the $20 Draft Challenge">${c.price}</span>
           </div>
           <div className="ml-auto text-center shrink-0">
             <span className="text-[24px] sm:text-[26px] leading-none font-black gradient-text">{rating}</span>

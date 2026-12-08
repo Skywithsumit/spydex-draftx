@@ -55,7 +55,7 @@ export default function JoinPage() {
     if (mode === "supabase") {
       const found = await fetchRoomByCode(c);
       if (!found) { setErr("No room found with that code. Check the code and try again."); return; }
-      await joinRoom({ code: found.room.code, name: found.room.name, hostId: found.room.host_id, hostName: "", mode: found.room.mode, universe: found.room.universe_id || "all", teamSize: found.room.team_size, rounds: found.room.team_size, timerSec: found.room.timer_sec, playerLimit: found.room.player_limit, isPublic: found.room.is_public, status: found.room.status, players: [], draft: null, createdAt: found.room.created_at });
+      await joinRoom({ code: found.room.code, name: found.room.name, hostId: found.room.host_id, hostName: "", mode: found.room.mode, universe: found.room.universe_id || "all", teamSize: found.room.team_size, rounds: found.room.team_size, timerSec: found.room.timer_sec, playerLimit: found.room.player_limit, isPublic: found.room.is_public, status: found.room.status, players: [], draft: null, auction: null, createdAt: found.room.created_at });
       return;
     }
     const room = getRoom(c);
@@ -97,9 +97,9 @@ export default function JoinPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">{list.map((r) => (
             <div key={r.code} className="glass rounded-2xl p-5">
               <div className="flex justify-between"><span className="font-bold">{r.name}</span><span className="font-mono text-xs bg-white/10 rounded px-2 py-1">{r.code}</span></div>
-              <p className="text-xs text-[#9CA3AF] mt-2">Host: {r.hostName} · {r.mode === "draft" ? "Power Draft" : r.mode === "1v1" ? "1v1 Battle" : "Team vs Team"} · {r.universe === "all" ? "Multiverse" : universeName(r.universe)}</p>
+              <p className="text-xs text-[#9CA3AF] mt-2">Host: {r.hostName} · {r.mode === "draft" ? "Power Draft" : r.mode === "budget" ? "$20 Draft" : r.mode === "auction" ? "Auction" : r.mode === "1v1" ? "1v1 Battle" : "Team vs Team"} · {r.universe === "all" ? "Multiverse" : universeName(r.universe)}</p>
               <p className="text-xs text-[#9CA3AF] mt-1">{r.players}/{r.playerLimit} players · Team size {r.teamSize}</p>
-              <button onClick={() => joinRoom({ code: r.code, name: r.name, hostId: "", hostName: r.hostName, mode: r.mode, universe: r.universe, teamSize: r.teamSize, rounds: r.teamSize, timerSec: 60, playerLimit: r.playerLimit, isPublic: true, status: "lobby", players: [], draft: null, createdAt: "" })} className="mt-4 w-full gradient-bg rounded-lg py-2.5 text-sm font-bold">Join Room</button>
+              <button onClick={() => joinRoom({ code: r.code, name: r.name, hostId: "", hostName: r.hostName, mode: r.mode, universe: r.universe, teamSize: r.teamSize, rounds: r.teamSize, timerSec: 60, playerLimit: r.playerLimit, isPublic: true, status: "lobby", players: [], draft: null, auction: null, createdAt: "" })} className="mt-4 w-full gradient-bg rounded-lg py-2.5 text-sm font-bold">Join Room</button>
             </div>
           ))}</div>
         )}

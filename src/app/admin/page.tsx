@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { getUsers, getBattles, getCustomCharacters, saveCustomCharacters, getCustomUniverses, saveCustomUniverses, allCharacters, isAdmin, setAdmin, computeStats, useBrowserValue, type User, type BattleRecord } from "@/lib/store";
 import { UNIVERSES, type Character } from "@/lib/data";
+import { priceOfStats } from "@/lib/rating";
 import { useAuth } from "@/lib/auth";
 import { fetchAllProfiles, fetchRecentBattles, fetchDbCharacters, upsertDbCharacter, deleteDbCharacter, upsertDbUniverse, deleteDbUniverse, type DbProfile } from "@/lib/supabase";
 import { z } from "zod";
@@ -67,7 +68,8 @@ export default function AdminPage() {
     const name = form.name.trim();
     const dupe = allCharacters().some((x) => x.id !== editingId && x.name.toLowerCase() === name.toLowerCase() && x.form.toLowerCase() === form.form.trim().toLowerCase());
     if (dupe) { setErr(`A character named "${name}" (${form.form.trim()}) already exists in the draft pool.`); return; }
-    const c: Character = { id: editingId || `custom-${Date.now().toString(36)}`, name, universe: form.universe, form: form.form.trim(), description: form.desc.trim() || "Custom character added by an admin.", stats: { attack: parsed.data.attack, speed: parsed.data.speed, durability: parsed.data.durability, abilities: parsed.data.abilities, intelligence: parsed.data.intelligence, experience: parsed.data.experience }, abilities: form.abilitiesList.split(",").map((s) => s.trim()).filter(Boolean), strengths: ["Admin-added"], weaknesses: ["Untested in drafts"] };
+    const stats = { attack: parsed.data.attack, speed: parsed.data.speed, durability: parsed.data.durability, abilities: parsed.data.abilities, intelligence: parsed.data.intelligence, experience: parsed.data.experience };
+    const c: Character = { id: editingId || `custom-${Date.now().toString(36)}`, name, universe: form.universe, form: form.form.trim(), description: form.desc.trim() || "Custom character added by an admin.", stats, price: priceOfStats(stats), abilities: form.abilitiesList.split(",").map((s) => s.trim()).filter(Boolean), strengths: ["Admin-added"], weaknesses: ["Untested in drafts"] };
     if (mode === "supabase") {
       const res = await upsertDbCharacter(c);
       if (!res.ok) { setErr(res.error || "Could not save the character to Supabase."); return; }

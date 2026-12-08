@@ -17,7 +17,7 @@ function TeamCol({ title, ids, winner }: { title: string; ids: string[]; winner:
     <div className={`glass rounded-2xl p-5 flex-1 ${winner ? "border-[#F59E0B]/60" : ""}`}>
       <h3 className="font-black flex items-center gap-2">{title} {winner && <Crown size={18} className="text-[#F59E0B]" />}</h3>
       <div className="space-y-3 mt-4">{ids.map((id) => { const c = allCharacters().find((x) => x.id === id); if (!c) return null; return (
-        <div key={id} className="flex items-center gap-3"><Avatar name={c.name} color="#8B5CF6" size={44} image={c.image} /><div className="min-w-0"><div className="font-bold text-sm truncate">{c.name}</div><div className="text-xs text-[#9CA3AF]">{c.form}</div></div><span className="ml-auto font-black gradient-text">{overallRating(c.stats)}</span></div>
+        <div key={id} className="flex items-center gap-3"><Avatar name={c.name} color="#8B5CF6" size={44} image={c.image} /><div className="min-w-0"><div className="font-bold text-sm truncate">{c.name}</div><div className="text-xs text-[#A5A5BC]">{c.form}</div></div><span className="ml-auto font-num font-bold text-lg gradient-text">{overallRating(c.stats)}</span></div>
       ); })}</div>
     </div>
   );
@@ -55,12 +55,12 @@ export default function BattlePage() {
     <div className="mx-auto max-w-5xl px-4 py-10">
       <div className="text-center">
         <span className="text-xs font-black tracking-[0.25em] text-[#A78BFA]">BATTLE ARENA · SEED {battle.seed.slice(0, 18)}</span>
-        <motion.h1 initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="text-4xl md:text-6xl font-black mt-3">{battle.teamA.name} <span className="gradient-text">VS</span> {battle.teamB.name}</motion.h1>
+        <motion.h1 initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="gaming-title text-4xl md:text-6xl mt-3">{battle.teamA.name} <span className="gradient-text">VS</span> {battle.teamB.name}</motion.h1>
         <p className="text-[#9CA3AF] mt-2 text-sm flex items-center justify-center gap-2"><Swords size={16} /> {battle.mode} · {new Date(battle.createdAt).toLocaleString()}</p>
       </div>
       <div className="flex flex-col md:flex-row gap-4 mt-8">
         <TeamCol title={`Team A — ${battle.teamA.name}`} ids={battle.teamA.characterIds} winner={done && battle.winner === "A"} />
-        <div className="flex md:flex-col items-center justify-center gap-2"><span className="text-3xl font-black gradient-text">VS</span><span className="font-black text-lg">{battle.aPoints} – {battle.bPoints}</span></div>
+        <div className="flex md:flex-col items-center justify-center gap-2"><span className="text-3xl font-black gradient-text">VS</span><span className="font-num font-bold text-xl">{battle.aPoints} – {battle.bPoints}</span></div>
         <TeamCol title={`Team B — ${battle.teamB.name}`} ids={battle.teamB.characterIds} winner={done && battle.winner === "B"} />
       </div>
       <h2 className="text-xl font-black mt-10">Battle Rounds</h2>

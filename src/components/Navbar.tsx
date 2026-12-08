@@ -7,6 +7,7 @@ import { Swords, LogOut, Users, Globe, Trophy, BookOpen, ChevronRight, Flower2 }
 import { useAuth } from "@/lib/auth";
 import { initials } from "@/lib/store";
 import Logo from "@/components/Logo";
+import SignInModal from "@/components/SignInModal";
 
 const LINKS = [
   { href: "/characters", label: "Characters", icon: Users, tint: "#A78BFA" },
@@ -19,8 +20,10 @@ export default function Navbar() {
   const router = useRouter();
   const { user, mode, signOut } = useAuth();
   const [open, setOpen] = useState(false);
+  const [signInOpen, setSignInOpen] = useState(false);
   return (
-    <header className="sticky top-0 z-50 glass">
+    <header className="sticky top-0 z-50 glass-strong border-b border-[#8B5CF6]/30 shadow-[0_8px_30px_rgba(0,0,0,0.45)]">
+      <div className="h-[2px] bg-gradient-to-r from-[#8B5CF6] via-[#E040FB] to-[#38BDF8] opacity-70" />
       <div className="mx-auto max-w-7xl px-4 h-16 flex items-center justify-between gap-4">
         <Logo />
         <span
@@ -45,12 +48,12 @@ export default function Navbar() {
                 {user.isGuest && <span className="text-[10px] font-black bg-amber-400/15 text-amber-300 rounded-full px-2 py-0.5">GUEST</span>}
               </Link>
               {user.isGuest && <Link href="/login" className="px-3 py-2 text-sm font-bold text-[#A78BFA]">Log in</Link>}
-              <Link href="/create" className="gradient-bg rounded-lg px-4 py-2 text-sm font-bold flex items-center gap-1.5"><Swords size={16} /> Start Battle</Link>
+              <Link href="/create" className="gradient-bg rounded-lg px-4 py-2 text-sm font-bold flex items-center gap-1.5 transition hover:-translate-y-0.5 hover:shadow-[0_8px_30px_rgba(224,64,251,0.45)]"><Swords size={16} /> Start Battle</Link>
               <button onClick={async () => { await signOut(); router.push("/"); }} className="p-2 rounded-lg hover:bg-white/10" title="Log out"><LogOut size={18} /></button>
             </>
           ) : (
             <>
-              <Link href="/login" className="px-4 py-2 text-sm font-semibold hover:text-white text-[#9CA3AF]">Log in</Link>
+              <button onClick={() => setSignInOpen(true)} className="px-4 py-2 text-sm font-semibold hover:text-white text-[#9CA3AF]">Log in</button>
               <Link href="/signup" className="gradient-bg sakura-glow rounded-lg px-4 py-2 text-sm font-bold">Sign up</Link>
             </>
           )}
@@ -102,7 +105,7 @@ export default function Navbar() {
                   </>
                 ) : (
                   <div className="flex gap-2">
-                    <Link href="/login" onClick={() => setOpen(false)} className="flex-1 text-center py-2.5 rounded-xl bg-white/10 font-semibold text-sm">Log in</Link>
+                    <button onClick={() => { setOpen(false); setSignInOpen(true); }} className="flex-1 text-center py-2.5 rounded-xl bg-white/10 font-semibold text-sm">Log in</button>
                     <Link href="/signup" onClick={() => setOpen(false)} className="flex-1 text-center py-2.5 rounded-xl gradient-bg sakura-glow font-bold text-sm">Sign up</Link>
                   </div>
                 )}
@@ -111,6 +114,7 @@ export default function Navbar() {
           </motion.div>
         )}
       </AnimatePresence>
+      <SignInModal open={signInOpen} onClose={() => setSignInOpen(false)} />
     </header>
   );
 }

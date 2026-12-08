@@ -12,9 +12,11 @@
 //   Supabase mode passwords go ONLY to supabase.auth — never to localStorage,
 //   never to our own tables.
 import { createClient, type SupabaseClient, type User as SupabaseUser } from "@supabase/supabase-js";
-import { isRealSupabaseConfig, resolveMode, type BackendMode, validatePickArgs, validateVoteArgs, validateCompleteBattleArgs, validateCreateBattleArgs, validateRoundsArgs, type BattleRoundInput } from "./mode";
+import { isRealSupabaseConfig, resolveMode, type BackendMode, validateRoomCode, validatePickArgs, validateVoteArgs, validateCompleteBattleArgs, validateCreateBattleArgs, validateRoundsArgs, validateAuctionBidArgs, type BattleRoundInput } from "./mode";
 import type { Room, BattleRecord, Vote } from "./store";
 import type { Character } from "./data";
+import { priceOfStats } from "./rating";
+import { dbAuctionToState, type AuctionState, type DbAuctionStateRow } from "./auction";
 
 export function isSupabaseConfigured(): boolean {
   return isRealSupabaseConfig(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
@@ -96,6 +98,22 @@ export async function signInWithSupabase(email: string, password: string): Promi
     }
   }
   return { ok: true, userId: data.user?.id };
+}
+
+/** OAuth sign-in (Google / Apple). The provider must be enabled in the
+ * Supabase dashboard (Authentication → Providers) with its own client
+ * credentials — otherwise Supabase returns "provider not enabled" and the
+ * caller shows a plain-language message. On success the browser leaves
+ * for the provider and returns to /auth/callback. */
+export async function signInWithOAuthProvider(provider: "google" | "apple"): Promise<AuthResult> {
+  const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
+  const { data, error } = await sb.auth.signInWithOAuth({
+    provider,
+    options: { redirectTo: `${window.location.origin}/auth/callback` },
+  });
+  if (error) return { ok: false, error: error.message };
+  if (data?.url && typeof window !== "undefined") window.location.href = data.url;
+  return { ok: true };
 }
 
 export async function signOutSupabase(): Promise<void> {
@@ -249,13 +267,67 @@ export async function rpcCompleteBattle(battleId: string, winner: "A" | "B", aPo
   return { ok: true };
 }
 
+// ---------- Character Auction (Supabase mode, migration 0009) ----------
+
+/** Fetch the auction state row for a room (null = no auction started).
+ * The row is mapped to the local AuctionState shape; `players` come from
+ * the room's player list (join order) — the row itself stores no order. */
+export async function fetchAuctionState(code: string, playerIds: string[]): Promise<AuctionState | null> {
+  const sb = getSupabase(); if (!sb) return null;
+  const { data, error } = await sb.from("auction_states").select("*").eq("room_code", code.toUpperCase()).maybeSingle();
+  if (error || !data) return null;
+  return dbAuctionToState(data as DbAuctionStateRow, playerIds);
+}
+
+/** Start the auction (host only) — creates the auction_states row with the
+ * shuffled 10-character pool and sets the room to drafting, atomically. */
+export async function rpcStartAuction(roomCode: string, pool: string[]): Promise<RpcResult> {
+  if (!validateRoomCode(roomCode)) return { ok: false, error: "invalid-room-code" };
+  if (!Array.isArray(pool) || pool.length !== 10) return { ok: false, error: "invalid-pool" };
+  const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
+  const { data, error } = await sb.rpc("start_auction", { p_room: roomCode, p_pool: pool });
+  if (error) return { ok: false, error: rpcError(error) };
+  const d = data as { ok?: boolean; error?: string } | null;
+  if (!d || d.ok !== true) return { ok: false, error: d?.error || "rpc-failed" };
+  return { ok: true };
+}
+
+/** Place a bid — validated + enforced server-side by place_auction_bid
+ * (minimum bid, balance, team-full, already-highest, lot still open). */
+export async function rpcPlaceAuctionBid(roomCode: string, amount: number): Promise<RpcResult<{ amount?: number }>> {
+  const localErr = validateAuctionBidArgs(roomCode, amount);
+  if (localErr) return { ok: false, error: localErr };
+  const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
+  const { data, error } = await sb.rpc("place_auction_bid", { p_room: roomCode, p_amount: amount });
+  if (error) return { ok: false, error: rpcError(error) };
+  const d = data as { ok?: boolean; error?: string; amount?: number } | null;
+  if (!d || d.ok !== true) return { ok: false, error: d?.error || "rpc-failed" };
+  return { ok: true, data: d };
+}
+
+/** Close the current lot once its timer has expired — the winner pays and
+ * takes the character (or it goes unsold) and the next lot starts. Either
+ * player's client may call it; the RPC is naturally idempotent (the second
+ * caller sees the new lot still open and gets 'lot-open'). */
+export async function rpcCloseAuctionLot(roomCode: string): Promise<RpcResult<{ done?: boolean; winner?: string | null; amount?: number | null }>> {
+  if (!validateRoomCode(roomCode)) return { ok: false, error: "invalid-room-code" };
+  const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
+  const { data, error } = await sb.rpc("close_auction_lot", { p_room: roomCode });
+  if (error) return { ok: false, error: rpcError(error) };
+  const d = data as { ok?: boolean; error?: string; done?: boolean; winner?: string | null; amount?: number | null } | null;
+  if (!d || d.ok !== true) return { ok: false, error: d?.error || "rpc-failed" };
+  return { ok: true, data: d };
+}
+
 // ---------- Rooms (Supabase mode) ----------
 
 export interface DbRoomRow {
-  code: string; name: string; host_id: string; mode: "draft" | "1v1" | "team";
+  code: string; name: string; host_id: string; mode: "draft" | "1v1" | "team" | "budget" | "auction";
   universe_id: string | null; team_size: number; player_limit: number; timer_sec: number;
   is_public: boolean; status: "lobby" | "drafting" | "battle" | "finished";
   paused: boolean; current_turn_index: number; current_round: number; created_at: string;
+  budget: number | null;
+  auction_balance: number | null;
 }
 export interface DbRoomPlayerRow { user_id: string; joined_at: string; username?: string; }
 export interface DbPickRow { user_id: string; character_id: string; pick_order: number; }
@@ -306,21 +378,26 @@ export function dbRoomToRoom(db: DbRoomRow, players: DbRoomPlayerRow[], hostName
     code: db.code, name: db.name, hostId: db.host_id, hostName,
     mode: db.mode, universe: db.universe_id || "all", teamSize: db.team_size, rounds: db.team_size,
     timerSec: db.timer_sec, playerLimit: db.player_limit, isPublic: db.is_public,
+    budget: db.budget ?? null,
+    auctionBalance: db.auction_balance ?? null,
     status: db.status, players: players.map((p) => ({ id: p.user_id, name: p.username || "Player" })),
-    draft: null, createdAt: db.created_at,
+    draft: null, auction: null, createdAt: db.created_at,
   };
 }
 
 export async function createRoomInDb(input: {
-  code: string; name: string; hostId: string; mode: "draft" | "1v1" | "team";
+  code: string; name: string; hostId: string; mode: "draft" | "1v1" | "team" | "budget" | "auction";
   universe: string; teamSize: number; playerLimit: number; timerSec: number; isPublic: boolean;
+  budget?: number | null;
+  auctionBalance?: number | null;
 }): Promise<{ ok: boolean; error?: string }> {
   const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
   const { error } = await sb.from("rooms").insert({
     code: input.code, name: input.name, host_id: input.hostId, mode: input.mode,
     universe_id: input.universe === "all" ? null : input.universe,
     team_size: input.teamSize, player_limit: input.playerLimit, timer_sec: input.timerSec,
-    is_public: input.isPublic, status: "lobby",
+    is_public: input.isPublic, status: "lobby", budget: input.budget ?? null,
+    auction_balance: input.auctionBalance ?? null,
   });
   if (error) return { ok: false, error: error.message };
   const { error: joinErr } = await sb.from("room_players").insert({ room_code: input.code, user_id: input.hostId });
@@ -451,18 +528,24 @@ export async function fetchDbCharacters(): Promise<Character[]> {
   const sb = getSupabase(); if (!sb) return [];
   const { data, error } = await sb.from("characters").select("*, character_ratings (attack, speed, durability, abilities, intelligence, experience)").order("name", { ascending: true });
   if (error || !data) return [];
-  return (data as { id: string; name: string; universe_id: string; form: string; description: string; character_ratings: { attack: number; speed: number; durability: number; abilities: number; intelligence: number; experience: number } | null }[])
+  return (data as { id: string; name: string; universe_id: string; form: string; description: string; price?: number | null; character_ratings: { attack: number; speed: number; durability: number; abilities: number; intelligence: number; experience: number } | null }[])
     .filter((c) => c.character_ratings)
-    .map((c) => ({
-      id: c.id, name: c.name, universe: c.universe_id, form: c.form, description: c.description || "",
-      stats: { attack: c.character_ratings!.attack, speed: c.character_ratings!.speed, durability: c.character_ratings!.durability, abilities: c.character_ratings!.abilities, intelligence: c.character_ratings!.intelligence, experience: c.character_ratings!.experience },
-      abilities: [], strengths: [], weaknesses: [],
-    }));
+    .map((c) => {
+      const stats = { attack: c.character_ratings!.attack, speed: c.character_ratings!.speed, durability: c.character_ratings!.durability, abilities: c.character_ratings!.abilities, intelligence: c.character_ratings!.intelligence, experience: c.character_ratings!.experience };
+      return {
+        id: c.id, name: c.name, universe: c.universe_id, form: c.form, description: c.description || "",
+        // price column exists after migration 0008; older rows fall back to the
+        // same rating tiers the app uses (priceOf in rating.ts).
+        price: typeof c.price === "number" ? c.price : priceOfStats(stats),
+        stats,
+        abilities: [], strengths: [], weaknesses: [],
+      };
+    });
 }
 
 export async function upsertDbCharacter(c: Character): Promise<{ ok: boolean; error?: string }> {
   const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
-  const { error } = await sb.from("characters").upsert({ id: c.id, name: c.name, universe_id: c.universe, form: c.form, description: c.description }, { onConflict: "id" });
+  const { error } = await sb.from("characters").upsert({ id: c.id, name: c.name, universe_id: c.universe, form: c.form, description: c.description, price: c.price }, { onConflict: "id" });
   if (error) return { ok: false, error: error.message };
   const { error: rErr } = await sb.from("character_ratings").upsert({ character_id: c.id, ...c.stats }, { onConflict: "character_id" });
   if (rErr) return { ok: false, error: rErr.message };

@@ -31,6 +31,9 @@ const KNOWN_LIMITS = [
   /function public\.create_battle/i,
   /function public\.close_voting/i,
   /function public\.record_battle_rounds/i,
+  /function public\.start_auction/i,
+  /function public\.place_auction_bid/i,
+  /function public\.close_auction_lot/i,
   /grant .* to (anon|authenticated)/i, // pg-mem has no anon/authenticated roles (Supabase provides them)
   /publication/i, // pg-mem: ALTER PUBLICATION (supabase_realtime) is not emulated
   /function public\.get_room_by_code/i, // pg-mem: SECURITY DEFINER + SET search_path in CREATE FUNCTION is not emulated; real Postgres runs it (proven by the live run)
@@ -116,25 +119,47 @@ async function main() {
     console.log(`  auth stub FAILED: ${e instanceof Error ? e.message : e}\n`);
   }
 
-  // Order mirrors the live history: the initial seed ran before 0004/0005,
-  // and 0005's new characters reference universes the seed creates.
-  for (const file of [
-    "supabase/migrations/0001_initial_schema.sql",
-    "supabase/migrations/0002_security_hardening.sql",
-    "supabase/migrations/0003_phase10.sql",
-    "supabase/seed.sql",
-    "supabase/migrations/0004_realtime_publication.sql",
-    "supabase/migrations/0005_new_characters.sql",
-    "supabase/migrations/0006_room_by_code_rpc.sql",
-    "supabase/migrations/0007_anonymous_guests.sql",
-  ]) {
+  // Order: migrations in number order, seed.sql LAST — its character inserts
+  // set the price column, which only exists after 0008. BUT 0005's three
+  // extra legends (Itachi, Beerus, Ace) reference the ORIGINAL universes,
+  // which only the seed creates — so the seed's universe inserts run early
+  // (after 0003), before 0005. (Live, the full seed ran before 0004/0005
+  // and 0008 backfills prices; this split is for the validator only. The
+  // seed is idempotent and safe to re-run any time.)
+  const runFileLogged = async (file: string) => {
     const before = { ok: results.ok, failed: results.failed.length };
     console.log(`--- ${file} ---`);
     await runFile(db, file, results);
     const failedHere = results.failed.slice(before.failed);
     console.log(`  ${results.ok - before.ok} statements OK, ${failedHere.length} failed`);
     for (const f of failedHere) console.log(`    ${f.knownLimit ? "[pg-mem limit]" : "[REAL FAILURE]"} ${f.stmt}\n      -> ${f.error}`);
+  };
+  for (const file of [
+    "supabase/migrations/0001_initial_schema.sql",
+    "supabase/migrations/0002_security_hardening.sql",
+    "supabase/migrations/0003_phase10.sql",
+  ]) await runFileLogged(file);
+  // Seed universes early (see comment above).
+  {
+    const seedSql = readFileSync("supabase/seed.sql", "utf8");
+    const seedUniverses = seedSql.split("\n").filter((l) => l.startsWith("insert into public.anime_universes"));
+    console.log("--- supabase/seed.sql (universes only, pre-0005) ---");
+    const before = { ok: results.ok, failed: results.failed.length };
+    for (const stmt of seedUniverses) {
+      try { await db.public.none(stmt); results.ok++; }
+      catch (e) { const msg = e instanceof Error ? e.message : String(e); results.failed.push({ stmt: stmt.slice(0, 120), error: msg.slice(0, 300), knownLimit: KNOWN_LIMITS.some((re) => re.test(stmt) || re.test(msg)) }); }
+    }
+    console.log(`  ${results.ok - before.ok} statements OK, ${results.failed.length - before.failed} failed`);
   }
+  for (const file of [
+    "supabase/migrations/0004_realtime_publication.sql",
+    "supabase/migrations/0005_new_characters.sql",
+    "supabase/migrations/0006_room_by_code_rpc.sql",
+    "supabase/migrations/0007_anonymous_guests.sql",
+    "supabase/migrations/0008_budget_draft.sql",
+    "supabase/migrations/0009_character_auction.sql",
+    "supabase/seed.sql",
+  ]) await runFileLogged(file);
 
   // Sanity checks on what DID get created.
   console.log("\n--- Sanity checks ---");

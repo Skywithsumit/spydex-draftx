@@ -83,9 +83,17 @@ export function validateCompleteBattleArgs(battleId: string, winner: string, aPo
 
 export function validateCreateBattleArgs(roomCode: string, mode: string, teamA: string[], teamB: string[], charsA: string[], charsB: string[]): RpcError {
   if (!validateRoomCode(roomCode)) return "invalid-room-code";
-  if (!["draft", "1v1", "team"].includes(mode)) return "invalid-mode";
+  if (!["draft", "1v1", "team", "budget", "auction"].includes(mode)) return "invalid-mode";
   if (!teamA.length || !teamB.length || !charsA.length || !charsB.length) return "empty-team";
   if ([...teamA, ...teamB, ...charsA, ...charsB].some((x) => typeof x !== "string" || x.length === 0)) return "invalid-character";
+  return null;
+}
+
+/** Auction bid args, client-side (the place_auction_bid RPC is the real
+ * enforcement — this only fails fast with a clear message). */
+export function validateAuctionBidArgs(roomCode: string, amount: number): RpcError {
+  if (!validateRoomCode(roomCode)) return "invalid-room-code";
+  if (!Number.isInteger(amount) || amount < 2) return "invalid-points";
   return null;
 }
 
@@ -108,6 +116,7 @@ import type { DraftState } from "./draft";
 export interface DbRoomRow {
   code: string; status: string; paused: boolean;
   current_round: number; current_turn_index: number; team_size: number;
+  budget?: number | null;
 }
 export interface DbPickRow { user_id: string; character_id: string; pick_order: number; }
 
@@ -115,6 +124,7 @@ export function buildDraftStateFromDb(
   room: DbRoomRow,
   playerIdsInJoinOrder: string[],
   picks: DbPickRow[],
+  prices?: Record<string, number>,
 ): DraftState {
   const byPlayer: Record<string, string[]> = Object.fromEntries(playerIdsInJoinOrder.map((p) => [p, [] as string[]]));
   const sorted = [...picks].sort((a, b) => a.pick_order - b.pick_order);
@@ -135,5 +145,6 @@ export function buildDraftStateFromDb(
     totalRounds: room.team_size,
     paused: room.paused,
     status: complete ? "complete" : room.status === "drafting" ? "drafting" : "lobby",
+    ...(room.budget ? { budget: room.budget, prices: prices || {} } : {}),
   };
 }

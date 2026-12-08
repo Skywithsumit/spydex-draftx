@@ -31,7 +31,12 @@ let client: SupabaseClient | null = null;
 export function getSupabase(): SupabaseClient | null {
   if (!isSupabaseConfigured()) return null;
   if (!client) {
-    client = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
+    // PKCE flow for OAuth: Supabase returns a `code` query parameter that
+    // /auth/callback exchanges for a session. (Without this, supabase-js
+    // defaults to the implicit flow — tokens in the URL hash — and the
+    // callback page would wrongly report "no sign-in code was returned"
+    // even on a successful Google sign-in.)
+    client = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, { auth: { flowType: "pkce" } });
   }
   return client;
 }

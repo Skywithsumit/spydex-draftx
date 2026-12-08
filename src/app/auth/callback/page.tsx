@@ -4,9 +4,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { getSupabase } from "@/lib/supabase";
 
-/** OAuth return page: Supabase redirects here with ?code=… after Google /
- * Apple sign-in. The code is exchanged for a session (PKCE verifier lives
- * in this browser's storage), then the user lands on the dashboard. */
+/** OAuth return page: Supabase redirects here after Google / Apple sign-in.
+ * PKCE flow (see getSupabase) returns a `code` query parameter, exchanged
+ * for a session below. As a safety net, if there is no code but the
+ * Supabase client already holds a session (implicit-flow tokens in the
+ * URL hash), we go straight to the dashboard instead of wrongly telling
+ * the user the sign-in failed. */
 function CallbackInner() {
   const router = useRouter();
   const params = useSearchParams();
@@ -15,18 +18,28 @@ function CallbackInner() {
   const sbAvailable = getSupabase() !== null;
   const [msg, setMsg] = useState(
     errParam ? `Sign-in failed: ${errParam}`
-    : !code ? "No sign-in code was returned. Please try again from the login screen."
     : !sbAvailable ? "Supabase is not configured in this browser."
     : "Signing you in…",
   );
   useEffect(() => {
-    if (errParam || !code || !sbAvailable) return;
+    if (errParam || !sbAvailable) return;
     const sb = getSupabase();
     if (!sb) return;
-    sb.auth.exchangeCodeForSession(code).then(({ error }) => {
-      if (error) { setMsg(`Sign-in failed: ${error.message}`); return; }
-      window.dispatchEvent(new Event("sdx-session"));
-      router.push("/dashboard");
+    if (code) {
+      sb.auth.exchangeCodeForSession(code).then(({ error }) => {
+        if (error) { setMsg(`Sign-in failed: ${error.message}`); return; }
+        window.dispatchEvent(new Event("sdx-session"));
+        router.push("/dashboard");
+      });
+      return;
+    }
+    sb.auth.getSession().then(({ data }) => {
+      if (data.session) {
+        window.dispatchEvent(new Event("sdx-session"));
+        router.push("/dashboard");
+      } else {
+        setMsg("No sign-in code was returned. Please try again from the login screen.");
+      }
     });
   }, [errParam, code, sbAvailable, router]);
   return (

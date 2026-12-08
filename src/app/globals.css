@@ -16,7 +16,7 @@
 }
 
 html { scroll-behavior: smooth; }
-body { background: #080810; color: #f8fafc; font-family: var(--font-sans), system-ui, sans-serif; }
+body { background: var(--sdx-bg, #080810); color: var(--sdx-text, #f8fafc); font-family: var(--font-sans), system-ui, sans-serif; }
 h1, h2, h3 { font-family: var(--font-display), system-ui, sans-serif; }
 ::selection { background: #8b5cf6; color: #fff; }
 
@@ -68,4 +68,99 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #8b5cf6; outline-
 /* Reduced motion: animations and transitions collapse to instant. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+/* Homepage hero animation — hero-local only (duskier teal/violet-night grade).
+   Collapsed by the reduced-motion rule above; framer-motion entrances are
+   additionally gated with useReducedMotion in page.tsx. */
+@keyframes hero-dominate-shimmer { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+.dominate-shimmer { background: linear-gradient(90deg, #FF7EB6, #FF9EC7, #F472B6, #EC4899, #FF7EB6); background-size: 200% auto; -webkit-background-clip: text; background-clip: text; color: transparent; }
+@keyframes hero-dominate-glow { 0%, 100% { filter: drop-shadow(0 0 6px rgba(255, 126, 182, .35)); } 50% { filter: drop-shadow(0 0 18px rgba(255, 126, 182, .65)); } }
+/* One animation declaration carrying BOTH keyframes — two classes each setting
+   the `animation` shorthand would override each other and kill the shimmer. */
+.dominate-animated { animation: hero-dominate-shimmer 4s ease-in-out infinite, hero-dominate-glow 3s ease-in-out infinite; }
+@keyframes hero-fan-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+.hero-fan-float { animation: hero-fan-float 5s ease-in-out infinite; }
+@keyframes hero-shine { 0% { transform: translateX(-150%) skewX(-18deg); } 60%, 100% { transform: translateX(250%) skewX(-18deg); } }
+.hero-shine { animation: hero-shine 3.8s ease-in-out infinite; }
+@keyframes hero-join-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(139, 92, 246, .45), 0 0 40px rgba(139, 92, 246, .35); } 50% { box-shadow: 0 0 0 6px rgba(139, 92, 246, 0), 0 0 55px rgba(139, 92, 246, .55); } }
+.hero-join-pulse { animation: hero-join-pulse 2.4s ease-in-out infinite; }
+@keyframes hero-badge-float { 0%, 100% { transform: rotate(-6deg) translateY(0); } 50% { transform: rotate(-6deg) translateY(-7px); } }
+.hero-badge-float { animation: hero-badge-float 4s ease-in-out infinite; }
+@keyframes hero-drift { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(24px, -16px) scale(1.08); } }
+.hero-drift { animation: hero-drift 18s ease-in-out infinite; }
+.hero-drift-slow { animation: hero-drift 26s ease-in-out infinite reverse; }
+
+/* Whole-homepage green treatment (homepage only, .green-* classes). */
+.green-panel { background: linear-gradient(160deg, rgba(22, 56, 42, .72), rgba(16, 27, 46, .72)); border: 1px solid rgba(255, 255, 255, .09); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.green-card-hover { transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease; }
+.green-card-hover:hover { transform: translateY(-4px); border-color: rgba(249, 168, 212, .55); box-shadow: 0 12px 40px rgba(236, 72, 153, .22); }
+@keyframes hero-gold-shine { 0% { transform: translateX(-150%) skewX(-18deg); } 55%, 100% { transform: translateX(250%) skewX(-18deg); } }
+.hero-gold-shine { animation: hero-gold-shine 4.5s ease-in-out infinite; }
+/* Character marquee: duplicated track, translateX(-50%) loop. Pauses on hover
+   (group-hover on the row wrapper); off entirely under reduced motion. */
+@keyframes hero-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.hero-marquee { animation: hero-marquee 40s linear infinite; }
+/* Plain CSS, not a Tailwind utility: .hero-marquee is unlayered CSS, which
+   beats Tailwind's layered utilities in the cascade, so the Tailwind
+   group-hover:[animation-play-state:paused] utility never applied. */
+.group:hover .hero-marquee { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .hero-marquee { animation: none; } }
+
+/* SPYDEX themes — data-theme on <html>, applied by EffectsProvider + the
+   boot script in layout.tsx. Additive only: body background + glass panels
+   follow the variables; every other rule (hero, cards, buttons) is untouched. */
+:root, html[data-theme="sakura"] {
+  --sdx-bg: #080810; --sdx-text: #f8fafc; --sdx-muted: #a5a5bc;
+  --sdx-glass: rgba(25, 22, 45, .65); --sdx-glass-strong: rgba(25, 22, 45, .85);
+  --sdx-border: rgba(255, 255, 255, .08);
+}
+html[data-theme="matcha"] {
+  --sdx-bg: #0e241b; --sdx-text: #f2f7ef; --sdx-muted: #a9c4b2;
+  --sdx-glass: rgba(22, 56, 42, .66); --sdx-glass-strong: rgba(18, 48, 36, .88);
+  --sdx-border: rgba(220, 255, 230, .10);
+}
+html[data-theme="matcha"] body {
+  background-image: radial-gradient(900px 500px at 85% -10%, rgba(236, 72, 153, .14), transparent 60%), radial-gradient(700px 400px at 0% 0%, rgba(0, 232, 157, .10), transparent 60%);
+}
+html[data-theme="matcha"] .glass { background: var(--sdx-glass); border-color: var(--sdx-border); }
+html[data-theme="matcha"] .glass-strong { background: var(--sdx-glass-strong); border-color: rgba(220, 255, 230, .12); }
+html[data-theme="midnight"] {
+  --sdx-bg: #050507; --sdx-text: #f4f4f5; --sdx-muted: #8e8e9a;
+  --sdx-glass: rgba(12, 12, 20, .68); --sdx-glass-strong: rgba(10, 10, 18, .88);
+  --sdx-border: rgba(255, 255, 255, .06);
+}
+html[data-theme="midnight"] body { background-image: none; }
+html[data-theme="midnight"] .glass { background: var(--sdx-glass); border-color: var(--sdx-border); }
+html[data-theme="midnight"] .glass-strong { background: var(--sdx-glass-strong); border-color: rgba(255, 255, 255, .08); }
+/* Reduce effects (stored preference): same collapse as the system
+   prefers-reduced-motion rule above — CSS animations/transitions stop. */
+html[data-reduce-effects="true"] *, html[data-reduce-effects="true"] *::before, html[data-reduce-effects="true"] *::after {
+  animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important;
+}
+
+/* Collection page: dual-row universe pill marquee (collection only).
+   Each row's track holds TWO copies of its pills and loops translateX(-50%)
+   (top row, leftward, reusing hero-marquee) or -50% -> 0 (bottom row,
+   rightward, pill-marquee-right). The duration is set inline per row from
+   the measured track width (width / MARQUEE_SPEED_PX_PER_SEC in
+   lib/collection.ts), so both rows scroll at the same px/s despite different
+   widths. Pauses on hover/focus; edges fade via a mask; under
+   prefers-reduced-motion the animation stops, the duplicate copy hides and
+   the pills wrap into a static layout. Plain CSS, not Tailwind utilities,
+   for the same cascade reason as .hero-marquee above. */
+@keyframes pill-marquee-right { from { transform: translateX(-50%); } to { transform: translateX(0); } }
+.pill-marquee { -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+.pill-marquee-track { display: flex; width: max-content; }
+.pill-marquee-copy { display: flex; gap: 0.5rem; padding-right: 0.5rem; }
+.pill-marquee-left { animation: hero-marquee linear infinite; }
+.pill-marquee-right { animation: pill-marquee-right linear infinite; }
+.pill-marquee:hover .pill-marquee-left, .pill-marquee:hover .pill-marquee-right,
+.pill-marquee:focus-within .pill-marquee-left, .pill-marquee:focus-within .pill-marquee-right { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .pill-marquee { -webkit-mask-image: none; mask-image: none; }
+  .pill-marquee-left, .pill-marquee-right { animation: none; }
+  .pill-marquee-track { flex-wrap: wrap; width: 100%; }
+  .pill-marquee-dup { display: none; }
+  .pill-marquee-copy { flex-wrap: wrap; }
 }

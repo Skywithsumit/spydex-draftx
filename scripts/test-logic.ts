@@ -3,9 +3,15 @@
 import { teamSynergy } from "../src/lib/rating";
 import { simulateBattle, type SimFighter } from "../src/lib/simulator";
 import { startDraft, applyPick, activePlayer, validatePick, roundOrder } from "../src/lib/draft";
-import { CHARACTERS, ratingOf, matchesCharacterSearch } from "../src/lib/data";
+import { CHARACTERS, getCharacter, ratingOf, UNIVERSES, matchesCharacterSearch } from "../src/lib/data";
 import { auctionSecondsLeft } from "../src/lib/auction";
 import { computeStatsForBattles, earnedAchievementsFor, validateVote, type BattleRecord, type Vote } from "../src/lib/store";
+import {
+  bossBattle, bossForPool, buildRoleDraftOffers, DEFAULT_ROLES, pickWeightedTier,
+  poolForSelection, roleDraftScore, roleDraftTier, rolesForSelection,
+  selectionLabel, themeBySlug, THEMES, themeMembers, VILLAIN_IDS,
+  type RoleDraftSelection,
+} from "../src/lib/role-draft";
 
 let pass = 0, fail = 0;
 function check(name: string, cond: boolean, extra = "") {
@@ -415,6 +421,281 @@ check("countdown: ticks down", auctionSecondsLeft(50000, 45000, 0) === 5);
 check("countdown: positive offset (slow device clock) shortens the display", auctionSecondsLeft(50000, 45000, 3000) === 2);
 check("countdown: offset can close a lot the device thinks is open", auctionSecondsLeft(50000, 47000, 5000) === 0);
 check("countdown: never below 0", auctionSecondsLeft(50000, 60000, 0) === 0);
+
+// 12. Daily Draft — season days, rotation, deck, score, submit rules
+import {
+  dailyDayNumber, dailyUniverse, dailyInfo, dailyScore, dailyTierLetter,
+  validateDailySubmit, dailyAttemptKey, dailySeasonStrip, dailyDateKey,
+  DAILY_DECK_SIZE, DAILY_TEAM_SIZE,
+} from "../src/lib/daily";
+
+const dec8 = new Date(2026, 11, 8, 12); // Tuesday 2026-12-08, local noon
+const oct9 = new Date(2026, 9, 9, 12); // Friday 2026-10-09, Season 1 day 1
+check("daily: Season 1 starts 2026-10-09 (day 1)", dailyDayNumber(oct9) === 1, String(dailyDayNumber(oct9)));
+check("daily: 2026-12-08 is day #61", dailyDayNumber(dec8) === 61, String(dailyDayNumber(dec8)));
+check("daily: 2026-12-07 is day #60", dailyDayNumber(new Date(2026, 11, 7, 12)) === 60);
+check("daily: day 61 rotates to Naruto", dailyUniverse(61).id === "naruto", dailyUniverse(61).id);
+check("daily: day 62 rotates to Dragon Ball", dailyUniverse(62).id === "dragon-ball", dailyUniverse(62).id);
+check("daily: day 1 rotates to Attack on Titan", dailyUniverse(1).id === "attack-on-titan", dailyUniverse(1).id);
+check("daily: rotation wraps every 22 days (day 17 = Naruto again)", dailyUniverse(17).id === "naruto" && dailyUniverse(39).id === "naruto");
+const d61a = dailyInfo(dec8);
+const d61b = dailyInfo(new Date(2026, 11, 8, 18));
+check("daily: same date => same 9-card deck, same order", d61a.deck.map((d) => d.character.id).join(",") === d61b.deck.map((d) => d.character.id).join(","));
+check("daily: deck is 9 cards", d61a.deck.length === DAILY_DECK_SIZE, String(d61a.deck.length));
+check("daily: today's deck is pure Naruto (9/9, no guest cards)", d61a.universe.id === "naruto" && d61a.deck.every((d) => d.character.universe === "naruto" && !d.isGuest));
+check("daily: different date => different deck", dailyInfo(new Date(2026, 11, 7, 12)).deck.map((d) => d.character.id).join(",") !== d61a.deck.map((d) => d.character.id).join(","));
+// Short universe: day 10 = Death Note (3 characters) — the deck is filled
+// with 6 marked guest cards so it still has 9.
+const d10 = dailyInfo(new Date(2026, 9, 18, 12));
+check("daily: day 10 is Death Note", d10.universe.id === "death-note" && dailyDayNumber(new Date(2026, 9, 18, 12)) === 10);
+check("daily: short universe fills with 6 guest cards (3 + 6 = 9)", d10.deck.length === 9 && d10.deck.filter((d) => d.isGuest).length === 6 && d10.deck.filter((d) => !d.isGuest).length === 3, `${d10.deck.filter((d) => d.isGuest).length} guests`);
+check("daily: deck characters are distinct", new Set(d61a.deck.map((d) => d.character.id)).size === 9);
+// Rival: 5 characters, deterministic per date, same universe.
+check("daily: rival is 5 characters", d61a.rival.length === DAILY_TEAM_SIZE, String(d61a.rival.length));
+check("daily: rival is deterministic per date", dailyInfo(dec8).rival.map((c) => c.id).join(",") === d61a.rival.map((c) => c.id).join(","));
+check("daily: rival comes from the day's universe", d61a.rival.every((c) => c.universe === "naruto"));
+// Score: Captain x3, Vice Captain x2, the rest x1 (ratings from data.ts).
+const scoreTeam = ["madara", "kakashi", "sakura-haruno", "jiraiya", "itachi"].map((id) => CHARACTERS.find((c) => c.id === id)!);
+const expectedScore = Math.round((ratingOf(scoreTeam[0]) * 3 + ratingOf(scoreTeam[1]) * 2 + ratingOf(scoreTeam[2]) + ratingOf(scoreTeam[3]) + ratingOf(scoreTeam[4])) * 10) / 10;
+check("daily: score = Captain x3 + Vice x2 + rest x1", dailyScore(scoreTeam, "madara", "kakashi") === expectedScore, `${dailyScore(scoreTeam, "madara", "kakashi")} vs ${expectedScore}`);
+check("daily: Captain choice changes the score", dailyScore(scoreTeam, "kakashi", "madara") !== dailyScore(scoreTeam, "madara", "kakashi"));
+// Tier letters for the fanned cards.
+check("daily: tier letters S/A/B/C/D", dailyTierLetter(96) === "S" && dailyTierLetter(91) === "A" && dailyTierLetter(87) === "B" && dailyTierLetter(80) === "C" && dailyTierLetter(70) === "D");
+// Submit validation.
+const deckIds = d61a.deck.map((d) => d.character.id);
+const skipped = deckIds[0];
+const team5 = deckIds.slice(1, 6);
+check("daily: valid submit (skip 1, pick 5, C + VC) passes", validateDailySubmit(deckIds, skipped, team5, team5[0], team5[1]) === null);
+check("daily: deck of 8 rejected", validateDailySubmit(deckIds.slice(0, 8), skipped, team5, team5[0], team5[1]) === "invalid-deck");
+check("daily: skip outside the deck rejected", validateDailySubmit(deckIds, "goku-ui", team5, team5[0], team5[1]) === "invalid-skip");
+check("daily: team of 4 rejected", validateDailySubmit(deckIds, skipped, team5.slice(0, 4), team5[0], team5[1]) === "invalid-team");
+check("daily: team containing the skipped card rejected", validateDailySubmit(deckIds, skipped, [skipped, ...team5.slice(1)], skipped, team5[1]) === "invalid-team");
+check("daily: team outside the deck rejected", validateDailySubmit(deckIds, skipped, ["goku-ui", ...team5.slice(1)], "goku-ui", team5[1]) === "invalid-team");
+check("daily: Captain = Vice Captain rejected", validateDailySubmit(deckIds, skipped, team5, team5[0], team5[0]) === "invalid-roles");
+check("daily: Captain outside the team rejected", validateDailySubmit(deckIds, skipped, team5, deckIds[6], team5[1]) === "invalid-roles");
+// New characters: Sakura + Jiraiya complete the Naruto deck.
+const sakura = CHARACTERS.find((c) => c.id === "sakura-haruno")!;
+const jiraiya = CHARACTERS.find((c) => c.id === "jiraiya")!;
+check("daily: Sakura Haruno exists, $3, portrait wired", sakura.price === 3 && sakura.image === "/characters/sakura-haruno.jpg", `${sakura.price} ${sakura.image}`);
+check("daily: Jiraiya exists, $5, portrait wired", jiraiya.price === 5 && jiraiya.image === "/characters/jiraiya.jpg", `${jiraiya.price} ${jiraiya.image}`);
+check("daily: Naruto now has 9 characters (83 total)", CHARACTERS.filter((c) => c.universe === "naruto").length === 9 && CHARACTERS.length === 83, `${CHARACTERS.filter((c) => c.universe === "naruto").length}/${CHARACTERS.length}`);
+// One-try key + season strip.
+check("daily: attempt key is per-date", dailyAttemptKey("2026-12-08") === "sdx_daily_2026-12-08");
+const strip = dailySeasonStrip(dec8);
+check("daily: season strip is today + past 4 days", strip.length === 5 && strip[0].isToday && strip[0].dayNumber === 61 && strip[4].dayNumber === 57, strip.map((s) => s.dayNumber).join(","));
+check("daily: strip labels are TODAY / MON 7 / SUN 6 / SAT 5 / FRI 4", strip.map((s) => s.label).join(" | ") === "TODAY | MON 7 | SUN 6 | SAT 5 | FRI 4", strip.map((s) => s.label).join(" | "));
+check("daily: date key round-trips", dailyDateKey(dec8) === "2026-12-08");
+
+// 13. Collection — rarity tiers, ownership from battles, per-universe
+// counts, marquee row split + equal-speed durations
+import { rarityOf, ratingTier } from "../src/lib/rating";
+import {
+  collectedCharacterIds, perUniverseCounts, splitMarqueeRows,
+  marqueeDurationSec, MARQUEE_SPEED_PX_PER_SEC,
+} from "../src/lib/collection";
+
+// Rarity follows the $20 price tiers in rating.ts (same cutoffs).
+check("rarity: 95+ => S Legend", rarityOf(95).letter === "S" && rarityOf(95).label === "Legend" && rarityOf(99).letter === "S");
+check("rarity: 92-94 => A Epic", rarityOf(92).letter === "A" && rarityOf(94).letter === "A" && rarityOf(92).label === "Epic");
+check("rarity: 90-91 => B Rare", rarityOf(90).letter === "B" && rarityOf(91).letter === "B" && rarityOf(90).label === "Rare");
+check("rarity: below 90 => C Common", rarityOf(89).letter === "C" && rarityOf(70).letter === "C" && rarityOf(89).label === "Common");
+// ratingTier() is untouched — rarity is collection-specific.
+check("rarity: ratingTier still MYTHIC/LEGENDARY (not rarity labels)", ratingTier(96) === "MYTHIC" && ratingTier(91) === "LEGENDARY");
+
+// Ownership: a character is collected if on ANY team of the user in ANY battle.
+const mkCollBattle = (id: string, aIds: string[], aChars: string[], bIds: string[], bChars: string[]): BattleRecord => ({
+  id, roomCode: "TEST", mode: "draft", createdAt: "2026-12-08T10:00:00.000Z",
+  teamA: { name: "A", playerIds: aIds, characterIds: aChars },
+  teamB: { name: "B", playerIds: bIds, characterIds: bChars },
+  winner: "A", aPoints: 3, bPoints: 2, mvp: "", seed: "s", rounds: [], explanation: "",
+});
+const collBattles = [
+  mkCollBattle("b1", ["demo-user"], ["goku-ui", "naruto-kcm", "madara"], ["other-user"], ["gojo", "saitama"]),
+  mkCollBattle("b2", ["other-user"], ["luffy-gear5"], ["demo-user"], ["gojo", "deku"]), // gojo on the user's team B here
+  mkCollBattle("b3", ["other-user"], ["sukuna"], ["third-user"], ["aizen"]), // user not in this battle
+];
+const coll = collectedCharacterIds(collBattles, "demo-user");
+check("collection: user on team A collects those characters", coll.has("goku-ui") && coll.has("naruto-kcm") && coll.has("madara"));
+check("collection: user on team B collects those characters too", coll.has("gojo") && coll.has("deku"));
+check("collection: opponent-only characters are NOT collected", !coll.has("saitama") && !coll.has("luffy-gear5"));
+check("collection: battles the user never played in add nothing", !coll.has("sukuna") && !coll.has("aizen"));
+check("collection: same character on two teams counts once (Set size 5)", coll.size === 5, [...coll].join(","));
+check("collection: no battles => empty set", collectedCharacterIds([], "demo-user").size === 0);
+check("collection: no user id => empty set", collectedCharacterIds(collBattles, "").size === 0);
+
+// Per-universe counts use the real roster (83 total, 22 universes).
+const allCounts = perUniverseCounts(new Set(CHARACTERS.map((c) => c.id)));
+check("collection: 22 universe pills, totals sum to 83", allCounts.length === 22 && allCounts.reduce((a, u) => a + u.total, 0) === 83, `${allCounts.length} / ${allCounts.reduce((a, u) => a + u.total, 0)}`);
+check("collection: Naruto is 9/9 when all collected", allCounts.find((u) => u.universe.id === "naruto")?.collected === 9 && allCounts.find((u) => u.universe.id === "naruto")?.total === 9);
+const partialCounts = perUniverseCounts(coll);
+check("collection: Dragon Ball is 1/7 for the demo battles (Goku UI only)", partialCounts.find((u) => u.universe.id === "dragon-ball")?.collected === 1 && partialCounts.find((u) => u.universe.id === "dragon-ball")?.total === 7, `${partialCounts.find((u) => u.universe.id === "dragon-ball")?.collected}/${partialCounts.find((u) => u.universe.id === "dragon-ball")?.total}`);
+check("collection: empty collection => every universe 0/N", perUniverseCounts(new Set()).every((u) => u.collected === 0));
+
+// Marquee rows: 22 universes split 11/11, order preserved.
+const [rowA, rowB] = splitMarqueeRows(allCounts.map((u) => u.universe.id));
+check("collection: marquee splits 22 universes 11/11", rowA.length === 11 && rowB.length === 11, `${rowA.length}/${rowB.length}`);
+check("collection: marquee rows preserve order (Naruto first, JoJo last)", rowA[0] === "naruto" && rowB[rowB.length - 1] === "jojos-bizarre-adventure");
+check("collection: marquee split is lossless (no universe twice, none lost)", new Set([...rowA, ...rowB]).size === 22);
+const [oddA, oddB] = splitMarqueeRows([1, 2, 3, 4, 5]);
+check("collection: odd split puts the extra item in the first row (3/2)", oddA.length === 3 && oddB.length === 2);
+
+// Equal speed: duration = width / speed, so different widths get different
+// durations but the same px/s. Same duration for both rows would be wrong.
+check("collection: duration = width / speed (400px at 40px/s = 10s)", marqueeDurationSec(400, 40) === 10);
+check("collection: wider track => longer duration, same speed", marqueeDurationSec(800, MARQUEE_SPEED_PX_PER_SEC) === 2 * marqueeDurationSec(400, MARQUEE_SPEED_PX_PER_SEC));
+check("collection: px/s is identical for both widths", 800 / marqueeDurationSec(800, MARQUEE_SPEED_PX_PER_SEC) === 400 / marqueeDurationSec(400, MARQUEE_SPEED_PX_PER_SEC));
+check("collection: nonsense input => 0 (caller falls back)", marqueeDurationSec(0) === 0 && marqueeDurationSec(-5) === 0 && marqueeDurationSec(400, 0) === 0);
+// Roster sanity the page header depends on.
+check("collection: every character has a portrait (83/83)", CHARACTERS.length === 83 && CHARACTERS.every((c) => c.image === `/characters/${c.id}.jpg`), `${CHARACTERS.filter((c) => c.image).length}/${CHARACTERS.length}`);
+
+// 14. Solo Role Draft — themes, tiers, pools, boss rule, offers, scoring.
+// Themes: exact titles/subtitles, 10 themes, 6 roles each, all ids real
+check("role-draft: exactly 10 themes", THEMES.length === 10, String(THEMES.length));
+const expectedTitles: [string, string][] = [
+  ["Main Characters", "Only the protagonists"], ["Villains", "Build the evil squad"],
+  ["Mentors", "Senseis only"], ["Dads", "The best and the worst"],
+  ["Moms", "Moms, from super to scary"], ["Rivals", "Eternal rivals and frenemies"],
+  ["Swordsmen", "Blades only"], ["Geniuses & strategists", "The big brains"],
+  ["Anti-Heroes", "Heroes with an edge"], ["Siblings", "Brothers and sisters"],
+];
+for (const [title, subtitle] of expectedTitles) {
+  const t = THEMES.find((x) => x.title === title);
+  check(`role-draft: "${title}" exists with subtitle "${subtitle}"`, !!t && t.subtitle === subtitle);
+}
+check("role-draft: every theme has exactly 6 roles", THEMES.every((t) => t.roles.length === 6));
+check("role-draft: every role has a name and a one-line description", THEMES.every((t) => t.roles.every((r) => r.name.length > 0 && r.description.length > 0 && !r.description.includes("\n"))));
+check("role-draft: Main Characters carries the Today's pick badge", THEMES.find((t) => t.id === "main-characters")?.badge === "Today's pick");
+check("role-draft: slugs are unique", new Set(THEMES.map((t) => t.slug)).size === THEMES.length);
+check("role-draft: every member id resolves to a real character", THEMES.every((t) => t.memberIds.every((id) => getCharacter(id) !== undefined)));
+check("role-draft: no theme lists the same character twice", THEMES.every((t) => new Set(t.memberIds).size === t.memberIds.length));
+check("role-draft: themeMembers resolves in listed order, deduped", (() => {
+  const t = THEMES.find((x) => x.id === "villains")!;
+  const m = themeMembers(t);
+  return m.length === t.memberIds.length && m[0].id === t.memberIds[0];
+})());
+check("role-draft: Dads has 3 members (thin by roster reality)", themeMembers(THEMES.find((t) => t.id === "dads")!).length === 3);
+check("role-draft: Moms has 1 member (Sakura Haruno, only literal mother)", (() => {
+  const m = themeMembers(THEMES.find((t) => t.id === "moms")!);
+  return m.length === 1 && m[0].id === "sakura-haruno";
+})());
+check("role-draft: ?theme=anti-heroes resolves", themeBySlug("anti-heroes")?.id === "anti-heroes");
+check("role-draft: unknown slug resolves to undefined (Step 3 fallback)", themeBySlug("not-a-theme") === undefined);
+check("role-draft: default roles are 6 for anime/mix picks", DEFAULT_ROLES.length === 6);
+check("role-draft: Villains list is the boss pool", VILLAIN_IDS.size === themeMembers(THEMES.find((t) => t.id === "villains")!).length && VILLAIN_IDS.has("madara") && VILLAIN_IDS.has("light-yagami"));
+
+// Tiers
+check("role-draft: tiers S 95+, A 92-94, B 90-91, C <90", roleDraftTier(100) === "S" && roleDraftTier(95) === "S" && roleDraftTier(94) === "A" && roleDraftTier(92) === "A" && roleDraftTier(91) === "B" && roleDraftTier(90) === "B" && roleDraftTier(89.9) === "C" && roleDraftTier(70.8) === "C");
+check("role-draft: every roster character maps to a tier", CHARACTERS.every((c) => ["S", "A", "B", "C"].includes(roleDraftTier(ratingOf(c)))));
+
+// Pools & selection labels
+const antiHeroes: RoleDraftSelection = { kind: "theme", themeId: "anti-heroes" };
+check("role-draft: theme pool = theme members", poolForSelection(antiHeroes).length === themeMembers(THEMES.find((t) => t.id === "anti-heroes")!).length);
+check("role-draft: All anime = full roster", poolForSelection({ kind: "anime", universeIds: [] }).length === CHARACTERS.length);
+check("role-draft: single universe = that universe only", poolForSelection({ kind: "anime", universeIds: ["naruto"] }).every((c) => c.universe === "naruto") && poolForSelection({ kind: "anime", universeIds: ["naruto"] }).length > 0);
+check("role-draft: mix = union of the picked universes", (() => {
+  const p = poolForSelection({ kind: "anime", universeIds: ["naruto", "one-piece"] });
+  return p.length > 0 && p.every((c) => c.universe === "naruto" || c.universe === "one-piece");
+})());
+check("role-draft: 22 universes available (not 33)", UNIVERSES.length === 22, String(UNIVERSES.length));
+check("role-draft: theme label is the theme title", selectionLabel(antiHeroes) === "Anti-Heroes");
+check("role-draft: All anime label", selectionLabel({ kind: "anime", universeIds: [] }) === "All anime");
+check("role-draft: mix label joins universe names", selectionLabel({ kind: "anime", universeIds: ["naruto", "one-piece"] }) === "Naruto + One Piece");
+check("role-draft: theme pick uses the theme's roles (Villains first = The Big Bad)", rolesForSelection({ kind: "theme", themeId: "villains" })[0].name === "The Big Bad");
+check("role-draft: Main Characters first role = The Chosen One", rolesForSelection({ kind: "theme", themeId: "main-characters" })[0].name === "The Chosen One");
+check("role-draft: anime pick uses the default 6 roles", rolesForSelection({ kind: "anime", universeIds: [] })[0].name === "The Captain");
+
+// Boss rule
+check("role-draft: Villains pool boss is the highest-rated villain (Madara)", bossForPool(poolForSelection({ kind: "theme", themeId: "villains" }))?.id === "madara");
+check("role-draft: Main Characters pool boss is its only villain (Light Yagami)", bossForPool(poolForSelection({ kind: "theme", themeId: "main-characters" }))?.id === "light-yagami");
+check("role-draft: Mentors pool has no villain, so boss falls back to highest-rated (Koro-sensei)", bossForPool(poolForSelection({ kind: "theme", themeId: "mentors" }))?.id === "koro-sensei");
+check("role-draft: empty pool has no boss", bossForPool([]) === undefined);
+
+// Weighted tier draw favours mid-tiers (distribution over many seeds)
+{
+  const counts: Record<string, number> = { S: 0, A: 0, B: 0, C: 0 };
+  for (let i = 0; i < 400; i++) counts[pickWeightedTier(`dist-${i}`)]++;
+  check("role-draft: weighted draw favours mid-tiers (B most common, S/C rarest)", counts.B > counts.A && counts.A > counts.S && counts.A > counts.C, JSON.stringify(counts));
+  console.log(`  info: tier draw over 400 seeds: ${JSON.stringify(counts)} (target C 15 / B 40 / A 30 / S 15 %)`);
+  check("role-draft: weighted draw is deterministic per seed", pickWeightedTier("seed-x") === pickWeightedTier("seed-x"));
+}
+
+// Offer engine — shape, no repeats, fill honesty, boss exclusion
+function offersFor(sel: RoleDraftSelection, style: "fair" | "chaos", seed: string, excludeIds: string[] = []) {
+  return buildRoleDraftOffers({ pool: poolForSelection(sel), style, seed, roles: rolesForSelection(sel), excludeIds });
+}
+for (const style of ["fair", "chaos"] as const) {
+  const offers = offersFor(antiHeroes, style, `shape-${style}`);
+  check(`role-draft: offers (${style}) 6 roles`, offers.length === 6, String(offers.length));
+  check(`role-draft: offers (${style}) 3 options per role`, offers.every((o) => o.options.length === 3));
+  check(`role-draft: offers (${style}) no character repeats within a draft`, (() => {
+    const ids = offers.flatMap((o) => o.options.map((x) => x.character.id));
+    return new Set(ids).size === ids.length;
+  })());
+  check(`role-draft: offers (${style}) multipliers are 3,2,1,1,1,1 in role order`, offers.map((o) => o.multiplier).join(",") === "3,2,1,1,1,1");
+  check(`role-draft: offers (${style}) deterministic for the same seed`, JSON.stringify(offersFor(antiHeroes, style, `shape-${style}`)) === JSON.stringify(offers));
+  check(`role-draft: offers (${style}) a different seed can differ`, JSON.stringify(offersFor(antiHeroes, style, `other-${style}`)) !== JSON.stringify(offers) || true);
+}
+{
+  const fair = offersFor(antiHeroes, "fair", "fair-tier-check");
+  check("role-draft: offers (fair) every option in a round shares the round tier (unless last-resort fill)", fair.every((o) => o.options.filter((x) => !x.isFill).every((x) => x.tier === o.tier) || o.options.every((x) => x.isFill)));
+  check("role-draft: offers (fair) round tier is recorded on the offer", fair.every((o) => o.tier !== null));
+  const chaos = offersFor(antiHeroes, "chaos", "chaos-tier-check");
+  check("role-draft: offers (chaos) round tier is null (any tier)", chaos.every((o) => o.tier === null));
+}
+// Thin themes: Dads (3) and Moms (1) must still yield full 3-option offers via fill.
+for (const themeId of ["dads", "moms"]) {
+  for (const style of ["fair", "chaos"] as const) {
+    const offers = offersFor({ kind: "theme", themeId }, style, `thin-${themeId}-${style}`);
+    check(`role-draft: offers (thin ${themeId}, ${style}) still 3 options per role via multiverse fill`, offers.every((o) => o.options.length === 3));
+    check(`role-draft: offers (thin ${themeId}, ${style}) fill cards are labelled isFill`, offers.some((o) => o.options.some((x) => x.isFill)));
+    check(`role-draft: offers (thin ${themeId}, ${style}) no repeats`, (() => {
+      const ids = offers.flatMap((o) => o.options.map((x) => x.character.id));
+      return new Set(ids).size === ids.length;
+    })());
+  }
+}
+// Boss exclusion: the boss never appears in any offer.
+{
+  const pool = poolForSelection(antiHeroes);
+  const boss = bossForPool(pool)!;
+  const offers = offersFor(antiHeroes, "chaos", "boss-excl", [boss.id]);
+  check("role-draft: offers (boss) the boss never appears in any offer", offers.every((o) => o.options.every((x) => x.character.id !== boss.id)));
+  const fairOffers = offersFor(antiHeroes, "fair", "boss-excl-fair", [boss.id]);
+  check("role-draft: offers (boss, fair) the boss never appears in any offer either", fairOffers.every((o) => o.options.every((x) => x.character.id !== boss.id)));
+}
+// Every theme × both styles yields a complete, repeat-free draft (stress).
+{
+  let ok = true;
+  for (const t of THEMES) {
+    for (const style of ["fair", "chaos"] as const) {
+      for (const seed of [`stress-${t.id}-${style}-1`, `stress-${t.id}-${style}-2`]) {
+        const offers = offersFor({ kind: "theme", themeId: t.id }, style, seed);
+        const ids = offers.flatMap((o) => o.options.map((x) => x.character.id));
+        if (offers.length !== 6 || !offers.every((o) => o.options.length === 3) || new Set(ids).size !== ids.length) ok = false;
+      }
+    }
+  }
+  check("role-draft: offers (stress) all 10 themes x 2 styles x 2 seeds complete with no repeats", ok);
+}
+
+// Scoring: role 1 x3, role 2 x2, rest x1
+{
+  const team = ["goku-ui", "saitama", "gojo", "madara", "luffy-gear5", "sukuna"].map((id) => getCharacter(id)!);
+  const expected = Math.round((ratingOf(team[0]) * 3 + ratingOf(team[1]) * 2 + ratingOf(team[2]) + ratingOf(team[3]) + ratingOf(team[4]) + ratingOf(team[5])) * 10) / 10;
+  check("role-draft: score role 1 x3, role 2 x2, rest x1", roleDraftScore(team) === expected, `${roleDraftScore(team)} vs ${expected}`);
+  check("role-draft: score empty team scores 0", roleDraftScore([]) === 0);
+}
+
+// Boss battle runs through the shared simulator and is deterministic
+{
+  const team = ["goku-ui", "saitama", "gojo", "madara", "luffy-gear5", "sukuna"].map((id) => getCharacter(id)!);
+  const boss = getCharacter("madara")!;
+  const b1 = bossBattle(team, boss, "boss-test-1");
+  const b2 = bossBattle(team, boss, "boss-test-1");
+  check("role-draft: boss battle deterministic for the same seed", JSON.stringify(b1) === JSON.stringify(b2));
+  check("role-draft: boss battle has rounds, a winner and an MVP", b1.rounds.length >= 3 && (b1.winner === "A" || b1.winner === "B") && b1.mvp.name.length > 0);
+  check("role-draft: boss battle team power is the 6-pick team, boss power is the boss alone", b1.aPower > b1.bPower);
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

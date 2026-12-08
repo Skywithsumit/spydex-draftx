@@ -17,6 +17,12 @@ export default function JoinPage() {
   const user = mode === "supabase" ? authUser : localUser;
   const [code, setCode] = useState("");
   const [err, setErr] = useState("");
+  // Hero party-code form links here as /join?code=XXXXXX — prefill the box
+  // once mounted (deferred so it is not a synchronous setState-in-effect).
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("code");
+    if (q) queueMicrotask(() => setCode(q.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6)));
+  }, []);
   const rooms: Room[] = useBrowserValue("public-rooms", () => getRooms().filter((r) => r.isPublic && r.status === "lobby"), []);
   const [sbRooms, setSbRooms] = useState<(DbRoomRow & { playerCount: number; hostName: string })[]>([]);
   const [sbLoaded, setSbLoaded] = useState(false);

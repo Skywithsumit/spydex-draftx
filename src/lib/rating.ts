@@ -31,6 +31,18 @@ export function ratingTier(r: number): string {
   return "RISING";
 }
 
+// ---------- Collection rarity (collection-specific — NOT ratingTier) ----------
+// Aligned with the $20 Draft Challenge price tiers below (same rating
+// cutoffs, different labels). ratingTier() (MYTHIC/LEGENDARY/…) is untouched.
+export type RarityLetter = "S" | "A" | "B" | "C";
+export interface CollectionRarity { letter: RarityLetter; label: string; color: string; }
+export function rarityOf(rating: number): CollectionRarity {
+  if (rating >= 95) return { letter: "S", label: "Legend", color: "#F59E0B" };
+  if (rating >= 92) return { letter: "A", label: "Epic", color: "#8B5CF6" };
+  if (rating >= 90) return { letter: "B", label: "Rare", color: "#38BDF8" };
+  return { letter: "C", label: "Common", color: "#9CA3AF" };
+}
+
 // ---------- $20 Draft Challenge pricing ----------
 // Every character costs $2–$9 from their overall rating. The tiers are
 // tuned so a 5-pick team always fits the $20 budget (cheapest 5 picks sum

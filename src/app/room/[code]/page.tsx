@@ -7,14 +7,14 @@ import Image from "next/image";
 import { Copy, Check, Play, Pause, Swords, Bot, Search, Users, Gavel, Timer, Crown, Coins, Star, Radio, Sparkles, Sword, Zap, Shield, Flame } from "lucide-react";
 import { getRoom, getSession, upsertRoom, saveBattles, getBattles, allCharacters, useBrowserValue, refreshStore, type Room, type User } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
-import { fetchRoomByCode, dbRoomToRoom, updateRoomInDb, joinRoomInDb, rpcMakeDraftPick, rpcCreateBattle, rpcRecordBattleRounds, rpcCompleteBattle, fetchAuctionState, rpcStartAuction, rpcPlaceAuctionBid, rpcCloseAuctionLot, type DbRoomRow, type DbRoomPlayerRow, type DbPickRow } from "@/lib/supabase";
+import { fetchRoomByCode, dbRoomToRoom, updateRoomInDb, joinRoomInDb, rpcMakeDraftPick, rpcCreateBattle, rpcRecordBattleRounds, rpcCompleteBattle, fetchAuctionState, rpcStartAuction, rpcPlaceAuctionBid, rpcCloseAuctionLot, fetchServerNowMs, type DbRoomRow, type DbRoomPlayerRow, type DbPickRow } from "@/lib/supabase";
 import { subscribeToRoom, trackRoomPresence } from "@/lib/realtime";
 import { buildDraftStateFromDb } from "@/lib/mode";
 import { startDraft, activePlayer, applyPick, roundOrder, validatePick, affordablePicks, spentFor, remainingBudgetFor, seededShuffle } from "@/lib/draft";
-import { startAuction, placeBid, closeLot, minBid, balanceOf, winsOf, botNextBid, AUCTION_BALANCE, AUCTION_POOL_SIZE, AUCTION_TEAM_SIZE, AUCTION_LOT_SECONDS, type AuctionState } from "@/lib/auction";
+import { startAuction, placeBid, closeLot, minBid, balanceOf, winsOf, botNextBid, auctionSecondsLeft as calcAuctionSecondsLeft, AUCTION_BALANCE, AUCTION_POOL_SIZE, AUCTION_TEAM_SIZE, AUCTION_LOT_SECONDS, type AuctionState } from "@/lib/auction";
 import { simulateBattle, type SimFighter } from "@/lib/simulator";
 import { overallRating, teamAverage, teamSynergy, BUDGET_AMOUNT } from "@/lib/rating";
-import { getCharacter, universeName, universeColor, UNIVERSES } from "@/lib/data";
+import { getCharacter, universeName, universeColor, matchesCharacterSearch, UNIVERSES } from "@/lib/data";
 import CharacterCard, { StatBar } from "@/components/CharacterCard";
 
 const BOT_NAMES = ["KiraBot", "NovaAI", "RinBot", "ZedAI", "MikaBot", "LeoAI", "AyaBot"];
@@ -87,6 +87,10 @@ export default function RoomPage() {
   // Auction UI state: bid input + a ticking clock for the lot countdown.
   const [bidAmount, setBidAmount] = useState("");
   const [nowMs, setNowMs] = useState(() => Date.now());
+  // Server/client clock offset (ms) for the lot countdown — measured per
+  // lot in Supabase mode via server_now (migration 0012). 0 in local mode,
+  // where the client clock is the authority.
+  const [clockOffsetMs, setClockOffsetMs] = useState(0);
   // In-flight lot close (a ref, not state — the close effect must not
   // trigger a cascading render by setting state synchronously).
   const auctionClosingRef = useRef(false);
@@ -153,11 +157,22 @@ export default function RoomPage() {
   const activeId = room?.mode === "auction" ? null : (draft ? activePlayer(draft) : null);
   const isHost = user && room?.hostId === user.id;
   const isMyTurn = activeId === user?.id;
+  // Both teams must hold at least one character before the battle can run
+  // (an auction can end with an empty team when nobody bids). The RUN
+  // BATTLE buttons disable on this instead of silently doing nothing.
+  const battlePicksMap = room?.mode === "auction" ? auction?.wins : draft?.picks;
+  const battleHalf = room ? Math.ceil(room.players.length / 2) : 0;
+  const battleReady = !!room && !!battlePicksMap &&
+    room.players.slice(0, battleHalf).some((p) => (battlePicksMap[p.id] || []).length > 0) &&
+    room.players.slice(battleHalf).some((p) => (battlePicksMap[p.id] || []).length > 0);
 
   // Auction countdown clock: ticks while a lot is open. The close is
-  // server-validated (the RPC rejects 'lot-open'), so a second of clock
-  // skew between two browsers only moves the display, never the result.
-  const auctionSecondsLeft = auction && auction.status === "running" ? Math.max(0, Math.ceil((auction.endsAt - nowMs) / 1000)) : 0;
+  // server-validated (the RPC rejects 'lot-open'), so the countdown is
+  // display-only — but it must still track the SERVER clock: endsAt is
+  // server time, and a slow device clock would make a closed lot look
+  // open. clockOffsetMs (server-now minus client-now, measured per lot
+  // via server_now) corrects that.
+  const auctionSecondsLeft = auction && auction.status === "running" ? calcAuctionSecondsLeft(auction.endsAt, nowMs, clockOffsetMs) : 0;
   const auctionLotKey = auction ? `${auction.index}-${auction.endsAt}-${auction.status}` : "none";
   useEffect(() => {
     if (auction?.status !== "running") return;
@@ -167,6 +182,20 @@ export default function RoomPage() {
     const t = setInterval(() => setNowMs(Date.now()), 500);
     return () => { clearTimeout(immediate); clearInterval(t); };
   }, [auction?.status, auctionLotKey]);
+  // Measure the server/client clock offset once per lot (Supabase mode).
+  // A failed or missing RPC (migration 0012 not run yet) leaves the offset
+  // at 0 — the previous uncorrected behaviour.
+  useEffect(() => {
+    if (mode !== "supabase" || auction?.status !== "running") return;
+    let cancelled = false;
+    (async () => {
+      const serverNow = await fetchServerNowMs();
+      if (serverNow === null || cancelled) return;
+      setClockOffsetMs(serverNow - Date.now());
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the lot, not the whole auction object
+  }, [mode, auctionLotKey]);
   // Close the lot when its timer expires. Either player's client may call
   // the close RPC — the first call wins, the second sees the new lot still
   // open and gets 'lot-open' (harmless). The ref stops repeat calls while
@@ -301,7 +330,7 @@ export default function RoomPage() {
   if (prevAuctionBidKey !== auctionBidKey) { setPrevAuctionBidKey(auctionBidKey); if (auction && auction.status === "running") setBidAmount(String(minBid(auction, prices))); }
 
   const roomUniverse = room?.universe;
-  const pool = useMemo(() => allCharacters().filter((c) => (roomUniverse === undefined || roomUniverse === "all" || c.universe === roomUniverse) && (universe === "all" || c.universe === universe) && c.name.toLowerCase().includes(search.toLowerCase())), [roomUniverse, universe, search]);
+  const pool = useMemo(() => allCharacters().filter((c) => (roomUniverse === undefined || roomUniverse === "all" || c.universe === roomUniverse) && (universe === "all" || c.universe === universe) && matchesCharacterSearch(c, search)), [roomUniverse, universe, search]);
   if (mode === "supabase" && !sbLoaded) return <p className="text-center py-20 text-[#9CA3AF]">Loading room from Supabase…</p>;
   if (!room) return <div className="mx-auto max-w-3xl px-4 py-20 text-center"><h1 className="text-2xl font-black">Room not found</h1><p className="text-[#9CA3AF] mt-2">{mode === "supabase" ? "Check the code — the room may not exist in the database." : "Check the code — rooms only exist in this browser in local mode."}</p><Link href="/join" className="text-[#A78BFA] font-bold">Back to Join →</Link></div>;
   const myPicks = draft?.picks[user?.id || ""] || [];
@@ -506,6 +535,7 @@ export default function RoomPage() {
                 <button onClick={copyLink} className="glass rounded-lg px-4 py-2.5 text-sm font-bold flex items-center gap-2 shrink-0">{copied ? <Check size={16} className="text-green-400" /> : <Copy size={16} />} {copied ? "Copied!" : "Copy invite link"}</button>
               </div>
               <p className="text-[#9CA3AF] text-sm mt-2">Room code <span className="font-mono font-bold text-white tracking-widest">{room.code}</span> · Character Auction · {room.universe === "all" ? "Multiverse" : universeName(room.universe)} · Team size {room.teamSize} · {room.timerSec}s turns</p>
+              <p className="text-xs text-[#FCD34D] mt-1 flex items-center gap-1"><Coins size={12} /> Starting balance ${auctionStartBalance} per player</p>
               {mode === "supabase" && <p className="text-xs text-green-300 mt-1">● Live room — picks and turns sync in realtime via Supabase{sbOnline.length > 0 ? ` · ${sbOnline.length} online` : ""}</p>}
               {mode === "local" && <p className="text-xs text-amber-300 mt-1">Local demo room — visible only in this browser.</p>}
             </div>
@@ -720,7 +750,8 @@ export default function RoomPage() {
             })}
           </div>
           {error && <p className="text-sm text-red-400 mt-4">{error}</p>}
-          <button onClick={runBattle} disabled={busy} className="mt-6 gradient-bg glow rounded-xl px-8 py-3.5 font-black flex items-center gap-2 disabled:opacity-50"><Swords size={18} /> {busy ? "RECORDING BATTLE…" : "RUN BATTLE SIMULATION"}</button>
+          {!battleReady && <p className="text-sm text-red-400 mt-4">Both teams need at least one character to battle.</p>}
+          <button onClick={runBattle} disabled={busy || !battleReady} className="mt-6 gradient-bg glow rounded-xl px-8 py-3.5 font-black flex items-center gap-2 disabled:opacity-50"><Swords size={18} /> {busy ? "RECORDING BATTLE…" : "RUN BATTLE SIMULATION"}</button>
           <p className="text-xs text-[#9CA3AF] mt-3">The simulator uses seeded rounds, speed edges, ability counters and synergy — the higher-rated team does not automatically win.{mode === "supabase" ? " The result is recorded in Supabase (create_battle → record_battle_rounds → complete_battle) and XP is awarded server-side, exactly once." : ""}</p>
         </div>
       )}
@@ -748,7 +779,7 @@ export default function RoomPage() {
             })}
           </div>
           {error && <p className="text-sm text-red-400 mt-4">{error}</p>}
-          <button onClick={runBattle} disabled={busy} className="mt-6 gradient-bg glow rounded-xl px-8 py-3.5 font-black flex items-center gap-2 disabled:opacity-50"><Swords size={18} /> {busy ? "RECORDING BATTLE…" : "RUN BATTLE SIMULATION"}</button>
+          <button onClick={runBattle} disabled={busy || !battleReady} className="mt-6 gradient-bg glow rounded-xl px-8 py-3.5 font-black flex items-center gap-2 disabled:opacity-50"><Swords size={18} /> {busy ? "RECORDING BATTLE…" : "RUN BATTLE SIMULATION"}</button>
           <p className="text-xs text-[#9CA3AF] mt-3">The simulator uses seeded rounds, speed edges, ability counters and synergy — the higher-rated team does not automatically win.{mode === "supabase" ? " The result is recorded in Supabase (create_battle → record_battle_rounds → complete_battle) and XP is awarded server-side, exactly once." : ""}</p>
         </div>
       )}

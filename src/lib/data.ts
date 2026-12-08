@@ -175,5 +175,14 @@ export const CHARACTERS: Character[] = ROWS.map(([id, name, universe, form, desc
 export function getCharacter(id: string): Character | undefined { return CHARACTERS.find((c) => c.id === id); }
 export function ratingOf(c: Character): number { return overallRating(c.stats); }
 export function universeName(id: string): string { return UNIVERSES.find((u) => u.id === id)?.name || id; }
+/** Room-page search: a query matches a character by name, form ("Ultra
+ * Instinct") or universe name ("Dragon Ball") — case-insensitive. An empty
+ * query matches everything. (The characters page searches more fields; this
+ * is the picker used inside draft/auction rooms.) */
+export function matchesCharacterSearch(c: Character, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return c.name.toLowerCase().includes(q) || c.form.toLowerCase().includes(q) || universeName(c.universe).toLowerCase().includes(q);
+}
 export function universeColor(id: string): string { return UNIVERSES.find((u) => u.id === id)?.color || "#8B5CF6"; }
 export function topCharacters(n = 8): Character[] { return [...CHARACTERS].sort((a, b) => ratingOf(b) - ratingOf(a)).slice(0, n); }

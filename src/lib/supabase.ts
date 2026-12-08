@@ -324,6 +324,20 @@ export async function rpcCloseAuctionLot(roomCode: string): Promise<RpcResult<{ 
   return { ok: true, data: d };
 }
 
+/** Server clock (migration 0012) — the database server's current time in
+ * ms. The room page subtracts its own Date.now() to get the server/client
+ * clock offset and applies it to the auction lot countdown, so a slow
+ * device clock can't make a closed lot look open. Returns null when the
+ * RPC is unavailable (e.g. migration 0012 not run yet) — callers fall back
+ * to offset 0, the previous behaviour. */
+export async function fetchServerNowMs(): Promise<number | null> {
+  const sb = getSupabase(); if (!sb) return null;
+  const { data, error } = await sb.rpc("server_now");
+  if (error || typeof data !== "string") return null;
+  const ms = new Date(data).getTime();
+  return Number.isFinite(ms) ? ms : null;
+}
+
 // ---------- Rooms (Supabase mode) ----------
 
 export interface DbRoomRow {

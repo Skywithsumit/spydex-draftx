@@ -87,6 +87,11 @@ const browser = await chromium.launch({ executablePath: exe });
   check("draft: budget bar shows Spent $9 after first $9 pick", (budgetText || "").includes("$9"), budgetText?.slice(0, 200) || "");
   check("draft: budget bar shows Remaining $11", (budgetText || "").includes("$11"));
   check("draft: budget bar shows Picks 1/5", (budgetText || "").includes("1/5"));
+  // Searching a form ("Ultra Instinct") must find Goku UI — the room search
+  // used to match names only, so "Goku Ultra Instinct" found nothing.
+  await page.getByPlaceholder("Search characters…").fill("Ultra Instinct");
+  check("draft: searching a form (\"Ultra Instinct\") finds Goku UI", (await page.locator("div.rounded-3xl", { hasText: "Ultra Instinct" }).count()) > 0 && (await page.getByText("No characters match that search.").count()) === 0);
+  await page.getByPlaceholder("Search characters…").fill("");
   await page.screenshot({ path: path.join(OUT, "10-budget-bar-after-9-pick.png"), fullPage: true });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   check("draft: no horizontal overflow (desktop)", overflow === 0, `${overflow}px`);

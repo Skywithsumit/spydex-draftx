@@ -161,6 +161,7 @@ async function main() {
     "supabase/migrations/0009_character_auction.sql",
     "supabase/migrations/0010_oauth_display_names.sql",
     "supabase/migrations/0011_draft_next_turn.sql",
+    "supabase/migrations/0012_server_now.sql",
     "supabase/seed.sql",
   ]) await runFileLogged(file);
 

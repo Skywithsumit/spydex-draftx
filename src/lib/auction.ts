@@ -43,6 +43,16 @@ export const AUCTION_SNIPE_WINDOW_SECONDS = 5;
 export const AUCTION_SNIPE_EXTENSION_SECONDS = 5;
 export const AUCTION_MIN_INCREMENT = 1;
 
+/** Seconds left on the current lot, from the server-set close time.
+ * `clockOffsetMs` is server-now minus client-now (measured once per lot
+ * via the server_now RPC in Supabase mode; 0 in local mode, where the
+ * client clock IS the authority). A slow device clock would otherwise make
+ * the lot look open after the server already closed it, so a bid placed
+ * "with time left" gets rejected as 'lot-closed'. Never below 0. */
+export function auctionSecondsLeft(endsAtMs: number, nowMs: number, clockOffsetMs = 0): number {
+  return Math.max(0, Math.ceil((endsAtMs - nowMs - clockOffsetMs) / 1000));
+}
+
 export interface AuctionBid { playerId: string; amount: number; at: number; }
 export interface AuctionLotResult { characterId: string; winnerId: string | null; amount: number | null; }
 

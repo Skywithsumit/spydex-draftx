@@ -116,6 +116,7 @@ const browser = await chromium.launch({ executablePath: exe });
   await page.waitForURL(/\/room\/[A-Z0-9]{6}/, { timeout: 10000 });
   const roomUrl = page.url();
   check("create: auction room created, landed on room page", /\/room\/[A-Z0-9]{6}/.test(roomUrl), roomUrl);
+  check("lobby: starting balance $30 per player shown in the auction lobby", await page.getByText("Starting balance $30 per player").count() > 0);
   await page.getByRole("button", { name: "Add AI opponent" }).click();
   await page.getByRole("button", { name: "START AUCTION" }).click();
   await page.getByText(/Lot 1\/10/).waitFor({ timeout: 10000 });

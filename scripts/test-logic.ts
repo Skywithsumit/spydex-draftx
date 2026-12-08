@@ -3,7 +3,8 @@
 import { teamSynergy } from "../src/lib/rating";
 import { simulateBattle, type SimFighter } from "../src/lib/simulator";
 import { startDraft, applyPick, activePlayer, validatePick, roundOrder } from "../src/lib/draft";
-import { CHARACTERS, ratingOf } from "../src/lib/data";
+import { CHARACTERS, ratingOf, matchesCharacterSearch } from "../src/lib/data";
+import { auctionSecondsLeft } from "../src/lib/auction";
 import { computeStatsForBattles, earnedAchievementsFor, validateVote, type BattleRecord, type Vote } from "../src/lib/store";
 
 let pass = 0, fail = 0;
@@ -395,6 +396,25 @@ check("rpc: auction bid with bad room code rejected", validateAuctionBidArgs("ab
 check("rpc: auction bid below the $2 floor rejected", validateAuctionBidArgs("ABC123", 1) === "invalid-points");
 check("rpc: create-battle accepts auction mode", validateCreateBattleArgs("ABC123", "auction", ["u1"], ["u2"], ["goku-ui"], ["saitama"]) === null);
 check("rpc: create-battle still accepts budget mode", validateCreateBattleArgs("ABC123", "budget", ["u1"], ["u2"], ["goku-ui"], ["saitama"]) === null);
+
+// 11. Small fixes (2026-12-08) — room search + lot countdown
+// Room search matches name, form and universe — the live bug was searching
+// "Goku Ultra Instinct" (the form) and finding nothing.
+const gokuUi = CHARACTERS.find((c) => c.id === "goku-ui")!;
+check("search: matches by name", matchesCharacterSearch(gokuUi, "Goku"));
+check("search: matches by form (\"Ultra Instinct\")", matchesCharacterSearch(gokuUi, "Ultra Instinct"));
+check("search: matches by form, case-insensitive", matchesCharacterSearch(gokuUi, "uLtRa iNsTiNcT"));
+check("search: matches by universe name", matchesCharacterSearch(gokuUi, "Dragon Ball"));
+check("search: non-matching query rejected", !matchesCharacterSearch(gokuUi, "Naruto"));
+check("search: empty query matches everything", matchesCharacterSearch(gokuUi, "") && matchesCharacterSearch(gokuUi, "   "));
+// Lot countdown: seconds left from the server close time, corrected by the
+// server/client clock offset (migration 0012 server_now). A slow device
+// clock must not make a closed lot look open.
+check("countdown: 20s lot at start", auctionSecondsLeft(50000, 30000, 0) === 20);
+check("countdown: ticks down", auctionSecondsLeft(50000, 45000, 0) === 5);
+check("countdown: positive offset (slow device clock) shortens the display", auctionSecondsLeft(50000, 45000, 3000) === 2);
+check("countdown: offset can close a lot the device thinks is open", auctionSecondsLeft(50000, 47000, 5000) === 0);
+check("countdown: never below 0", auctionSecondsLeft(50000, 60000, 0) === 0);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

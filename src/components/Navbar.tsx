@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { Swords, LogOut, Users, Globe, Trophy, BookOpen, ChevronRight, Flower2, Settings } from "lucide-react";
 import { useAuth } from "@/lib/auth";
-import { initials } from "@/lib/store";
+import UserAvatar from "@/components/UserAvatar";
 import Logo from "@/components/Logo";
 import SignInModal from "@/components/SignInModal";
 
@@ -43,7 +43,7 @@ export default function Navbar() {
           {user ? (
             <>
               <Link href="/dashboard" className="flex items-center gap-2 text-sm font-semibold">
-                <span className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold" style={{ background: user.avatarColor }}>{initials(user.username)}</span>
+                <UserAvatar name={user.username} color={user.avatarColor} avatarUrl={user.avatarUrl} size={32} />
                 {user.username}
                 {user.isGuest && <span className="text-[10px] font-black bg-amber-400/15 text-amber-300 rounded-full px-2 py-0.5">GUEST</span>}
               </Link>
@@ -107,7 +107,7 @@ export default function Navbar() {
                 {user ? (
                   <>
                     <Link href="/dashboard" onClick={() => setOpen(false)} className="flex items-center gap-3 px-3 py-2 text-sm font-semibold">
-                      <span className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold" style={{ background: user.avatarColor }}>{initials(user.username)}</span>
+                      <UserAvatar name={user.username} color={user.avatarColor} avatarUrl={user.avatarUrl} size={32} />
                       {user.username}
                       {user.isGuest && <span className="text-[10px] font-black bg-amber-400/15 text-amber-300 rounded-full px-2 py-0.5">GUEST</span>}
                     </Link>

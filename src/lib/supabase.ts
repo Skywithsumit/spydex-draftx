@@ -68,7 +68,7 @@ export async function ensureProfile(userId: string, username: string, avatarColo
   return data as DbProfile;
 }
 
-export async function updateProfile(userId: string, patch: { username?: string; avatar_color?: string; favourite_anime?: string | null }): Promise<boolean> {
+export async function updateProfile(userId: string, patch: { username?: string; avatar_color?: string; avatar_url?: string | null; favourite_anime?: string | null }): Promise<boolean> {
   const sb = getSupabase(); if (!sb) return false;
   const { error } = await sb.from("profiles").update(patch).eq("id", userId);
   return !error;
@@ -560,7 +560,7 @@ export async function fetchBattlesForUser(userId: string): Promise<BattleRecord[
   return out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-export interface DbLeaderboardRow { userId: string; username: string; battles: number; wins: number; losses: number; xp: number; }
+export interface DbLeaderboardRow { userId: string; username: string; battles: number; wins: number; losses: number; xp: number; avatarUrl?: string | null; }
 
 export async function fetchLeaderboard(): Promise<DbLeaderboardRow[]> {
   const sb = getSupabase(); if (!sb) return [];
@@ -568,14 +568,38 @@ export async function fetchLeaderboard(): Promise<DbLeaderboardRow[]> {
   if (error || !data) return [];
   const ids = data.map((r: { user_id: string }) => r.user_id);
   const names = new Map<string, string>();
+  const avatars = new Map<string, string | null>();
   if (ids.length) {
-    const { data: profiles } = await sb.from("profiles").select("id, username").in("id", ids);
-    for (const p of (profiles ?? []) as { id: string; username: string }[]) names.set(p.id, p.username);
+    const { data: profiles } = await sb.from("profiles").select("id, username, avatar_url").in("id", ids);
+    for (const p of (profiles ?? []) as { id: string; username: string; avatar_url: string | null }[]) { names.set(p.id, p.username); avatars.set(p.id, p.avatar_url); }
   }
   return data.map((r: { user_id: string; battles: number; wins: number; losses: number; xp: number }) => ({
     userId: r.user_id, username: names.get(r.user_id) || "Player",
     battles: r.battles, wins: r.wins, losses: r.losses, xp: r.xp,
+    avatarUrl: avatars.get(r.user_id) ?? null,
   }));
+}
+
+/** One player's total XP from player_statistics (null = no row yet / not
+ * configured). Used for before/after level-up detection in Supabase mode. */
+export async function fetchPlayerXp(userId: string): Promise<number | null> {
+  const sb = getSupabase(); if (!sb) return null;
+  const { data, error } = await sb.from("player_statistics").select("xp").eq("user_id", userId).maybeSingle();
+  if (error || !data) return null;
+  return (data as { xp: number }).xp;
+}
+
+/** Award Solo Role Draft XP — server-side, idempotent by draft id
+ * (migration 0016). Guests must never call this; the RPC rejects them.
+ * Returns { ok, alreadyAwarded } — alreadyAwarded means this draft id was
+ * recorded before, so no XP was added a second time. */
+export async function rpcAwardRoleDraftXp(draftId: string, xp: number, won: boolean, score: number): Promise<RpcResult<{ already_awarded?: boolean }>> {
+  const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
+  const { data, error } = await sb.rpc("award_role_draft_xp", { p_draft_id: draftId, p_xp: xp, p_won: won, p_score: score });
+  if (error) return { ok: false, error: rpcError(error) };
+  const d = data as { ok?: boolean; error?: string; already_awarded?: boolean } | null;
+  if (!d || d.ok !== true) return { ok: false, error: d?.error || "rpc-failed" };
+  return { ok: true, data: d };
 }
 
 export async function fetchAllProfiles(): Promise<DbProfile[]> {

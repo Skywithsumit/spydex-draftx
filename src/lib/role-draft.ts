@@ -399,3 +399,48 @@ function toFighter(c: Character): SimFighter {
 export function bossBattle(team: Character[], boss: Character, seed: string): SimResult {
   return simulateBattle(team.map(toFighter), [toFighter(boss)], seed);
 }
+
+// ---------- Solo Role Draft XP ----------
+//
+// SOLO ROLE DRAFT XP RULE (one award per draft, idempotent by draft id):
+//   - Completing a Solo Role Draft = +25 XP (either goal).
+//   - Beat the Boss goal AND winning the boss battle = +50 extra
+//     (total +75 for that draft).
+//   - High-score goal = +25 flat for completing (no bonus — there is no
+//     opponent to beat).
+// Guests earn no saved XP (same rule as every other mode): the client must
+// never award/record XP for a guest, and the server RPC rejects guests.
+// The draft id is client-generated at draft start (e.g. `rd-<uuid>`); the
+// same id is the idempotency key in both modes — localStorage in local mode
+// (store.ts) and the role_draft_attempts PK (user_id, draft_id) in
+// Supabase mode (migration 0016, award_role_draft_xp RPC).
+
+export const ROLE_DRAFT_COMPLETE_XP = 25;
+export const ROLE_DRAFT_BOSS_WIN_BONUS_XP = 50;
+
+export function roleDraftXpFor(goal: RoleDraftGoal, bossWon: boolean): number {
+  if (goal === "beat-boss" && bossWon) return ROLE_DRAFT_COMPLETE_XP + ROLE_DRAFT_BOSS_WIN_BONUS_XP;
+  return ROLE_DRAFT_COMPLETE_XP;
+}
+
+export interface RoleDraftAttempt {
+  draftId: string;
+  userId: string;
+  xp: number;
+  won: boolean;
+  score: number;
+  at: string; // ISO timestamp
+}
+
+/** Pure idempotent award: returns the attempts list unchanged when this
+ * draft id was already awarded to this user, otherwise appends the award
+ * and reports the XP granted. Both modes use this same rule. */
+export function applyRoleDraftAward(
+  attempts: RoleDraftAttempt[],
+  attempt: RoleDraftAttempt,
+): { attempts: RoleDraftAttempt[]; awardedXp: number } {
+  if (attempts.some((a) => a.userId === attempt.userId && a.draftId === attempt.draftId)) {
+    return { attempts, awardedXp: 0 };
+  }
+  return { attempts: [...attempts, attempt], awardedXp: attempt.xp };
+}

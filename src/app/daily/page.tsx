@@ -12,8 +12,9 @@ import {
   readLocalDailyAttempt, saveLocalDailyAttempt, type DailyAttempt,
 } from "@/lib/daily";
 import { simulateBattle, type SimFighter } from "@/lib/simulator";
-import { fetchDailyAttempt, fetchDailyLeaderboard, rpcSubmitDailyAttempt, type DailyLeaderboardRow } from "@/lib/supabase";
-import { getBattles, saveBattles, uid } from "@/lib/store";
+import { fetchDailyAttempt, fetchDailyLeaderboard, fetchPlayerXp, rpcSubmitDailyAttempt, type DailyLeaderboardRow } from "@/lib/supabase";
+import { getBattles, saveBattles, statsForUser, detectLevelUp, uid } from "@/lib/store";
+import LevelUpModal from "@/components/LevelUpModal";
 
 type View = "calendar" | "draft" | "result";
 
@@ -40,6 +41,9 @@ export default function DailyPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [resultBattleId, setResultBattleId] = useState<string | null>(null);
+  // Level-up celebration (current user only, logged-in non-guests).
+  const [levelUp, setLevelUp] = useState<number | null>(null);
+  const [levelUpXp, setLevelUpXp] = useState(0);
   const loadKeyRef = useRef("");
 
   const isGuest = !user || user.isGuest;
@@ -155,6 +159,9 @@ export default function DailyPage() {
       battleId: null, rivalIds: info.rival.map((c) => c.id), createdAt: new Date().toISOString(),
     };
     if (useDb && user) {
+      // Level-up detection: XP before the submit, so the modal can fire
+      // when this Daily Draft pushes the user over a level boundary.
+      const beforeXp = (await fetchPlayerXp(user.id)) ?? 0;
       const res = await rpcSubmitDailyAttempt({
         playDate: info.dateKey, dayNumber: info.dayNumber, universe: info.universe.id,
         deck: deckIds, skipped: skippedId!, team: teamIds, captain: captainId!, vice: viceId!,
@@ -173,11 +180,17 @@ export default function DailyPage() {
       setResultBattleId(res.data.battle_id);
       setStripAttempts((m) => ({ ...m, [info.dateKey]: { score, result: done.result } }));
       setBoard(await fetchDailyLeaderboard(info.dateKey));
+      const afterXp = (await fetchPlayerXp(user.id)) ?? beforeXp;
+      const lvl = detectLevelUp(beforeXp, afterXp);
+      if (lvl) { setLevelUpXp(afterXp); setLevelUp(lvl); }
       setView("result");
       return;
     }
     // Guest / local mode: the battle and the attempt live in this browser
     // only — no saved XP, no global leaderboard (same guest rule as rooms).
+    // Logged-in local users DO earn XP here (the battle is saved below),
+    // so check for a level crossing for them too.
+    const beforeXpLocal = user && !user.isGuest ? statsForUser(user.id).xp : null;
     const battle = {
       id: `battle-daily-${info.dateKey}-${uid()}`, roomCode: "DAILY", mode: "daily",
       createdAt: new Date().toISOString(),
@@ -194,6 +207,11 @@ export default function DailyPage() {
     setResultBattleId(battle.id);
     setStripAttempts((m) => ({ ...m, [info.dateKey]: { score, result: done.result } }));
     setBoard([{ username: user?.username || "You", score, result: done.result, created_at: done.createdAt }]);
+    if (beforeXpLocal !== null && user) {
+      const afterXp = statsForUser(user.id).xp;
+      const lvl = detectLevelUp(beforeXpLocal, afterXp);
+      if (lvl) { setLevelUpXp(afterXp); setLevelUp(lvl); }
+    }
     setView("result");
   };
 
@@ -379,6 +397,7 @@ export default function DailyPage() {
             <Leaderboard board={board} loading={boardLoading} myUsername={user?.username} localOnly={!useDb} />
           </>
         )}
+        {levelUp !== null && <LevelUpModal level={levelUp} xp={levelUpXp} onClose={() => setLevelUp(null)} />}
       </div>
     </div>
   );

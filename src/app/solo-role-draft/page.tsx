@@ -11,9 +11,13 @@ import {
 import { CHARACTERS, getCharacter, ratingOf, UNIVERSES, universeColor, universeName } from "@/lib/data";
 import {
   bossBattle, bossForPool, buildRoleDraftOffers, poolForSelection, roleDraftScore,
-  rolesForSelection, selectionLabel, themeBySlug, THEMES, type RoleDraftGoal,
+  rolesForSelection, roleDraftXpFor, selectionLabel, themeBySlug, THEMES, type RoleDraftGoal,
   type RoleDraftOffer, type RoleDraftSelection, type RoleDraftStyle,
 } from "@/lib/role-draft";
+import { recordRoleDraftAttempt, statsForUser, detectLevelUp, uid } from "@/lib/store";
+import { useAuth } from "@/lib/auth";
+import { fetchPlayerXp, rpcAwardRoleDraftXp } from "@/lib/supabase";
+import LevelUpModal from "@/components/LevelUpModal";
 import type { SimResult } from "@/lib/simulator";
 import type { Character } from "@/lib/data";
 
@@ -46,6 +50,7 @@ interface DraftResult {
 
 function SoloRoleDraftInner() {
   const sp = useSearchParams();
+  const { user, mode } = useAuth();
   // ?theme=<slug> preselects that theme and lands on Step 4 — derived
   // during render (lazy state init), not in an effect. An invalid theme
   // param falls back to Step 3 normally.
@@ -65,6 +70,12 @@ function SoloRoleDraftInner() {
   const [result, setResult] = useState<DraftResult | null>(null);
   const [copied, setCopied] = useState(false);
   const [shareText, setShareText] = useState<string | null>(null);
+  // Solo Role Draft XP: one award per draft (see lib/role-draft.ts).
+  const [draftId, setDraftId] = useState("");
+  const [awardedXp, setAwardedXp] = useState<number | null>(null);
+  const [awardError, setAwardError] = useState("");
+  const [levelUp, setLevelUp] = useState<number | null>(null);
+  const [levelUpXp, setLevelUpXp] = useState(0);
 
   const roles = useMemo(
     () => (selection ? rolesForSelection(selection) : []),
@@ -146,7 +157,40 @@ function SoloRoleDraftInner() {
     }));
     setPicks([]);
     setResult(null);
+    // Client-generated draft id — the idempotency key for the XP award
+    // (localStorage in local mode, role_draft_attempts PK in Supabase mode).
+    setDraftId(`rd-${uid()}`);
+    setAwardedXp(null);
+    setAwardError("");
+    setLevelUp(null);
     setPhase("draft");
+  };
+
+  /** Award the Solo Role Draft XP for a finished draft (logged-in users
+   * only — guests earn no saved XP). Captures the level BEFORE and AFTER
+   * the award and shows the level-up celebration on a crossing. */
+  const awardSoloXp = async (id: string, xp: number, won: boolean, score: number) => {
+    if (!user || user.isGuest || !id) return;
+    if (mode === "supabase") {
+      const before = (await fetchPlayerXp(user.id)) ?? 0;
+      const res = await rpcAwardRoleDraftXp(id, xp, won, score);
+      if (!res.ok) {
+        setAwardError(`Your +${xp} XP could not be saved yet (${res.error || "unknown error"}) — it will be recorded once the Solo Role Draft update is live.`);
+        return;
+      }
+      if (res.data?.already_awarded) { setAwardedXp(0); return; }
+      const after = (await fetchPlayerXp(user.id)) ?? before;
+      setAwardedXp(xp);
+      const lvl = detectLevelUp(before, after);
+      if (lvl) { setLevelUpXp(after); setLevelUp(lvl); }
+      return;
+    }
+    const before = statsForUser(user.id).xp;
+    const granted = recordRoleDraftAttempt({ draftId: id, userId: user.id, xp, won, score, at: new Date().toISOString() });
+    setAwardedXp(granted);
+    const after = statsForUser(user.id).xp;
+    const lvl = detectLevelUp(before, after);
+    if (lvl) { setLevelUpXp(after); setLevelUp(lvl); }
   };
 
   const pickOption = (characterId: string) => {
@@ -160,6 +204,10 @@ function SoloRoleDraftInner() {
       : null;
     setResult({ team, score, battle, boss: goal === "beat-boss" ? boss : null });
     setPhase("result");
+    // Solo Role Draft XP: +25 for completing, +50 extra for beating the
+    // Boss (total +75) — see lib/role-draft.ts. One award per draft.
+    const bossWon = battle ? battle.winner === "A" : false;
+    void awardSoloXp(draftId, roleDraftXpFor(goal, bossWon), bossWon, score);
   };
 
   const shareSetup = async () => {
@@ -548,8 +596,16 @@ function SoloRoleDraftInner() {
                 <button type="button" onClick={startGame} className="gradient-bg rounded-xl px-6 py-3 font-black text-white transition hover:-translate-y-0.5">Draft again</button>
                 <button type="button" onClick={goToSetup} className="rounded-xl border border-white/20 px-6 py-3 font-bold text-[#FFF3D6] hover:bg-white/10">Back to setup</button>
               </div>
+              {user && !user.isGuest && awardedXp !== null && awardedXp > 0 && (
+                <p className="mt-4 text-sm font-black text-[#00E89D]">+{awardedXp} XP earned — saved to your account.</p>
+              )}
+              {user && !user.isGuest && awardedXp === 0 && (
+                <p className="mt-4 text-sm font-bold text-[#BFD6C6]">XP for this draft was already recorded — one award per draft.</p>
+              )}
+              {awardError && <p className="mt-4 text-sm text-amber-300" role="alert">{awardError}</p>}
             </div>
-            <p className="mt-4 text-center text-xs text-[#BFD6C6]">Solo draft — saved in this browser only. Fictional simulation for fun; ratings are game-balancing estimates.</p>
+            <p className="mt-4 text-center text-xs text-[#BFD6C6]">{user && !user.isGuest ? "Solo Role Draft XP is saved to your account — +25 per draft, +50 extra for beating the Boss." : "Solo draft — guests play for fun only, no saved XP. Log in to earn XP."} Fictional simulation for fun; ratings are game-balancing estimates.</p>
+            {levelUp !== null && <LevelUpModal level={levelUp} xp={levelUpXp} onClose={() => setLevelUp(null)} />}
           </>
         )}
       </div>

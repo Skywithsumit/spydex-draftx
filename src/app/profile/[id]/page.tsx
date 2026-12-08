@@ -4,20 +4,25 @@ export const dynamic = "force-dynamic";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { getUsers, computeStats, getBattles, earnedAchievements, earnedAchievementsFor, ACHIEVEMENTS, allCharacters, useBrowserValue, type User, type BattleRecord } from "@/lib/store";
-import { initials } from "@/lib/store";
+import { getSession, getUsers, computeStats, getBattles, earnedAchievements, earnedAchievementsFor, ACHIEVEMENTS, allCharacters, useBrowserValue, levelForXp, type User, type BattleRecord } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
 import { fetchProfile, fetchBattlesForUser, fetchLeaderboard, type DbProfile } from "@/lib/supabase";
+import UserAvatar from "@/components/UserAvatar";
+import XpProgress from "@/components/XpProgress";
+import AvatarUploader from "@/components/AvatarUploader";
 
 export default function ProfilePage() {
   const params = useParams(); const id = String(params.id || "");
-  const { mode } = useAuth();
+  const { user: authUser, mode, refresh } = useAuth();
   const localUser: User | null = useBrowserValue(`profile-${id}`, () => getUsers().find((u) => u.id === id) || null, null);
+  const sessionUser: User | null = useBrowserValue("session", () => getSession(), null);
   const localBattles: BattleRecord[] = useBrowserValue("battles", () => getBattles(), []);
   const [sbProfile, setSbProfile] = useState<DbProfile | null>(null);
   const [sbBattles, setSbBattles] = useState<BattleRecord[]>([]);
   const [sbStats, setSbStats] = useState<{ battles: number; wins: number; losses: number; xp: number } | null>(null);
   const [sbLoaded, setSbLoaded] = useState(false);
+  // Re-fetch the Supabase profile after a photo upload (AvatarUploader).
+  const [profileTick, setProfileTick] = useState(0);
   useEffect(() => {
     if (mode !== "supabase") return;
     let cancelled = false;
@@ -26,17 +31,19 @@ export default function ProfilePage() {
       if (!cancelled) { setSbProfile(p); setSbBattles(b); setSbStats(lb.find((s) => s.userId === id) || null); setSbLoaded(true); }
     })();
     return () => { cancelled = true; };
-  }, [mode, id]);
+  }, [mode, id, profileTick]);
 
   if (mode === "supabase" && !sbLoaded) return <p className="text-center py-20 text-[#9CA3AF]">Loading profile from Supabase…</p>;
   const user = mode === "supabase"
-    ? sbProfile ? { id: sbProfile.id, username: sbProfile.username, email: "Supabase account", avatarColor: sbProfile.avatar_color || "#8B5CF6", createdAt: sbProfile.created_at, isAdmin: sbProfile.is_admin } : null
+    ? sbProfile ? { id: sbProfile.id, username: sbProfile.username, email: "Supabase account", avatarColor: sbProfile.avatar_color || "#8B5CF6", avatarUrl: sbProfile.avatar_url, createdAt: sbProfile.created_at, isAdmin: sbProfile.is_admin, isGuest: Boolean(sbProfile.is_guest) } : null
     : localUser;
+  const isOwn = mode === "supabase" ? authUser?.id === id : sessionUser?.id === id;
   const battles = mode === "supabase" ? sbBattles : localBattles;
   if (!user) return <div className="mx-auto max-w-3xl px-4 py-20 text-center"><h1 className="text-2xl font-black">Player not found</h1><p className="text-[#9CA3AF] mt-2">{mode === "supabase" ? "No profile with that id exists in the database." : "This profile only exists in this browser in local mode."}</p><Link href="/leaderboard" className="text-[#A78BFA] font-bold">Leaderboard →</Link></div>;
   const stats = mode === "supabase"
     ? sbStats || { battles: 0, wins: 0, losses: 0, xp: 0 }
     : computeStats().find((s) => s.userId === user.id) || { battles: 0, wins: 0, losses: 0, xp: 0 };
+  const lvl = user.isGuest ? null : levelForXp(stats.xp);
   const myBattles = battles.filter((b) => [...b.teamA.playerIds, ...b.teamB.playerIds].includes(user.id));
   const earned = mode === "supabase" ? earnedAchievementsFor(battles, user.id, allCharacters()) : earnedAchievements(user.id);
   const favChars = new Map<string, number>();
@@ -45,9 +52,18 @@ export default function ProfilePage() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-10">
       <div className="flex items-center gap-4">
-        <span className="w-20 h-20 rounded-2xl flex items-center justify-center text-2xl font-black" style={{ background: user.avatarColor }}>{initials(user.username)}</span>
-        <div><h1 className="text-3xl font-black">{user.username}</h1><p className="text-[#9CA3AF] text-sm">{user.email} · Joined {new Date(user.createdAt).toLocaleDateString()}{mode === "supabase" && user.isAdmin ? " · Admin" : ""}</p></div>
+        <UserAvatar name={user.username} color={user.avatarColor} avatarUrl={user.avatarUrl} size={80} rounded="rounded-2xl" />
+        <div>
+          <h1 className="text-3xl font-black">{user.username}</h1>
+          <p className="text-[#9CA3AF] text-sm">{user.email} · Joined {new Date(user.createdAt).toLocaleDateString()}{mode === "supabase" && user.isAdmin ? " · Admin" : ""}</p>
+          {lvl && <div className="mt-2"><XpProgress xp={stats.xp} /></div>}
+        </div>
       </div>
+      {isOwn && !user.isGuest && (
+        <div className="glass rounded-2xl p-5 mt-6">
+          <AvatarUploader onChanged={() => { refresh(); setProfileTick((t) => t + 1); }} />
+        </div>
+      )}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-8">
         {[["Battles", stats.battles], ["Wins", stats.wins], ["Win %", stats.battles ? `${Math.round((stats.wins / stats.battles) * 100)}%` : "—"], ["XP", stats.xp]].map(([l, v]) => <div key={l} className="glass rounded-2xl p-4"><div className="text-2xl font-black">{v}</div><div className="text-xs text-[#9CA3AF]">{l}</div></div>)}
       </div>

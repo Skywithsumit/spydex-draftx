@@ -9,6 +9,8 @@ import { useAuth } from "@/lib/auth";
 import { fetchBattlesForUser, fetchLeaderboard } from "@/lib/supabase";
 import { universeName } from "@/lib/data";
 import { Avatar } from "@/components/CharacterCard";
+import UserAvatar from "@/components/UserAvatar";
+import XpProgress from "@/components/XpProgress";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -67,18 +69,14 @@ export default function DashboardPage() {
         <div className="absolute inset-0 bg-gradient-to-r from-[#09090F]/95 via-[#09090F]/70 to-[#09090F]/20" />
         <div className="absolute inset-0 bg-gradient-to-t from-[#09090F]/90 via-transparent to-transparent" />
         <div className="relative flex flex-wrap items-center gap-4 p-6 md:p-8">
-          <span className="w-16 h-16 rounded-2xl flex items-center justify-center text-xl font-black ring-2 ring-white/20" style={{ background: user.avatarColor }}>{initials(user.username)}</span>
+          <UserAvatar name={user.username} color={user.avatarColor} avatarUrl={user.avatarUrl} size={64} rounded="rounded-2xl" className="ring-2 ring-white/20" />
           <div>
             <h1 className="text-3xl md:text-4xl font-black">Welcome back, <span className="gradient-text">{user.username}</span></h1>
             <p className="text-[#D1D5DB] text-sm mt-1">{user.email} · Member since {new Date(user.createdAt).toLocaleDateString()}{mode === "supabase" ? " · Supabase account" : ""}</p>
             {user.isGuest ? (
               <p className="text-xs font-bold text-amber-300 mt-2">{mode === "supabase" ? "Guest player — progress lives under a temporary anonymous account." : "Guest player — progress stays in this browser only."}</p>
             ) : lvl ? (
-              <div className="flex items-center gap-2 mt-2">
-                <span className="text-xs font-black bg-[#F59E0B]/20 text-[#FCD34D] border border-[#F59E0B]/40 rounded-full px-2 py-0.5">Level {lvl.level}</span>
-                <span className="w-28 h-1.5 rounded-full bg-white/10 overflow-hidden inline-block"><span className="block h-full rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#EC4899]" style={{ width: `${lvl.xpIntoLevel}%` }} /></span>
-                <span className="text-xs text-[#9CA3AF]">{lvl.xpIntoLevel}/100 XP to Level {lvl.level + 1}</span>
-              </div>
+              <div className="mt-2"><XpProgress xp={stats.xp} /></div>
             ) : null}
           </div>
           <div className="ml-auto flex gap-2">
@@ -128,7 +126,7 @@ export default function DashboardPage() {
                 <div className="font-bold">{has ? "✓ " : ""}{a.name}</div><div className="text-xs text-[#9CA3AF] mt-0.5">{a.desc}</div>
               </div>); })}
           </div>
-          <p className="text-xs text-[#9CA3AF] mt-3">{user.isGuest ? "Log in to earn achievements — guests play for fun only." : "Achievements award XP only — no purchases, no money prizes."}</p>
+          <p className="text-xs text-[#9CA3AF] mt-3">{user.isGuest ? "Log in to earn achievements — guests play for fun only." : "Achievements are badges of honour — XP comes from battles only. No purchases, no money prizes."}</p>
         </div>
       </div>
       <div className="grid md:grid-cols-2 gap-4 mt-6">

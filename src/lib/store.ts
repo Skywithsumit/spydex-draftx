@@ -6,13 +6,15 @@ import type { DraftState } from "./draft";
 import type { AuctionState } from "./auction";
 import { overallRating, teamSynergy } from "./rating";
 
-export interface User { id: string; username: string; email: string; password: string; avatarColor: string; createdAt: string; isAdmin?: boolean; favouriteAnime?: string; /** Guest player: plays locally with no account — no saved XP/levels, never on the leaderboard. */ isGuest?: boolean; }
+export interface User { id: string; username: string; email: string; password: string; avatarColor: string; createdAt: string; isAdmin?: boolean; favouriteAnime?: string; /** Guest player: plays locally with no account — no saved XP/levels, never on the leaderboard. */ isGuest?: boolean; /** Local-mode profile photo (resized data URL, see lib/avatar.ts). Supabase mode stores the photo in Storage and keeps only its public URL in profiles.avatar_url. */ avatarUrl?: string; }
 export interface Room {
   code: string; name: string; hostId: string; hostName: string; mode: "draft" | "1v1" | "team" | "budget" | "auction";
   universe: string; teamSize: number; rounds: number; timerSec: number; playerLimit: number;
   /** $20 Draft Challenge: per-player spend cap. Absent = classic mode, no budget. */
   budget?: number | null;
-  /** Character Auction: starting balance the host chose at creation ($10–$100). Null = default $100. */
+  /** Character Auction: starting balance — always the fixed $20 (migration
+   * 0017). Kept on the room for legacy rows that stored a chosen balance;
+   * the engine ignores anything but $20. Null = $20. */
   auctionBalance?: number | null;
   isPublic: boolean; status: "lobby" | "drafting" | "battle" | "finished";
   players: { id: string; name: string; isBot?: boolean }[];
@@ -29,7 +31,7 @@ export interface BattleRecord {
 }
 export interface Vote { battleId: string; category: "team" | "strategy" | "pick"; voterId: string; choice: "A" | "B"; }
 
-const K = { users: "sdx_users", session: "sdx_session", rooms: "sdx_rooms", battles: "sdx_battles", votes: "sdx_votes", customChars: "sdx_custom_chars", customUniverses: "sdx_custom_universes", admin: "sdx_admin" };
+const K = { users: "sdx_users", session: "sdx_session", rooms: "sdx_rooms", battles: "sdx_battles", votes: "sdx_votes", customChars: "sdx_custom_chars", customUniverses: "sdx_custom_universes", admin: "sdx_admin", roleDrafts: "sdx_role_drafts" };
 
 function read<T>(key: string, fallback: T): T { try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) as T : fallback; } catch { return fallback; } }
 function write(key: string, v: unknown) { try { localStorage.setItem(key, JSON.stringify(v)); if (typeof window !== "undefined") window.dispatchEvent(new Event("sdx-store")); } catch { /* storage full/blocked */ } }
@@ -102,6 +104,14 @@ export function clearGuestSession() {
 export function levelForXp(xp: number): { level: number; xpIntoLevel: number; xpForNext: number } {
   return { level: Math.floor(xp / 100) + 1, xpIntoLevel: xp % 100, xpForNext: 100 };
 }
+/** Level crossed by an XP change: the new level when the award pushed the
+ * player over a 100-XP boundary, null otherwise. Pure — used by the room,
+ * daily and solo-role-draft pages to decide whether to show LevelUpModal. */
+export function detectLevelUp(beforeXp: number, afterXp: number): number | null {
+  const before = levelForXp(beforeXp).level;
+  const after = levelForXp(afterXp).level;
+  return after > before ? after : null;
+}
 export function initials(name: string) { return name.split(/[\s_]+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase(); }
 
 // --- Rooms ---
@@ -117,6 +127,28 @@ export function saveBattles(b: BattleRecord[]) { write(K.battles, b); }
 export function getBattle(id: string): BattleRecord | undefined { return getBattles().find((b) => b.id === id); }
 export function getVotes(): Vote[] { return read<Vote[]>(K.votes, []); }
 export function saveVotes(v: Vote[]) { write(K.votes, v); }
+
+// --- Solo Role Draft attempts (local mode) ---
+// Logged-in users only — guests never record attempts and earn no XP.
+// See role-draft.ts for the XP rule (+25 completion, +50 boss-win bonus).
+import type { RoleDraftAttempt } from "./role-draft";
+import { applyRoleDraftAward } from "./role-draft";
+export function getRoleDraftAttempts(): RoleDraftAttempt[] { return read<RoleDraftAttempt[]>(K.roleDrafts, []); }
+export function saveRoleDraftAttempts(a: RoleDraftAttempt[]) { write(K.roleDrafts, a); }
+/** Solo Role Draft XP for one user (sum of their recorded attempts). */
+export function soloXpForUser(userId: string): number {
+  return getRoleDraftAttempts().filter((a) => a.userId === userId).reduce((s, a) => s + a.xp, 0);
+}
+/** Record a Solo Role Draft award, idempotent by draft id. Returns the XP
+ * actually granted (0 when this draft was already awarded). Guests and
+ * empty user ids are never recorded. */
+export function recordRoleDraftAttempt(attempt: RoleDraftAttempt): number {
+  const u = getUsers().find((x) => x.id === attempt.userId);
+  if (!u || u.isGuest) return 0;
+  const { attempts, awardedXp } = applyRoleDraftAward(getRoleDraftAttempts(), attempt);
+  if (awardedXp > 0) saveRoleDraftAttempts(attempts);
+  return awardedXp;
+}
 
 // --- Custom (admin-added) characters & universes ---
 export function getCustomCharacters(): Character[] { return read<Character[]>(K.customChars, []); }
@@ -165,6 +197,9 @@ export function computeStats(): PlayerStats[] {
   const stats = computeStatsForBattles(getBattles(), undefined, { excludeGuests: true });
   const seen = new Set(stats.map((s) => s.userId));
   for (const u of getUsers()) if (!u.isGuest && !seen.has(u.id)) stats.push({ userId: u.id, username: u.username, battles: 0, wins: 0, losses: 0, xp: 0 }); // include players with 0 battles
+  // Solo Role Draft XP counts on the leaderboard too (battles-only math
+  // stays in computeStatsForBattles — this is the only place solo XP joins).
+  for (const s of stats) s.xp += soloXpForUser(s.userId);
   return stats.sort((a, b) => b.xp - a.xp || b.wins - a.wins || b.battles - a.battles || a.username.localeCompare(b.username));
 }
 
@@ -173,9 +208,10 @@ export function computeStats(): PlayerStats[] {
  * computeStats() instead, which excludes guests). */
 export function statsForUser(userId: string): PlayerStats {
   const found = computeStatsForBattles(getBattles()).find((s) => s.userId === userId);
-  if (found) return found;
+  const soloXp = soloXpForUser(userId);
+  if (found) return { ...found, xp: found.xp + soloXp };
   const u = getUsers().find((x) => x.id === userId);
-  return { userId, username: u?.username || playerName(userId, "Player"), battles: 0, wins: 0, losses: 0, xp: 0 };
+  return { userId, username: u?.username || playerName(userId, "Player"), battles: 0, wins: 0, losses: 0, xp: soloXp };
 }
 
 // --- Voting (pure validation — the same rules the Supabase cast_vote RPC enforces) ---

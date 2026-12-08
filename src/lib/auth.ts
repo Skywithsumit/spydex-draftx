@@ -17,12 +17,16 @@ import type { BackendMode } from "./mode";
 
 export interface AuthUser {
   id: string; username: string; email: string; avatarColor: string;
+  /** Profile photo URL (Supabase Storage public URL, or local data URL in
+   * local mode). Null = colour-initials avatar. */
+  avatarUrl: string | null;
   isAdmin: boolean; createdAt: string; mode: BackendMode; isGuest: boolean;
 }
 
 export function localUserToAuth(u: User): AuthUser {
   return {
     id: u.id, username: u.username, email: u.email, avatarColor: u.avatarColor,
+    avatarUrl: u.avatarUrl || null,
     isAdmin: Boolean(u.isAdmin), createdAt: u.createdAt, mode: "local", isGuest: Boolean(u.isGuest),
   };
 }
@@ -30,6 +34,7 @@ export function localUserToAuth(u: User): AuthUser {
 export function profileToAuth(p: DbProfile, email: string): AuthUser {
   return {
     id: p.id, username: p.username, email, avatarColor: p.avatar_color || "#8B5CF6",
+    avatarUrl: p.avatar_url || null,
     isAdmin: p.is_admin, createdAt: p.created_at, mode: "supabase", isGuest: false,
   };
 }
@@ -89,6 +94,7 @@ export function useAuth(): { user: AuthUser | null; loading: boolean; mode: Back
         id: u.id,
         username: (u.user_metadata?.username as string) || u.email?.split("@")[0] || "Player",
         email: u.email || "", avatarColor: (u.user_metadata?.avatar_color as string) || "#8B5CF6",
+        avatarUrl: null,
         isAdmin: false, createdAt: u.created_at || new Date().toISOString(), mode: "supabase", isGuest,
       });
       setSbLoading(false);

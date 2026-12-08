@@ -1,5 +1,39 @@
 # SPYDEX DRAFTX — Deployment Readiness Report (Phases 7–10)
 
+## Live status — 2026-12-08 (Phase 0 addendum)
+
+**Live site:** https://spydex-draftx.vercel.app/ — GitHub `Skywithsumit/spydex-draftx`
+(`main`, pushes auto-deploy on Vercel). **Supabase project:** `spydex-draftx`
+(`wdmuueaqulukpvsgwcly`), region `ap-south-1` (Mumbai), Free plan.
+
+**What is live:** homepage redesign, Daily Draft (Season 1), Collection,
+Solo Role Draft, Settings/themes, $20 Draft Challenge, Character Auction,
+friend play (private rooms + codes), Google sign-in (provider enabled;
+re-test after callback fix `90461c2` still pending Sumit). Apple sign-in is
+still disabled (needs an Apple Developer account decision).
+
+**Migrations live:** `0001`–`0014` (run 2026-12-07/08). `0015_avatar_storage`,
+`0016_role_draft_xp`, `0017_auction_fixed_20_start_1` run live in Phase 0
+(2026-12-08) — **the code in this tree must NOT deploy before 0017 runs**:
+the live RPCs still enforce the OLD auction rules ($100 default, $10–$100
+presets, starting bid = draft price $2–$9) until then. Roster: **83
+characters / 22 universes**.
+
+**Live tests:** proven live 2026-12-08 — friend play (rooms QVGRAR, PEDW8Q,
+2/2 join by code), $20 Challenge (room VCDT2Q, both teams exactly $20),
+auction (rooms SB7EV3, RSK4J9, Realtime bid sync), Daily Draft #61 (guest,
+score 750.1). Full log: `docs/live-tests.md`.
+
+**Known open defects (live):** (1) guest Daily Draft "View full battle"
+links to a synthetic battle URL → "Battle not found" (guests' battles are
+not saved); fix awaits Sumit's answer. (2) Presence counter lag — a 2/2
+room showed "1 online" (join itself passed).
+
+**Note on the rest of this file:** the sections below are the Phase 7–10
+report dated 2026-12-06 (pre-live). Figures like "57 characters / 15
+universes" and "no live test yet" are that snapshot and are superseded by
+this addendum.
+
 Date: 2026-12-06. Status: **READY WITH CAVEATS — local build only, Supabase code wired but NOT yet connected to a live project.**
 **Do NOT deploy to production until Sumit approves.** Nothing has been pushed
 to GitHub and no Vercel project has been created.

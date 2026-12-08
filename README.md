@@ -21,7 +21,7 @@ npm install
 npm run dev        # http://localhost:3000
 npm run build      # production build (must pass before deploy)
 npm start          # serve the production build
-npm run test:logic # 46 unit checks for rating, simulator, draft, leaderboard, voting, achievements
+npm run test:logic # 341 logic checks (rating, simulator, draft, leaderboard, voting, achievements, auction, daily, role draft, avatar, sound, team-size rules)
 node scripts/e2e.mjs     # 19 end-to-end checks in headless Chromium against the prod build
 node scripts/screenshots.mjs  # desktop + mobile screenshots into docs/screenshots/
 ```
@@ -56,32 +56,30 @@ until Supabase is connected. The UI says so wherever it matters.
 
 Phase 10 wired Auth, RPCs and Realtime into the app — the code switches to
 Supabase mode automatically when the two env vars below are set to **real**
-values (placeholders from `.env.example` do not count). No Supabase project
-exists yet, so nothing here is live until you create one:
+values (placeholders from `.env.example` do not count).
 
-1. Create a project at https://supabase.com (free tier works).
-2. In the Supabase SQL editor, run the migrations **in order**:
-   `supabase/migrations/0001_initial_schema.sql`, then `0002_security_hardening.sql`,
-   then `0003_phase10.sql` (close-voting + record-rounds RPCs, new-user
-   profile trigger, API-role grants). Confirm zero errors on each.
-3. Run `supabase/seed.sql` in the same editor (regenerate with
-   `npm run seed:sql` if character data changed) — 15 universes, 57 characters.
-   All four files were verified on a local PostgreSQL 16 (see DEPLOYMENT.md §3
-   and `docs/migration-validation-local-pg16.txt`), but have not run on a live
-   Supabase project yet.
-4. Copy `.env.example` to `.env.local` and set:
+**Live project (since 2026-12-07):** `spydex-draftx`
+(`wdmuueaqulukpvsgwcly`), region `ap-south-1` (Mumbai), Free plan.
+Migrations **0001–0017** run live (see `supabase/migrations/`), seed is
+**22 universes, 83 characters**. Live site: https://spydex-draftx.vercel.app/
+(GitHub `Skywithsumit/spydex-draftx`, `main` — pushes auto-deploy on Vercel).
+
+To run migrations on the live project, use the Supabase SQL Editor in order
+(`0001` → `0017`); confirm zero errors on each. Regenerate the seed with
+`npm run seed:sql` if character data changed.
+
+1. Copy `.env.example` to `.env.local` and set:
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-5. Restart `npm run dev`. The navbar shows "● Live" and Settings shows the
+2. Restart `npm run dev`. The navbar shows "● Live" and Settings shows the
    connection status. Sign up with two different browsers to test realtime
    multiplayer (create a room in one, join by code in the other).
-6. Promote the first admin in the SQL editor:
+3. Promote the first admin in the SQL editor:
    `update public.profiles set is_admin = true where username = '<you>';`
-7. **Do not** put the Supabase service-role key in frontend code — ever.
+4. **Do not** put the Supabase service-role key in frontend code — ever.
 
-Remaining work to go fully live: create the Supabase project, run the
-migrations + seed on it, and run the two-browser test (DEPLOYMENT.md §6
-step 9). The app code for Auth / Realtime / RPCs / admin roles is done.
+Live-test record: `docs/live-tests.md` (friend play, $20 Challenge, auction,
+Daily Draft — all proven live 2026-12-08).
 
 ## Deploy (Vercel + GitHub)
 
@@ -129,39 +127,47 @@ git push -u origin main
 
 ## Deployment readiness
 
-Phases 7–10 are done and verified (build ✅, 76 logic tests ✅, lint 0/0 ✅,
-19 E2E checks ✅, migrations + RPC + RLS tests pass on local PostgreSQL 16 ✅
-— see `docs/`). The app is **ready with caveats as a local-mode demo**, and
-its Supabase code is wired and waiting for credentials: it is **not yet
-ready as public multiplayer** until a Supabase project exists, the migrations
-+ seed run on it, and the two-browser test passes. Full report: `DEPLOYMENT.md`.
+Live since 2026-12-07 at https://spydex-draftx.vercel.app/ (GitHub
+`Skywithsumit/spydex-draftx`, Vercel auto-deploy on push to `main`).
+Supabase project `spydex-draftx` is live with migrations 0001–0017 and an
+83-character / 22-universe roster. Friend play, the $20 Draft Challenge,
+Character Auction and Daily Draft are all proven live (see
+`docs/live-tests.md`). Build, 341 logic tests, lint and 13 Playwright E2E
+suites pass — see `DEPLOYMENT.md`.
 **Do not deploy to production without Sumit's approval.**
 
 ## Project structure
 
 ```
-src/app/            All 18 routes (/, /login, /signup, /dashboard, /create, /join,
+src/app/            All 24 routes (/, /login, /signup, /dashboard, /create, /join,
                     /room/[code], /anime, /characters, /character/[id], /battle/[id],
                     /results/[id], /leaderboard, /profile/[id], /history, /settings,
-                    /how-to-play, /admin)
+                    /how-to-play, /admin, /daily, /collection, /solo-role-draft,
+                    /terms, /privacy, /auth/callback)
 src/components/     Navbar, Footer, CharacterCard (+Avatar/StatBar)
-src/lib/            data.ts (15 universes, 57 characters), rating.ts, simulator.ts,
+src/lib/            data.ts (22 universes, 83 characters), rating.ts, simulator.ts,
                     draft.ts, store.ts (local mode), supabase.ts (Auth/RPC/queries),
                     mode.ts (local vs Supabase mode + RPC validators),
-                    realtime.ts (Realtime channels + presence), auth.ts (useAuth)
-supabase/migrations/ 0001_initial_schema.sql (16 tables + RLS + 3 RPC functions),
-                    0002_security_hardening.sql, 0003_phase10.sql (close_voting,
-                    record_battle_rounds, handle_new_user trigger, API grants)
-supabase/seed.sql   generated by `npm run seed:sql` (15 universes, 57 characters)
-scripts/test-logic.ts  76 unit checks (rating, simulator, draft, leaderboard, voting, achievements, Phase 10 mode/RPC/DB-draft)
+                    realtime.ts (Realtime channels + presence), auth.ts (useAuth),
+                    daily.ts (Daily Draft), collection.ts, role-draft.ts,
+                    auction.ts ($20 fixed, $1 start), sound.ts (Web Audio cues),
+                    avatar.ts (profile-photo upload)
+supabase/migrations/ 0001_initial_schema.sql through 0017_auction_fixed_20_start_1.sql
+                    (16+ tables + RLS + 15 RPC functions; 0015 avatar Storage bucket,
+                    0016 role-draft XP, 0017 $20 fixed + $1 start auction rules)
+supabase/seed.sql   generated by `npm run seed:sql` (22 universes, 83 characters)
+scripts/test-logic.ts  341 logic checks (rating, simulator, draft, leaderboard, voting, achievements, Phase 10 mode/RPC/DB-draft, auction, daily, collection, role draft, avatar, sound, team-size rules)
 scripts/e2e.mjs         19 end-to-end checks (signup → draft → battle → vote)
+scripts/e2e-auction.mjs, e2e-budget.mjs, e2e-daily.mjs, e2e-collection.mjs, e2e-role-draft.mjs, e2e-settings.mjs, e2e-animated-auction.mjs, e2e-profile-xp.mjs, e2e-1v1-team-size.mjs  mode-specific E2E suites
 scripts/screenshots.mjs desktop (1280px) + mobile (375px) screenshots → docs/screenshots/
 scripts/validate-migrations.ts  pg-mem migration check (`npm run validate:migrations`)
 scripts/validate-local-postgres.sh  full migration + RPC + RLS validation on local PostgreSQL 16
-docs/                   build/test/lint/e2e logs + DEPLOYMENT.md readiness report
+docs/                   build/test/lint/e2e logs + DEPLOYMENT.md readiness report + live-tests.md live-test log
 ```
 
 ## Artwork
 
-All character visuals are original gradient/initial avatars. No copyrighted anime
-artwork was scraped or bundled.
+All character visuals are original AI-generated portraits (83 characters,
+`public/characters/`). No copyrighted anime artwork was scraped or bundled.
+Reference screenshots/videos in `docs/live-preview/` are concept references
+only and are not shipped to users.

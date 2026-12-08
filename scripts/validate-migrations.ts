@@ -30,6 +30,7 @@ const KNOWN_LIMITS = [
   /function public\.complete_battle/i,
   /function public\.create_battle/i,
   /function public\.close_voting/i,
+  /split_part/i, // pg-mem: split_part() is not implemented (real Postgres has it — 0007's live trigger already uses it)
   /function public\.record_battle_rounds/i,
   /function public\.start_auction/i,
   /function public\.place_auction_bid/i,
@@ -158,6 +159,8 @@ async function main() {
     "supabase/migrations/0007_anonymous_guests.sql",
     "supabase/migrations/0008_budget_draft.sql",
     "supabase/migrations/0009_character_auction.sql",
+    "supabase/migrations/0010_oauth_display_names.sql",
+    "supabase/migrations/0011_draft_next_turn.sql",
     "supabase/seed.sql",
   ]) await runFileLogged(file);
 

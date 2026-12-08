@@ -67,7 +67,7 @@ function abilityIcon(a: string) {
 export default function RoomPage() {
   const params = useParams(); const code = String(params.code || "");
   const router = useRouter();
-  const { user: authUser, mode } = useAuth();
+  const { user: authUser, mode, loading: authLoading } = useAuth();
   const localUser: User | null = useBrowserValue("session", () => getSession(), null);
   const user = mode === "supabase" ? authUser : localUser;
   const localRoom: Room | null = useBrowserValue(`room-${code}`, () => getRoom(code) || null, null);
@@ -543,7 +543,7 @@ export default function RoomPage() {
         </div>
         {room.status === "lobby" && inLobby && (
           <div className="mt-4 flex flex-wrap gap-3 items-center">
-            {isHost ? <button onClick={start} disabled={busy} className="gradient-bg rounded-lg px-6 py-2.5 font-black flex items-center gap-2 disabled:opacity-50"><Play size={16} /> {room.mode === "auction" ? "START AUCTION" : "START DRAFT"}</button> : mode === "supabase" && !isMember ? (
+            {authLoading ? <p className="text-sm text-[#9CA3AF]">Loading…</p> : isHost ? <button onClick={start} disabled={busy} className="gradient-bg rounded-lg px-6 py-2.5 font-black flex items-center gap-2 disabled:opacity-50"><Play size={16} /> {room.mode === "auction" ? "START AUCTION" : "START DRAFT"}</button> : mode === "supabase" && !isMember ? (
               user ? <button onClick={joinSbRoom} disabled={busy} className="gradient-bg rounded-lg px-6 py-2.5 font-black flex items-center gap-2 disabled:opacity-50"><Users size={16} /> JOIN THIS ROOM</button>
               : <Link href="/login" className="gradient-bg rounded-lg px-6 py-2.5 font-black">Log in to join this room</Link>
             ) : <p className="text-sm text-[#9CA3AF]">Waiting for the host to start the {room.mode === "auction" ? "auction" : "draft"}…</p>}

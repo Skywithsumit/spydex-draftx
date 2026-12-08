@@ -33,6 +33,7 @@ export default function DashboardPage() {
   useEffect(() => { if (mode === "supabase" && !loading && !authUser) router.push("/login"); }, [router, mode, loading, authUser]);
 
   const user = mode === "supabase" ? authUser : localUser;
+  if (loading) return <p className="text-center py-20 text-[#9CA3AF]">Loading…</p>;
   if (!user) return <p className="text-center py-20 text-[#9CA3AF]">Redirecting to login…</p>;
   const battles = mode === "supabase" ? sbBattles : localBattles;
   const stats = mode === "supabase"

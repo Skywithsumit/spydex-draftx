@@ -29,8 +29,15 @@ export function subscribeToRoom(
     .on("postgres_changes", { event: "*", schema: "public", table: "auction_states", filter: `room_code=eq.${code.toUpperCase()}` }, () => onEvent({ type: "auction" }))
     .on("presence", { event: "sync" }, () => {
       const state = channel.presenceState() as Record<string, { user_id?: string; username?: string }[]>;
-      const online = Object.values(state).flat().map((p) => ({ userId: String(p.user_id || ""), username: String(p.username || "Player") })).filter((p) => p.userId);
-      onEvent({ type: "presence", online });
+      // One entry per user: the same client can be tracked twice (two tabs,
+      // or a re-track after the session changes), which would inflate the
+      // "N online" count. The count is people, not sockets.
+      const byId = new Map<string, { userId: string; username: string }>();
+      for (const p of Object.values(state).flat()) {
+        const userId = String(p.user_id || "");
+        if (userId && !byId.has(userId)) byId.set(userId, { userId, username: String(p.username || "Player") });
+      }
+      onEvent({ type: "presence", online: [...byId.values()] });
     })
     .subscribe();
   return () => { void sb.removeChannel(channel); };

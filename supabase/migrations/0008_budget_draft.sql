@@ -83,6 +83,9 @@ declare
   v_spent int;
   v_slots_left int;
   v_min_complete int;
+  v_next_total int;
+  v_next_round int;
+  v_next_idx int;
 begin
   select * into v_room from public.rooms where code = p_room for update;
   if not found then return jsonb_build_object('ok', false, 'error', 'room-not-found'); end if;
@@ -137,6 +140,18 @@ begin
   end if;
   insert into public.draft_picks (room_code, user_id, character_id, pick_order)
     values (p_room, auth.uid(), p_character, v_mine + 1);
-  update public.rooms set current_round = v_round, current_turn_index = v_idx where code = p_room;
+  -- Store the NEXT turn, not the one just played: the UI reads
+  -- current_turn_index as the next picker (activePlayer in
+  -- src/lib/draft.ts), so storing v_idx (the just-picked slot) left the
+  -- page showing the previous picker as "Your turn" after every pick.
+  v_next_total := v_total + 1;
+  if v_next_total >= array_length(v_players, 1) * v_room.team_size then
+    -- Draft complete: buildDraftStateFromDb overrides these anyway.
+    v_next_round := v_room.team_size; v_next_idx := 0;
+  else
+    v_next_round := floor(v_next_total::numeric / array_length(v_players, 1))::int + 1;
+    v_next_idx := v_next_total % array_length(v_players, 1);
+  end if;
+  update public.rooms set current_round = v_next_round, current_turn_index = v_next_idx where code = p_room;
   return jsonb_build_object('ok', true, 'pick_order', v_mine + 1, 'round', v_round);
 end $$;

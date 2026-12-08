@@ -68,7 +68,18 @@ export function useAuth(): { user: AuthUser | null; loading: boolean; mode: Back
     const load = async () => {
       const u = await getSupabaseAuthUser();
       if (cancelled) return;
-      if (!u) { setSbUser(null); setSbLoading(false); return; }
+      if (!u) {
+        // Drop a stale pre-anonymous local guest session (created by Play
+        // as Guest before anonymous sign-in existed). If it survives, the
+        // fallback below would silently run the live site in local mode.
+        // The user lands on /login, where Play as Guest mints a real
+        // anonymous Supabase account instead.
+        if (getSession()?.isGuest) {
+          clearGuestSession();
+          if (typeof window !== "undefined") window.dispatchEvent(new Event("sdx-session"));
+        }
+        setSbUser(null); setSbLoading(false); return;
+      }
       const profile = await fetchProfile(u.id);
       if (cancelled) return;
       // Anonymous Supabase users are guests: real uid (rooms/battles work),
@@ -107,9 +118,13 @@ export function useAuth(): { user: AuthUser | null; loading: boolean; mode: Back
 
   if (mode === "supabase") {
     if (sbUser) return { user: sbUser, loading: sbLoading, mode, signOut, refresh };
-    // No Supabase account? A guest session (localStorage) still lets the
-    // user play the full local game — the engine runs in local mode.
-    if (localSession?.isGuest) return { user: localUserToAuth(localSession), loading: false, mode: "local", signOut, refresh };
+    // Never fall back to a localStorage guest here. Returning mode:"local"
+    // would silently downgrade the whole app — Navbar badge, Create, Join
+    // and Room all switch to local-only — so a guest's rooms never reach
+    // the database and friends get "No room found", with no error shown.
+    // A stale local guest survives closing/reopening the tab, so the trap
+    // never clears itself. Returning no user sends the user to /login,
+    // where Play as Guest creates a real anonymous Supabase account.
     return { user: null, loading: sbLoading, mode, signOut, refresh };
   }
   return { user: localSession ? localUserToAuth(localSession) : null, loading: false, mode, signOut, refresh };

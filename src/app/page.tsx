@@ -22,7 +22,7 @@ const FAQS = [
   { q: "How does the battle simulator decide a winner?", a: "It combines team power, speed advantage, ability counters, synergy and seeded per-round variance. The highest-rated team does not automatically win — underdogs can stage comebacks. Results are deterministic for the same teams and seed, so battles are replayable." },
   { q: "Are the power ratings official?", a: "No. They are game-balancing estimates created for fair play, not official canonical anime power measurements. Cross-universe battles are fictional simulations." },
   { q: "Can I play alone?", a: "Yes — create a room and add AI opponents to fill it, then draft and battle right away. Invite friends with the room code for real multiplayer." },
-  { q: "Can I play without an account?", a: "Yes — Play as Guest and the full game works with no sign-up. Guests play in their browser only: log in or sign up to save XP, level up, earn achievements and climb the leaderboard." },
+  { q: "Can I play without an account?", a: "Yes — Play as Guest and the full game works with no sign-up, including rooms with friends by code. Guest progress isn't saved: log in or sign up to save XP, level up, earn achievements and climb the leaderboard." },
   { q: "Do I need Supabase to play locally?", a: "No. Local mode stores everything in your browser. Connect Supabase (see README) for real accounts and realtime multiplayer across devices." },
 ];
 

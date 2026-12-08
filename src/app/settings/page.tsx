@@ -1,14 +1,49 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { getSession, getUsers, saveUsers, setSession, isAdmin, setAdmin, AVATAR_COLORS, useBrowserValue, type User } from "@/lib/store";
+import { Check, Dices, Flower2, LogOut, Moon, Palette, Settings as SettingsIcon, Shield, Sparkles, UserRound } from "lucide-react";
+import { getSession, getUsers, saveUsers, setSession, isAdmin, setAdmin, AVATAR_COLORS, useBrowserValue, initials, type User } from "@/lib/store";
 import { isSupabaseConfigured, getSupabase, updateProfile } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
+import { THEMES, usePreferences, setTheme, setPetals, setReduceEffects, type ThemeId } from "@/lib/preferences";
+
+// SPYDEX's own display-name word lists (adjective + noun), in the spirit of
+// "Sleepy Hunter" — generated locally, saved through the normal save flow.
+const NAME_ADJ = ["Sleepy", "Brave", "Cosmic", "Silent", "Golden", "Lucky", "Shadow", "Stormy", "Mystic", "Rapid", "Fierce", "Happy", "Iron", "Neon", "Clever", "Wild", "Calm", "Thunder", "Crystal", "Ember"];
+const NAME_NOUN = ["Hunter", "Ronin", "Sage", "Titan", "Fox", "Wolf", "Dragon", "Samurai", "Ninja", "Legend", "Knight", "Phoenix", "Falcon", "Warden", "Blader", "Sorcerer", "Ranger", "Guardian", "Striker", "Monarch"];
+function randomName(except = ""): string {
+  let n = "";
+  do {
+    n = `${NAME_ADJ[Math.floor(Math.random() * NAME_ADJ.length)]} ${NAME_NOUN[Math.floor(Math.random() * NAME_NOUN.length)]}`;
+  } while (n === except);
+  return n;
+}
+
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return <h2 className="text-xs font-black tracking-[0.3em] text-[#A5A5BC] mt-8 mb-3">{children}</h2>;
+}
+
+function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={`relative h-7 w-12 shrink-0 rounded-full transition ${checked ? "bg-[#EC4899]" : "bg-white/15"}`}
+    >
+      <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${checked ? "left-[22px]" : "left-0.5"}`} />
+    </button>
+  );
+}
 
 export default function SettingsPage() {
   const router = useRouter();
   const { user: authUser, loading, mode, signOut } = useAuth();
   const sessionUser: User | null = useBrowserValue("session", () => getSession(), null);
+  const prefs = usePreferences();
   const [name, setName] = useState("");
   const [color, setColor] = useState(AVATAR_COLORS[0]);
   const [admin, setAdminFlag] = useState(false);
@@ -24,11 +59,11 @@ export default function SettingsPage() {
     setColor(user.avatarColor);
     if (mode === "local") setAdminFlag(isAdmin());
   }
-  if (!loading && !user) return <p className="text-center py-20 text-[#9CA3AF]">Redirecting to login… <a href="/login" className="text-[#A78BFA] font-bold">Log in →</a></p>;
-  if (!user) return <p className="text-center py-20 text-[#9CA3AF]">Loading…</p>;
+  if (loading) return <p className="text-center py-20 text-[#9CA3AF]">Loading…</p>;
 
   const save = async () => {
     setErr(""); setMsg("");
+    if (!user) return;
     if (mode === "supabase") {
       const ok = await updateProfile(user.id, { username: name.trim() || user.username, avatar_color: color });
       if (!ok) { setErr("Could not save settings — check your connection and try again."); return; }
@@ -50,16 +85,122 @@ export default function SettingsPage() {
     setSession(updated); setAdmin(admin); setMsg("Settings saved (local demo mode)."); window.dispatchEvent(new Event("sdx-session"));
   };
 
+  const lookSection = (
+    <>
+      <SectionLabel>LOOK</SectionLabel>
+      <div className="grid sm:grid-cols-3 gap-3">
+        {THEMES.map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setTheme(t.id as ThemeId)}
+            aria-pressed={prefs.theme === t.id}
+            className={`glass rounded-2xl p-4 text-left transition hover:-translate-y-0.5 ${prefs.theme === t.id ? "ring-2 ring-[#EC4899]" : ""}`}
+          >
+            <span className="flex gap-1.5">
+              {t.dots.map((d) => <span key={d} className="w-6 h-6 rounded-full ring-1 ring-white/20" style={{ background: d }} />)}
+            </span>
+            <span className="mt-3 flex items-center gap-2 font-bold">
+              {t.id === "sakura" ? <Sparkles size={16} className="text-[#F9A8D4]" /> : t.id === "matcha" ? <Flower2 size={16} className="text-[#00E89D]" /> : <Moon size={16} className="text-[#A78BFA]" />}
+              {t.name}
+              {prefs.theme === t.id && <Check size={16} className="text-[#EC4899] ml-auto" />}
+            </span>
+            <span className="block text-xs text-[#9CA3AF] mt-1">{t.desc}</span>
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-[#9CA3AF] mt-2">The look changes the whole site at once and is remembered on this device.</p>
+    </>
+  );
+
+  const effectsSection = (
+    <>
+      <SectionLabel>EFFECTS</SectionLabel>
+      <div className="glass rounded-2xl divide-y divide-white/5">
+        <div className="flex items-center gap-4 p-5">
+          <div className="flex-1">
+            <p className="font-bold">Sakura petals</p>
+            <p className="text-sm text-[#9CA3AF]">Falling pink petals across the site.</p>
+            {prefs.reduce && <p className="text-xs text-amber-300 mt-1">Paused while Reduce effects is on.</p>}
+          </div>
+          <Toggle checked={prefs.petals} onChange={setPetals} label="Sakura petals" />
+        </div>
+        <div className="flex items-center gap-4 p-5">
+          <div className="flex-1">
+            <p className="font-bold">Reduce effects</p>
+            <p className="text-sm text-[#9CA3AF]">Calmer motion, no petals or flashing animations. Follows your device setting until you change it here.</p>
+          </div>
+          <Toggle checked={prefs.reduce} onChange={setReduceEffects} label="Reduce effects" />
+        </div>
+      </div>
+    </>
+  );
+
+  // Logged out: look + effects still work (they are device settings), and
+  // Account points at the real sign-in. Name / security need an account.
+  if (!user) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-10">
+        <h1 className="text-3xl font-black flex items-center gap-2"><SettingsIcon className="text-[#EC4899]" /> Settings</h1>
+        <SectionLabel>ACCOUNT</SectionLabel>
+        <div className="glass rounded-2xl p-6">
+          <p className="font-bold">Sign in to keep your progress on every device.</p>
+          <p className="text-sm text-[#9CA3AF] mt-1">Your XP, levels and achievements are saved to your account. Guests can still play — but guest progress is not saved.</p>
+          <Link href="/login" className="gradient-bg rounded-lg px-6 py-2.5 font-bold inline-block mt-4">Log in / Sign up</Link>
+          <p className="text-xs text-[#9CA3AF] mt-3">Email, Google, or play as a guest — no birth year needed. <Link href="/privacy" className="underline">Privacy</Link> · <Link href="/terms" className="underline">Terms</Link></p>
+        </div>
+        {lookSection}
+        {effectsSection}
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-2xl px-4 py-10">
-      <h1 className="text-3xl font-black">Settings</h1>
-      <div className="glass rounded-2xl p-6 mt-6 space-y-5">
-        <div><label className="text-sm font-bold">Username</label><input value={name} onChange={(e) => setName(e.target.value)} className="w-full mt-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2.5" /></div>
-        <div><label className="text-sm font-bold">Avatar colour</label><div className="flex gap-2 mt-2">{AVATAR_COLORS.map((c) => <button key={c} onClick={() => setColor(c)} className={`w-9 h-9 rounded-full ${color === c ? "ring-2 ring-white" : ""}`} style={{ background: c }} aria-label={c} />)}</div></div>
+      <h1 className="text-3xl font-black flex items-center gap-2"><SettingsIcon className="text-[#EC4899]" /> Settings</h1>
+
+      <SectionLabel>ACCOUNT</SectionLabel>
+      <div className="glass rounded-2xl p-6">
+        <div className="flex items-center gap-3">
+          <span className="w-12 h-12 rounded-full flex items-center justify-center text-sm font-bold shrink-0" style={{ background: user.avatarColor }}>{initials(user.username)}</span>
+          <div className="min-w-0">
+            <p className="font-bold truncate">{user.username}</p>
+            <p className="text-sm text-[#9CA3AF] truncate">
+              {mode === "supabase" ? (user.isGuest ? "Guest — anonymous Supabase account" : `Supabase account${user.email ? ` · ${user.email}` : ""}`) : "Local demo account"}
+              {user.isGuest && <span className="ml-2 text-[10px] font-black bg-amber-400/15 text-amber-300 rounded-full px-2 py-0.5">GUEST</span>}
+              {user.isAdmin && <span className="ml-2 text-[10px] font-black bg-green-400/15 text-green-300 rounded-full px-2 py-0.5">ADMIN</span>}
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-3 mt-4">
+          <Link href="/dashboard" className="glass rounded-lg px-4 py-2 text-sm font-bold">Go to dashboard</Link>
+          <button onClick={async () => { await signOut(); router.push("/"); }} className="glass rounded-lg px-4 py-2 text-sm font-bold flex items-center gap-2"><LogOut size={15} /> Log out</button>
+        </div>
+        {mode === "supabase" && user.isAdmin && <p className="text-sm text-green-400 mt-3">Admin — your role comes from profiles.is_admin in the database.</p>}
+      </div>
+
+      <SectionLabel>YOUR NAME</SectionLabel>
+      <div className="glass rounded-2xl p-6">
+        <label className="text-sm font-bold flex items-center gap-2"><UserRound size={15} className="text-[#A78BFA]" /> Display name</label>
+        <div className="flex gap-3 mt-2">
+          <input value={name} onChange={(e) => setName(e.target.value)} className="min-w-0 flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2.5" placeholder="Your display name" />
+          <button onClick={() => setName(randomName(name))} className="glass rounded-lg px-4 py-2.5 font-bold flex items-center gap-2 shrink-0" title="Generate a random name" aria-label="Shuffle name"><Dices size={18} /> Shuffle</button>
+        </div>
+        <p className="text-xs text-[#9CA3AF] mt-2">Shown on the leaderboard and in rooms. Press Save settings below to keep it.</p>
+        <div className="mt-4">
+          <label className="text-sm font-bold flex items-center gap-2"><Palette size={15} className="text-[#EC4899]" /> Avatar colour</label>
+          <div className="flex gap-2 mt-2">{AVATAR_COLORS.map((c) => <button key={c} onClick={() => setColor(c)} className={`w-9 h-9 rounded-full ${color === c ? "ring-2 ring-white" : ""}`} style={{ background: c }} aria-label={c} />)}</div>
+        </div>
+      </div>
+
+      {lookSection}
+      {effectsSection}
+
+      <SectionLabel>SECURITY</SectionLabel>
+      <div className="glass rounded-2xl p-6 space-y-5">
         {mode === "supabase" ? (
           <div>
-            <label className="text-sm font-bold">New password (optional)</label>
-            <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="w-full mt-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2.5" placeholder="Leave blank to keep your current password" />
+            <label className="text-sm font-bold flex items-center gap-2"><Shield size={15} className="text-[#38BDF8]" /> New password (optional)</label>
+            <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="w-full mt-2 bg-white/5 border border-white/10 rounded-lg px-3 py-2.5" placeholder="Leave blank to keep your current password" />
             <p className="text-xs text-[#9CA3AF] mt-1">Changed via Supabase Auth — hashed server-side, never stored in this app.</p>
           </div>
         ) : (
@@ -68,14 +209,14 @@ export default function SettingsPage() {
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={admin} onChange={(e) => setAdminFlag(e.target.checked)} className="accent-[#8B5CF6]" /> Enable local admin (demo only — real admin roles need Supabase RLS)</label>
           </>
         )}
-        {mode === "supabase" && user.isAdmin && <p className="text-sm text-green-400">Admin — your role comes from profiles.is_admin in the database.</p>}
-        {err && <p className="text-sm text-red-400">{err}</p>}
+        {err && <p className="text-sm text-red-400" role="alert">{err}</p>}
         {msg && <p className="text-sm text-green-400">{msg}</p>}
         <div className="flex gap-3">
           <button onClick={save} className="gradient-bg rounded-lg px-6 py-2.5 font-bold">Save settings</button>
           <button onClick={async () => { await signOut(); router.push("/"); }} className="glass rounded-lg px-6 py-2.5 font-bold">Log out</button>
         </div>
       </div>
+
       <div className="glass rounded-2xl p-6 mt-4 text-sm">
         <h2 className="font-black">Connection status</h2>
         <p className="text-[#9CA3AF] mt-2">Mode: <b className={mode === "supabase" ? "text-green-400" : "text-amber-300"}>{mode === "supabase" ? "Supabase — real accounts, realtime multiplayer" : "Local demo mode"}</b>. Supabase: <b className={isSupabaseConfigured() ? "text-green-400" : "text-amber-300"}>{isSupabaseConfigured() ? "Configured (env vars present)" : "Not configured — running in local mode"}</b>. {isSupabaseConfigured() ? "" : "Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in .env.local after running the migrations in supabase/migrations/ (see README). Password reset and cross-device realtime multiplayer need Supabase."}</p>

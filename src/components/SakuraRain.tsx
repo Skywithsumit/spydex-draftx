@@ -1,11 +1,17 @@
 "use client";
 import { useEffect, useRef } from "react";
+import { usePreferences } from "@/lib/preferences";
 
 // Full-page anime atmosphere for the homepage: falling pink sakura petals
 // drifting and swaying, plus fine rain streaks, drawn on one lightweight
 // canvas. pointer-events: none, so it never blocks clicks. It respects
 // prefers-reduced-motion (renders a few still petals, no animation) and
 // pauses when the tab is hidden.
+//
+// It is also gated by the stored display preferences (lib/preferences):
+// the "Sakura petals" setting turns it off entirely, and "Reduce effects"
+// turns it off too. The homepage renders its own instance; EffectsProvider
+// renders one on every other route — never both on the same page.
 type Petal = {
   x: number; y: number; size: number; speed: number; sway: number;
   swaySpeed: number; phase: number; rot: number; rotSpeed: number;
@@ -37,8 +43,10 @@ function drawPetal(ctx: CanvasRenderingContext2D, p: Petal) {
   ctx.restore();
 }
 
-export default function SakuraRain() {
+export default function SakuraRain({ className = "pointer-events-none fixed inset-0 z-[1]" }: { className?: string } = {}) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const prefs = usePreferences();
+  const enabled = prefs.petals && !prefs.reduce;
 
   useEffect(() => {
     const canvas = ref.current;
@@ -153,13 +161,13 @@ export default function SakuraRain() {
       window.removeEventListener("resize", resize);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, []);
+  }, [enabled]); // Re-run when the petals setting flips: the canvas only exists while enabled.
 
-  return (
+  return enabled ? (
     <canvas
       ref={ref}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-[1]"
+      className={className}
     />
-  );
+  ) : null;
 }

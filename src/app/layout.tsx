@@ -3,6 +3,7 @@ import { Sora, Inter, Rajdhani } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import EffectsProvider from "@/components/EffectsProvider";
 
 // Premium AAA gaming type system: Sora for headings, Inter for body text,
 // Rajdhani for ratings, countdowns and numerical values.
@@ -20,10 +21,17 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${sora.variable} ${inter.variable} ${rajdhani.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col bg-[#080810] text-[#F8FAFC]">
-        <Navbar />
-        <main className="flex-1">{children}</main>
-        <Footer />
+      <head>
+        {/* Apply the stored theme before first paint (no flash of the
+            default grade). EffectsProvider re-applies on every change. */}
+        <script dangerouslySetInnerHTML={{ __html: `(function(){try{var t=localStorage.getItem('sdx-theme');if(t)document.documentElement.setAttribute('data-theme',t);var r=localStorage.getItem('sdx-reduce-effects');if(r==='true'||(r===null&&window.matchMedia('(prefers-reduced-motion: reduce)').matches))document.documentElement.setAttribute('data-reduce-effects','true');}catch(e){}})();` }} />
+      </head>
+      <body className="min-h-full flex flex-col text-[#F8FAFC]">
+        <EffectsProvider>
+          <Navbar />
+          <main className="flex-1">{children}</main>
+          <Footer />
+        </EffectsProvider>
       </body>
     </html>
   );

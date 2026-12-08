@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { Swords, LogOut, Users, Globe, Trophy, BookOpen, ChevronRight, Flower2 } from "lucide-react";
+import { Swords, LogOut, Users, Globe, Trophy, BookOpen, ChevronRight, Flower2, Settings } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { initials } from "@/lib/store";
 import Logo from "@/components/Logo";
@@ -49,12 +49,14 @@ export default function Navbar() {
               </Link>
               {user.isGuest && <Link href="/login" className="px-3 py-2 text-sm font-bold text-[#A78BFA]">Log in</Link>}
               <Link href="/create" className="gradient-bg rounded-lg px-4 py-2 text-sm font-bold flex items-center gap-1.5 transition hover:-translate-y-0.5 hover:shadow-[0_8px_30px_rgba(224,64,251,0.45)]"><Swords size={16} /> Start Battle</Link>
+              <Link href="/settings" className="p-2 rounded-lg hover:bg-white/10" title="Settings" aria-label="Settings"><Settings size={18} /></Link>
               <button onClick={async () => { await signOut(); router.push("/"); }} className="p-2 rounded-lg hover:bg-white/10" title="Log out"><LogOut size={18} /></button>
             </>
           ) : (
             <>
               <button onClick={() => setSignInOpen(true)} className="px-4 py-2 text-sm font-semibold hover:text-white text-[#9CA3AF]">Log in</button>
               <Link href="/signup" className="gradient-bg sakura-glow rounded-lg px-4 py-2 text-sm font-bold">Sign up</Link>
+              <Link href="/settings" className="p-2 rounded-lg hover:bg-white/10" title="Settings" aria-label="Settings"><Settings size={18} /></Link>
             </>
           )}
         </div>
@@ -92,6 +94,15 @@ export default function Navbar() {
                   </Link>
                 </motion.div>
               ))}
+              <motion.div initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.05 * LINKS.length }}>
+                <Link href="/settings" onClick={() => setOpen(false)} className="flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-white/5 font-semibold text-sm">
+                  <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ background: "#00E89D22", color: "#00E89D" }}>
+                    <Settings size={18} />
+                  </span>
+                  Settings
+                  <ChevronRight size={16} className="ml-auto text-[#9CA3AF]" />
+                </Link>
+              </motion.div>
               <div className="border-t border-white/5 mt-1 pt-3 px-1 pb-1">
                 {user ? (
                   <>

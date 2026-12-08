@@ -5,11 +5,14 @@ import Link from "next/link";
 import { getSupabase } from "@/lib/supabase";
 
 /** OAuth return page: Supabase redirects here after Google / Apple sign-in.
- * PKCE flow (see getSupabase) returns a `code` query parameter, exchanged
- * for a session below. As a safety net, if there is no code but the
- * Supabase client already holds a session (implicit-flow tokens in the
- * URL hash), we go straight to the dashboard instead of wrongly telling
- * the user the sign-in failed. */
+ *
+ * Do NOT call exchangeCodeForSession here. The Supabase client exchanges
+ * the PKCE code from the URL automatically on load (detectSessionInUrl):
+ * calling it again manually fails with "PKCE code verifier not found in
+ * storage", because the first exchange already consumed the verifier —
+ * and it shows that error even though the sign-in actually succeeded.
+ * So this page only waits for the session: getSession() triggers the
+ * automatic exchange, and onAuthStateChange catches the SIGNED_IN event. */
 function CallbackInner() {
   const router = useRouter();
   const params = useSearchParams();
@@ -25,22 +28,24 @@ function CallbackInner() {
     if (errParam || !sbAvailable) return;
     const sb = getSupabase();
     if (!sb) return;
-    if (code) {
-      sb.auth.exchangeCodeForSession(code).then(({ error }) => {
-        if (error) { setMsg(`Sign-in failed: ${error.message}`); return; }
-        window.dispatchEvent(new Event("sdx-session"));
-        router.push("/dashboard");
-      });
-      return;
-    }
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      window.dispatchEvent(new Event("sdx-session"));
+      router.push("/dashboard");
+    };
+    // Triggers the automatic code exchange (if a code is in the URL) and
+    // returns the session once it is established.
     sb.auth.getSession().then(({ data }) => {
-      if (data.session) {
-        window.dispatchEvent(new Event("sdx-session"));
-        router.push("/dashboard");
-      } else {
-        setMsg("No sign-in code was returned. Please try again from the login screen.");
-      }
+      if (data.session) finish();
+      else if (!code) setMsg("No sign-in code was returned. Please try again from the login screen.");
+      else setMsg("Sign-in failed — the login link may have expired. Please try again from the login screen.");
     });
+    const { data: sub } = sb.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN" && session) finish();
+    });
+    return () => sub.subscription.unsubscribe();
   }, [errParam, code, sbAvailable, router]);
   return (
     <div className="mx-auto max-w-md px-4 py-20 text-center">

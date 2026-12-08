@@ -48,6 +48,8 @@ const ROWS: Row[] = [
   ["sasuke-rinnegan", "Sasuke Uchiha", "naruto", "Rinnegan", "Sasuke wielding the Rinnegan — space-time ninjutsu and god-tier perception.", 95, 93, 85, 97, 95, 92, "Amenotejikara, Rinnegan, Susanoo", "Space-time control, near-perfect reads", "Heavy chakra cost per technique"],
   ["kakashi", "Kakashi Hatake", "naruto", "Base", "The Copy Ninja — over a thousand techniques and a strategist's mind.", 84, 86, 76, 90, 97, 95, "Chidori, Kamui, Copy Technique", "Tactical genius, technique variety", "Limited chakra reserves"],
   ["madara", "Madara Uchiha", "naruto", "Final", "The legendary Uchiha whose name alone ended wars.", 97, 92, 94, 97, 94, 99, "Perfect Susanoo, Limbo, Wood Release", "Overwhelming in every stat", "Arrogance invites traps"],
+  ["sakura-haruno", "Sakura Haruno", "naruto", "Base", "The kunoichi of Team 7 — monstrous strength and the finest medical ninjutsu in Konoha.", 88, 84, 86, 90, 88, 82, "Cherry Blossom Impact, Hundred Healings, Medical Ninjutsu", "Monster strength, elite medical ninjutsu", "Limited long-range options"],
+  ["jiraiya", "Jiraiya", "naruto", "Base", "The Toad Sage — one of the Legendary Sannin, master of Sage Mode and the Rasengan.", 90, 88, 88, 95, 92, 97, "Sage Mode, Rasengan, Toad Summons", "Sage Mode power, vast jutsu arsenal", "Sage Mode takes time to enter"],
   ["goku-base", "Goku", "dragon-ball", "Base", "The cheerful Saiyan who grows stronger with every fight.", 90, 90, 88, 88, 70, 95, "Kamehameha, Instant Transmission, Spirit Bomb", "Limitless growth, fight instinct", "Lets opponents power up"],
   ["goku-ui", "Goku", "dragon-ball", "Ultra Instinct", "Goku's body reacting on its own — the angels' technique.", 99, 99, 93, 97, 78, 97, "Ultra Instinct, Autonomous Dodge, Kamehameha", "Near-untouchable reflexes", "Stamina burn, hard to sustain"],
   ["vegeta-base", "Vegeta", "dragon-ball", "Base", "The proud Prince of all Saiyans, driven by rivalry.", 92, 89, 90, 87, 82, 96, "Galick Gun, Final Flash, Big Bang Attack", "Relentless pride-fuelled power", "Pride can be exploited"],
@@ -146,6 +148,8 @@ const WITH_IMAGE = new Set([
   "koro-sensei", "karma-akabane", "nagisa-shiota", "guts",
   "griffith", "casca", "jotaro-kujo", "giorno-giovanna",
   "dio-brando", "itachi", "beerus", "ace",
+  // Daily Draft (2026-12-08): Sakura + Jiraiya complete the 9-card Naruto deck.
+  "sakura-haruno", "jiraiya",
   // Batch 3 (2026-12-07): the remaining 41 — every character now has a portrait.
   "naruto-base", "sasuke-base", "kakashi", "goku-base",
   "vegeta-base", "frieza", "broly", "luffy-base",

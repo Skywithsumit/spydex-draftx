@@ -35,6 +35,8 @@ const KNOWN_LIMITS = [
   /function public\.start_auction/i,
   /function public\.place_auction_bid/i,
   /function public\.close_auction_lot/i,
+  /function public\.submit_daily_attempt/i,
+  /function public\.get_daily_leaderboard/i,
   /grant .* to (anon|authenticated)/i, // pg-mem has no anon/authenticated roles (Supabase provides them)
   /publication/i, // pg-mem: ALTER PUBLICATION (supabase_realtime) is not emulated
   /function public\.get_room_by_code/i, // pg-mem: SECURITY DEFINER + SET search_path in CREATE FUNCTION is not emulated; real Postgres runs it (proven by the live run)
@@ -162,6 +164,8 @@ async function main() {
     "supabase/migrations/0010_oauth_display_names.sql",
     "supabase/migrations/0011_draft_next_turn.sql",
     "supabase/migrations/0012_server_now.sql",
+    "supabase/migrations/0013_daily_draft.sql",
+    "supabase/migrations/0014_new_characters.sql",
     "supabase/seed.sql",
   ]) await runFileLogged(file);
 

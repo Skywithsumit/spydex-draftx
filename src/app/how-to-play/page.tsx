@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { Swords, Users, Zap, Trophy, Vote, Shield } from "lucide-react";
+import { Swords, Users, Zap, Trophy, Vote, Shield, CalendarDays } from "lucide-react";
 
 const STEPS = [
   { icon: Users, t: "Create or join a room", d: "Create a private or public room, or join with a 6-letter code. Rooms support 2–8 players, configurable team sizes (1–5), turn timers and universe restrictions.", img: "/characters/naruto-kcm.jpg", alt: "Naruto" },
@@ -19,7 +19,7 @@ export default function HowToPlayPage() {
         <div className="absolute inset-0 bg-gradient-to-t from-[#09090F]/90 via-transparent to-transparent" />
         <div className="relative p-6 md:p-8">
           <h1 className="text-3xl md:text-4xl font-black flex items-center gap-2">How to <span className="gradient-text">Play</span></h1>
-          <p className="text-[#D1D5DB] mt-2 max-w-2xl">Five modes: <b className="text-white">Anime Power Draft</b> (turn-based team building), <b className="text-white">$20 Draft Challenge</b> (build a 5-character team within a $20 budget — prices $2–$9 from ratings), <b className="text-white">Character Auction</b> (2 players, $20–$100 starting balance chosen at creation — bid on 10 characters one by one, 20s per lot, highest bidder wins; first to 5 wins a full team), <b className="text-white">1v1 Character Battle</b> (one character each), and <b className="text-white">Team vs Team</b> (full squads). All free, points-based play — no cash, no betting.</p>
+          <p className="text-[#D1D5DB] mt-2 max-w-2xl">Six modes: <b className="text-white">Anime Power Draft</b> (turn-based team building), <b className="text-white">$20 Draft Challenge</b> (build a 5-character team within a $20 budget — prices $2–$9 from ratings), <b className="text-white">Character Auction</b> (2 players, $20–$100 starting balance chosen at creation — bid on 10 characters one by one, 20s per lot, highest bidder wins; first to 5 wins a full team), <b className="text-white">Daily Draft</b> (one deck a day — the same 9 cards for everyone, skip 1, pick 5, Captain ×3, Vice Captain ×2, battle the Daily Rival), <b className="text-white">1v1 Character Battle</b> (one character each), and <b className="text-white">Team vs Team</b> (full squads). All free, points-based play — no cash, no betting.</p>
         </div>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mt-6">
@@ -36,6 +36,11 @@ export default function HowToPlayPage() {
             </div>
           </div>
         ))}
+      </div>
+      <div className="glass rounded-2xl p-5 mt-6">
+        <h2 className="font-black flex items-center gap-2"><CalendarDays size={18} className="text-[#A78BFA]" /> Daily Draft — one deck a day</h2>
+        <p className="text-sm text-[#9CA3AF] mt-2">Every day brings a new deck: the same 9 cards for everyone, from that day&rsquo;s universe (the universe rotates daily; Season 1 started 9 Oct 2026). Skip exactly 1 card, pick 5 from the remaining 8, then assign a Captain (rating ×3) and a Vice Captain (rating ×2) — your team score is the sum of the ratings with those multipliers. Submit and your team battles that day&rsquo;s seeded Daily Rival through the same simulator. You get exactly one try per day: logged-in players are locked in server-side, guests play in their own browser. The daily leaderboard ranks everyone by score (ties go to the earlier submission).</p>
+        <Link href="/daily" className="text-sm font-bold text-[#A78BFA] mt-3 inline-block">Play today&rsquo;s Daily Draft →</Link>
       </div>
       <div className="glass rounded-2xl p-5 mt-6">
         <h2 className="font-black flex items-center gap-2"><Shield size={18} className="text-[#A78BFA]" /> The rating formula</h2>

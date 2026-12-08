@@ -338,6 +338,63 @@ export async function fetchServerNowMs(): Promise<number | null> {
   return Number.isFinite(ms) ? ms : null;
 }
 
+// ---------- Daily Draft (Supabase mode, migration 0013) ----------
+
+export interface DailyAttemptRow {
+  id: string; user_id: string; play_date: string; day_number: number; universe: string;
+  deck: string[]; skipped_card: string | null; team: string[]; captain_id: string | null;
+  vice_captain_id: string | null; score: number; battle_id: string | null;
+  result: "win" | "loss" | null; created_at: string;
+}
+export interface DailyLeaderboardRow { username: string; score: number; result: string; created_at: string; }
+
+/** The caller's own attempt for a date (null = not played yet). RLS on
+ * daily_draft_attempts only ever returns the caller's own rows. */
+export async function fetchDailyAttempt(playDate: string): Promise<DailyAttemptRow | null> {
+  const sb = getSupabase(); if (!sb) return null;
+  const { data, error } = await sb.from("daily_draft_attempts").select("*").eq("play_date", playDate).maybeSingle();
+  if (error || !data) return null;
+  return data as DailyAttemptRow;
+}
+
+/** Top 50 scores for a date, via the get_daily_leaderboard RPC (the
+ * attempts table has no public read policy — the RPC is the only way to
+ * see other players' attempts, and it excludes guests). */
+export async function fetchDailyLeaderboard(playDate: string): Promise<DailyLeaderboardRow[]> {
+  const sb = getSupabase(); if (!sb) return [];
+  const { data, error } = await sb.rpc("get_daily_leaderboard", { p_date: playDate });
+  if (error || !data) return [];
+  return data as DailyLeaderboardRow[];
+}
+
+export interface DailySubmitInput {
+  playDate: string; dayNumber: number; universe: string; deck: string[]; skipped: string;
+  team: string[]; captain: string; vice: string; score: number;
+  winner: "A" | "B"; aPoints: number; bPoints: number; mvp: string | null;
+  explanation: string; rounds: BattleRoundInput[]; seed: string; rival: string[];
+}
+
+/** Submit a finished Daily Draft — the server validates the deck/team/
+ * roles/score, creates the battle + awards XP, and locks the day in one
+ * transaction (migration 0013). Guests must not call this: the RPC
+ * rejects them with 'guest-mode' and the client records locally instead. */
+export async function rpcSubmitDailyAttempt(input: DailySubmitInput): Promise<RpcResult<{ battle_id?: string }>> {
+  const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
+  const { data, error } = await sb.rpc("submit_daily_attempt", {
+    p_play_date: input.playDate, p_day_number: input.dayNumber, p_universe: input.universe,
+    p_deck: input.deck, p_skipped: input.skipped, p_team: input.team,
+    p_captain: input.captain, p_vice: input.vice, p_score: input.score,
+    p_winner: input.winner, p_a_points: input.aPoints, p_b_points: input.bPoints,
+    p_mvp: input.mvp, p_explanation: input.explanation,
+    p_rounds: input.rounds.map((r) => ({ round: r.round, text: r.text, aScore: r.aScore ?? 0, bScore: r.bScore ?? 0 })),
+    p_seed: input.seed, p_rival: input.rival,
+  });
+  if (error) return { ok: false, error: rpcError(error) };
+  const d = data as { ok?: boolean; error?: string; battle_id?: string } | null;
+  if (!d || d.ok !== true) return { ok: false, error: d?.error || "rpc-failed" };
+  return { ok: true, data: d };
+}
+
 // ---------- Rooms (Supabase mode) ----------
 
 export interface DbRoomRow {

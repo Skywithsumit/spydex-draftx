@@ -80,14 +80,28 @@ account for tests without his say-so.
 - Callback PKCE double-exchange bug fixed (commit `90461c2`). **Full
   re-test after the fix is still pending Sumit.**
 
-## 2026-12-08 — Phase 0 (pending — fill in after the browser run)
+## 2026-12-08 — Phase 0 deploy (migrations live 21:31–21:47 IST, deploy 21:47–21:58 IST)
 
-- Migrations `0015_avatar_storage`, `0016_role_draft_xp`,
-  `0017_auction_fixed_20_start_1` to run live in the SQL Editor, in order,
-  then verify: `avatars` bucket exists; `role_draft_attempts` +
-  `award_role_draft_xp` exist; `rooms.auction_balance` check = 20;
-  `place_auction_bid` first-bid minimum = $1.
-- Deploy: commit, push, Vercel READY, then live-test photo upload (test
-  account only), Solo Role Draft XP (+25 / +75 boss win) + level-up modal,
-  auction $1 start + $20 fixed, Daily Draft, Collection, friend-play join.
-- Sound check by ear (9 synth cues) in a real browser.
+- Migrations `0015_avatar_storage` + `0016_role_draft_xp` ran live
+  21:31–21:36 IST ("Success. No rows returned", verified: `avatars` bucket
+  + 4 policies; `role_draft_attempts` 0 rows + `award_role_draft_xp`
+  exists). Migration `0017_auction_fixed_20_start_1` initially FAILED
+  (check constraint violated by 2 legacy rooms rows with
+  `auction_balance = 30`); rows fixed 30 → 20, 0017 re-run 21:42–21:47 IST
+  "Success. No rows returned", verified: constraint `= 20`,
+  `place_auction_bid` `v_min := 1`, `start_auction` `v_balance := 20`,
+  83 characters.
+- Commits `795d628` (petals/branch), `1a9d269` (profile photo + XP),
+  `3a4771b` (animated auction + $20 fixed/$1 start), `4b952ac` (Phase 0
+  fixes + docs) pushed `bf66dbb..4b952ac`. NOTE: the Vercel GitHub webhook
+  did not fire for this push — deployment
+  `dpl_7MTgCr3N2at6wRAMsEcXizVvzdH4` (commit `4b952ac`) was created
+  manually via the Vercel API and reached READY. Logo work
+  (logo-emblem/logo-banner, `Logo.tsx`, favicon) was NOT committed — Sumit
+  has not approved the new logo.
+- HTTP 200 on `/`, `/daily`, `/collection`, `/solo-role-draft`,
+  `/settings`. Live `/anime` now renders "22 universes" (stale "Fifteen
+  universes" copy gone) — new code confirmed serving on production.
+- Live interactive tests (photo upload, Solo Role Draft XP, auction $1/$20,
+  Daily Draft, Collection, friend-play) + sound check by ear: PENDING —
+  browser run to follow; results to be added here.

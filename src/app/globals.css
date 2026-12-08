@@ -91,6 +91,11 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #8b5cf6; outline-
 .hero-drift { animation: hero-drift 18s ease-in-out infinite; }
 .hero-drift-slow { animation: hero-drift 26s ease-in-out infinite reverse; }
 
+/* Sakura branch sway: a breath of wind on the corner branches. Collapsed
+   by the reduced-motion / reduce-effects rules, like all other motion. */
+@keyframes sakura-branch-sway { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(0.7deg); } }
+.sakura-branch-sway { animation: sakura-branch-sway 9s ease-in-out infinite; }
+
 /* Whole-homepage green treatment (homepage only, .green-* classes). */
 .green-panel { background: linear-gradient(160deg, rgba(22, 56, 42, .72), rgba(16, 27, 46, .72)); border: 1px solid rgba(255, 255, 255, .09); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
 .green-card-hover { transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease; }

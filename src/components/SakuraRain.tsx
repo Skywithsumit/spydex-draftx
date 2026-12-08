@@ -6,7 +6,16 @@ import { usePreferences } from "@/lib/preferences";
 // drifting and swaying, plus fine rain streaks, drawn on one lightweight
 // canvas. pointer-events: none, so it never blocks clicks. It respects
 // prefers-reduced-motion (renders a few still petals, no animation) and
-// pauses when the tab is hidden.
+// pauses when the tab is hidden. Lush by design: 28–90 petals (desktop
+// ~90, mobile ~28) at 0.65–1.0 alpha plus 45–110 faint rain streaks, so
+// the blossom rain is clearly visible, not a whisper.
+//
+// A share of the petals visibly falls FROM the corner sakura branches
+// (see SakuraBranch.tsx — top-right and bottom-left): those petals spawn
+// in the branch-tip zones and respawn there, so the fall reads as "leaves
+// falling from the tree", not only random rain from the top edge. About a
+// fifth of the falling shapes are small oval leaves (pale green / pink)
+// mixed in with the blossom petals.
 //
 // It is also gated by the stored display preferences (lib/preferences):
 // the "Sakura petals" setting turns it off entirely, and "Reduce effects"
@@ -16,31 +25,87 @@ type Petal = {
   x: number; y: number; size: number; speed: number; sway: number;
   swaySpeed: number; phase: number; rot: number; rotSpeed: number;
   color: string; alpha: number;
+  origin: "top" | "tr" | "bl"; kind: "blossom" | "leaf";
 };
 type Drop = { x: number; y: number; len: number; speed: number; alpha: number };
 
 const PETAL_COLORS = ["#F9A8D4", "#F472B6", "#EC4899", "#FBCFE8", "#F5D0FE"];
+const LEAF_COLORS = ["#B7E4C7", "#A8D5A2", "#F9A8D4"];
+
+// Perf: each blossom is pre-rendered once per (colour, rounded size) to an
+// offscreen sprite, so the hot loop is a cheap drawImage per petal instead
+// of 5 ellipse paths per petal per frame (450+ path fills at 90 petals).
+const spriteCache = new Map<string, HTMLCanvasElement>();
+function blossomSprite(color: string, size: number): HTMLCanvasElement {
+  const key = `${color}|${Math.round(size)}`;
+  let s = spriteCache.get(key);
+  if (s) return s;
+  const half = Math.ceil(size * 1.2);
+  s = document.createElement("canvas");
+  s.width = half * 2;
+  s.height = half * 2;
+  const c = s.getContext("2d");
+  if (c) {
+    c.translate(half, half);
+    c.fillStyle = color;
+    for (let i = 0; i < 5; i++) {
+      c.save();
+      c.rotate((i * Math.PI * 2) / 5);
+      c.beginPath();
+      c.ellipse(0, -size * 0.55, size * 0.32, size * 0.62, 0, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    }
+    c.beginPath();
+    c.arc(0, 0, size * 0.16, 0, Math.PI * 2);
+    c.fillStyle = "#FDE68A";
+    c.fill();
+  }
+  spriteCache.set(key, s);
+  return s;
+}
 
 function drawPetal(ctx: CanvasRenderingContext2D, p: Petal) {
+  const sprite = p.kind === "leaf" ? leafSprite(p.color, p.size) : blossomSprite(p.color, p.size);
+  const half = Math.ceil(p.size * 1.2);
   ctx.save();
   ctx.translate(p.x, p.y);
   ctx.rotate(p.rot);
   ctx.globalAlpha = p.alpha;
-  ctx.fillStyle = p.color;
-  // Five soft petals around a centre — a simple sakura blossom.
-  for (let i = 0; i < 5; i++) {
-    ctx.save();
-    ctx.rotate((i * Math.PI * 2) / 5);
-    ctx.beginPath();
-    ctx.ellipse(0, -p.size * 0.55, p.size * 0.32, p.size * 0.62, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-  ctx.beginPath();
-  ctx.arc(0, 0, p.size * 0.16, 0, Math.PI * 2);
-  ctx.fillStyle = "#FDE68A";
-  ctx.fill();
+  ctx.drawImage(sprite, -half, -half);
   ctx.restore();
+}
+
+// Leaves: a small pointed oval with a centre vein, pre-rendered like the
+// blossoms so the hot loop stays a cheap drawImage.
+const leafCache = new Map<string, HTMLCanvasElement>();
+function leafSprite(color: string, size: number): HTMLCanvasElement {
+  const key = `${color}|${Math.round(size)}`;
+  let s = leafCache.get(key);
+  if (s) return s;
+  const half = Math.ceil(size * 1.2);
+  s = document.createElement("canvas");
+  s.width = half * 2;
+  s.height = half * 2;
+  const c = s.getContext("2d");
+  if (c) {
+    c.translate(half, half);
+    c.fillStyle = color;
+    // Pointed oval: two quadratic curves meeting at the tips.
+    c.beginPath();
+    c.moveTo(0, -size * 0.75);
+    c.quadraticCurveTo(size * 0.55, -size * 0.1, 0, size * 0.75);
+    c.quadraticCurveTo(-size * 0.55, -size * 0.1, 0, -size * 0.75);
+    c.fill();
+    c.strokeStyle = "rgba(0,0,0,0.18)";
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(0, -size * 0.6);
+    c.lineTo(0, size * 0.6);
+    c.stroke();
+  }
+  leafCache.set(key, s);
+  return s;
 }
 
 export default function SakuraRain({ className = "pointer-events-none fixed inset-0 z-[1]" }: { className?: string } = {}) {
@@ -71,27 +136,44 @@ export default function SakuraRain({ className = "pointer-events-none fixed inse
       canvas.style.width = `${w}px`;
       canvas.style.height = `${h}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const petalCount = Math.min(42, Math.max(18, Math.floor(w / 32)));
-      petals = Array.from({ length: petalCount }, (_, i) => ({
-        x: Math.random() * w,
-        y: Math.random() * h,
-        size: 6 + Math.random() * 9,
-        speed: 0.35 + Math.random() * 0.75,
-        sway: 18 + Math.random() * 34,
-        swaySpeed: 0.004 + Math.random() * 0.008,
-        phase: Math.random() * Math.PI * 2,
-        rot: Math.random() * Math.PI * 2,
-        rotSpeed: (Math.random() - 0.5) * 0.012,
-        color: PETAL_COLORS[i % PETAL_COLORS.length],
-        alpha: 0.45 + Math.random() * 0.45,
-      }));
-      const dropCount = Math.min(80, Math.max(30, Math.floor(w / 18)));
+      // Lush and clearly visible: 28–90 petals, scaled by viewport width
+      // (desktop 1440px → 90, mobile 390px → 28), larger + more opaque.
+      // Origins: ~22% spawn at the top-right branch tips, ~16% at the
+      // bottom-left branch tips (same corner zones SakuraBranch draws in),
+      // the rest fall from the top like before. ~18% of petals are leaves.
+      const petalCount = Math.min(90, Math.max(28, Math.floor(w / 16)));
+      const zoneW = Math.min(420, w * 0.38);
+      const zoneH = Math.min(280, h * 0.32);
+      const spawn = (origin: Petal["origin"]): { x: number; y: number } => {
+        if (origin === "tr") return { x: w - zoneW + Math.random() * (zoneW - 20), y: Math.random() * zoneH * 0.8 };
+        if (origin === "bl") return { x: Math.random() * zoneW, y: h - zoneH + Math.random() * zoneH * 0.8 };
+        return { x: Math.random() * w, y: Math.random() * h };
+      };
+      petals = Array.from({ length: petalCount }, (_, i) => {
+        const origin: Petal["origin"] = i < petalCount * 0.22 ? "tr" : i < petalCount * 0.38 ? "bl" : "top";
+        const kind: Petal["kind"] = i % 11 < 2 ? "leaf" : "blossom";
+        const { x, y } = spawn(origin);
+        const leaf = kind === "leaf";
+        return {
+          x, y, origin, kind,
+          size: leaf ? 6 + Math.random() * 6 : 8 + Math.random() * 11,
+          speed: leaf ? 0.3 + Math.random() * 0.5 : 0.4 + Math.random() * 0.9,
+          sway: leaf ? 24 + Math.random() * 28 : 18 + Math.random() * 34,
+          swaySpeed: 0.004 + Math.random() * 0.008,
+          phase: Math.random() * Math.PI * 2,
+          rot: Math.random() * Math.PI * 2,
+          rotSpeed: (Math.random() - 0.5) * 0.014,
+          color: leaf ? LEAF_COLORS[i % LEAF_COLORS.length] : PETAL_COLORS[i % PETAL_COLORS.length],
+          alpha: 0.65 + Math.random() * 0.35,
+        };
+      });
+      const dropCount = Math.min(110, Math.max(45, Math.floor(w / 13)));
       drops = Array.from({ length: dropCount }, () => ({
         x: Math.random() * w,
         y: Math.random() * h,
         len: 10 + Math.random() * 16,
         speed: 5 + Math.random() * 6,
-        alpha: 0.05 + Math.random() * 0.09,
+        alpha: 0.10 + Math.random() * 0.12,
       }));
     };
 
@@ -114,15 +196,29 @@ export default function SakuraRain({ className = "pointer-events-none fixed inse
           d.x = Math.random() * (w + 40);
         }
       }
-      // Sakura petals: fall, sway side to side, slowly spin.
+      // Sakura petals: fall, sway side to side, slowly spin. Branch-origin
+      // petals respawn at their branch tips, so leaves keep falling from
+      // the tree; top-origin petals respawn at the top edge.
       for (const p of petals) {
         p.y += p.speed;
         p.rot += p.rotSpeed;
         const x = p.x + Math.sin(t * p.swaySpeed + p.phase) * p.sway;
         drawPetal(ctx, { ...p, x });
         if (p.y > h + 24) {
-          p.y = -24;
-          p.x = Math.random() * w;
+          if (p.origin === "top") {
+            p.y = -24;
+            p.x = Math.random() * w;
+          } else {
+            const zoneW = Math.min(420, w * 0.38);
+            const zoneH = Math.min(280, h * 0.32);
+            if (p.origin === "tr") {
+              p.x = w - zoneW + Math.random() * (zoneW - 20);
+              p.y = Math.random() * zoneH * 0.8;
+            } else {
+              p.x = Math.random() * zoneW;
+              p.y = h - zoneH + Math.random() * zoneH * 0.8;
+            }
+          }
         }
       }
       raf = requestAnimationFrame(tick);

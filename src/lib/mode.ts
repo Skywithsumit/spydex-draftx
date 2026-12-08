@@ -93,7 +93,7 @@ export function validateCreateBattleArgs(roomCode: string, mode: string, teamA: 
  * enforcement — this only fails fast with a clear message). */
 export function validateAuctionBidArgs(roomCode: string, amount: number): RpcError {
   if (!validateRoomCode(roomCode)) return "invalid-room-code";
-  if (!Number.isInteger(amount) || amount < 2) return "invalid-points";
+  if (!Number.isInteger(amount) || amount < 1) return "invalid-points";
   return null;
 }
 
@@ -105,6 +105,18 @@ export function validateRoundsArgs(battleId: string, rounds: BattleRoundInput[])
   return null;
 }
 
+/** Team size a room mode allows. 1v1 is one character each; budget and
+ * auction are fixed 5-pick teams; draft/team take the requested size
+ * (clamped 1–5). Used by the create page so a "1v1" room can never draft
+ * a 5-character team (audit defect, Phase 0). */
+export function resolveTeamSizeForMode(mode: string, requested: number): number {
+  if (mode === "budget" || mode === "auction") return BUDGET_TEAM_SIZE;
+  if (mode === "1v1") return 1;
+  const n = Math.floor(requested);
+  if (!Number.isFinite(n)) return 1;
+  return Math.min(5, Math.max(1, n));
+}
+
 // ---------- Rebuilding local DraftState from Supabase rows ----------
 // The DB is the source of truth in Supabase mode. Turn order there is JOIN
 // order with snake reversal per round (see make_draft_pick in migration
@@ -112,6 +124,7 @@ export function validateRoundsArgs(battleId: string, rounds: BattleRoundInput[])
 // exactly the order the RPC enforces, so the UI can never show a different
 // "active player" than the server will accept.
 import type { DraftState } from "./draft";
+import { BUDGET_TEAM_SIZE } from "./rating";
 
 export interface DbRoomRow {
   code: string; status: string; paused: boolean;

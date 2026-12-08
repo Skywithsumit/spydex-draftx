@@ -28,13 +28,15 @@ export const THEMES: { id: ThemeId; name: string; desc: string; dots: string[] }
   },
 ];
 
-const K = { theme: "sdx-theme", petals: "sdx-petals", reduce: "sdx-reduce-effects" };
+const K = { theme: "sdx-theme", petals: "sdx-petals", reduce: "sdx-reduce-effects", sound: "sdx-sound" };
 const EVENT = "sdx-preferences";
 
 export interface Preferences {
   theme: ThemeId;
   petals: boolean;
   reduce: boolean;
+  /** Sound effects (Web Audio synth, src/lib/sound.ts). Default ON. */
+  sound: boolean;
 }
 
 function readTheme(): ThemeId {
@@ -63,9 +65,18 @@ function readReduce(): boolean {
   return false;
 }
 
+/** Sound effects default ON; only an explicit "false" silences them. */
+function readSound(): boolean {
+  try {
+    const v = localStorage.getItem(K.sound);
+    if (v !== null) return v === "true";
+  } catch { /* storage unavailable */ }
+  return true;
+}
+
 export function readPreferences(): Preferences {
-  if (typeof window === "undefined") return { theme: "sakura", petals: true, reduce: false };
-  return { theme: readTheme(), petals: readPetals(), reduce: readReduce() };
+  if (typeof window === "undefined") return { theme: "sakura", petals: true, reduce: false, sound: true };
+  return { theme: readTheme(), petals: readPetals(), reduce: readReduce(), sound: readSound() };
 }
 
 /** Apply the current preferences to <html> so CSS (globals.css) can react:
@@ -98,6 +109,11 @@ export function setReduceEffects(on: boolean) {
   emit();
 }
 
+export function setSound(on: boolean) {
+  try { localStorage.setItem(K.sound, String(on)); } catch { /* storage unavailable */ }
+  emit();
+}
+
 const snapshotCache = new Map<string, Preferences>();
 export function usePreferences(): Preferences {
   const subscribe = useCallback((onChange: () => void) => {
@@ -110,6 +126,6 @@ export function usePreferences(): Preferences {
     if (!snapshotCache.has("prefs")) snapshotCache.set("prefs", readPreferences());
     return snapshotCache.get("prefs") as Preferences;
   }, []);
-  const getServerSnapshot = useCallback((): Preferences => ({ theme: "sakura", petals: true, reduce: false }), []);
+  const getServerSnapshot = useCallback((): Preferences => ({ theme: "sakura", petals: true, reduce: false, sound: true }), []);
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }

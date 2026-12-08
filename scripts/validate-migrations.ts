@@ -37,6 +37,10 @@ const KNOWN_LIMITS = [
   /function public\.close_auction_lot/i,
   /function public\.submit_daily_attempt/i,
   /function public\.get_daily_leaderboard/i,
+  /function public\.award_role_draft_xp/i, // pg-mem: SECURITY DEFINER PL/pgSQL bodies are not executed (0016 — needs a live run)
+  /storage\.buckets/i, // pg-mem: no `storage` schema (Supabase Storage, 0015 — needs a live run)
+  /storage\.objects/i, // pg-mem: no `storage` schema (Supabase Storage RLS, 0015 — needs a live run)
+  /storage\.foldername/i, // pg-mem: Storage helper not implemented (real Postgres/Supabase has it)
   /grant .* to (anon|authenticated)/i, // pg-mem has no anon/authenticated roles (Supabase provides them)
   /publication/i, // pg-mem: ALTER PUBLICATION (supabase_realtime) is not emulated
   /function public\.get_room_by_code/i, // pg-mem: SECURITY DEFINER + SET search_path in CREATE FUNCTION is not emulated; real Postgres runs it (proven by the live run)
@@ -166,6 +170,9 @@ async function main() {
     "supabase/migrations/0012_server_now.sql",
     "supabase/migrations/0013_daily_draft.sql",
     "supabase/migrations/0014_new_characters.sql",
+    "supabase/migrations/0015_avatar_storage.sql",
+    "supabase/migrations/0016_role_draft_xp.sql",
+    "supabase/migrations/0017_auction_fixed_20_start_1.sql",
     "supabase/seed.sql",
   ]) await runFileLogged(file);
 

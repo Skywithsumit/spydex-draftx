@@ -10,8 +10,10 @@ import {
   bossBattle, bossForPool, buildRoleDraftOffers, DEFAULT_ROLES, pickWeightedTier,
   poolForSelection, roleDraftScore, roleDraftTier, rolesForSelection,
   selectionLabel, themeBySlug, THEMES, themeMembers, VILLAIN_IDS,
-  type RoleDraftSelection,
+  roleDraftXpFor, applyRoleDraftAward, type RoleDraftAttempt, type RoleDraftSelection,
 } from "../src/lib/role-draft";
+import { levelForXp, detectLevelUp } from "../src/lib/store";
+import { validateAvatarFile, storageErrorCode, MAX_AVATAR_BYTES } from "../src/lib/avatar";
 
 let pass = 0, fail = 0;
 function check(name: string, cond: boolean, extra = "") {
@@ -126,7 +128,7 @@ check("achievements: avg rating 90+ => Perfect Draft", earnedAchievementsFor([bW
 check("achievements: no duplicate awards", (() => { const e = earnedAchievementsFor([bWin("a1", ["goku-ui"]), bWin("a2", ["saitama"])], "u1", CHARACTERS); return new Set(e).size === e.length; })());
 
 // 8. Phase 10 — backend mode, RPC validation, DB draft reconstruction
-import { isRealSupabaseConfig, resolveMode, validatePickArgs, validateVoteArgs, validateCompleteBattleArgs, validateCreateBattleArgs, validateRoundsArgs, buildDraftStateFromDb } from "../src/lib/mode";
+import { isRealSupabaseConfig, resolveMode, resolveTeamSizeForMode, validatePickArgs, validateVoteArgs, validateCompleteBattleArgs, validateCreateBattleArgs, validateRoundsArgs, buildDraftStateFromDb } from "../src/lib/mode";
 import { favouriteAnimeFor, favouriteCharactersFor } from "../src/lib/store";
 const REAL_URL = "https://abcdefghijklmnopqrst.supabase.co";
 const REAL_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFiY2RlZmdoaWprbG1ub3BxcnN0In0.abc123def456ghi789jkl012mno345pqr678stu901";
@@ -137,6 +139,9 @@ check("mode: real URL + short key => local", isRealSupabaseConfig(REAL_URL, "sho
 check("mode: local supabase CLI URL accepted", isRealSupabaseConfig("http://127.0.0.1:54321", REAL_KEY) === true);
 check("mode: resolveMode returns local for placeholders", resolveMode("https://your-project.supabase.co", "your-anon-key") === "local");
 check("mode: resolveMode returns supabase for real values", resolveMode(REAL_URL, REAL_KEY) === "supabase");
+check("mode: 1v1 team size is always 1 (no 5-character 1v1 teams)", resolveTeamSizeForMode("1v1", 1) === 1 && resolveTeamSizeForMode("1v1", 3) === 1 && resolveTeamSizeForMode("1v1", 5) === 1);
+check("mode: budget/auction team size is always 5", resolveTeamSizeForMode("budget", 1) === 5 && resolveTeamSizeForMode("budget", 5) === 5 && resolveTeamSizeForMode("auction", 2) === 5);
+check("mode: draft/team keep the requested size, clamped 1–5", resolveTeamSizeForMode("draft", 3) === 3 && resolveTeamSizeForMode("team", 5) === 5 && resolveTeamSizeForMode("draft", 0) === 1 && resolveTeamSizeForMode("draft", 9) === 5);
 check("rpc: valid pick args", validatePickArgs("ABC123", "goku-ui") === null);
 check("rpc: bad room code rejected", validatePickArgs("abc", "goku-ui") === "invalid-room-code");
 check("rpc: empty character rejected", validatePickArgs("ABC123", "") === "invalid-character");
@@ -295,40 +300,34 @@ check("budget: full 5-player draft completes (stars-first)", full5r.status === "
 check("budget: all 5-player stars-first teams within $20", ["a", "b", "c", "d", "e"].every((p) => spentFor(full5r, p) <= 20), ["a", "b", "c", "d", "e"].map((p) => spentFor(full5r, p)).join("/"));
 
 // 10. Character Auction — lots, bids, tie-break, close, bot, full game
-import { startAuction, placeBid, closeLot, minBid, validateBid, balanceOf, winsOf, auctionTeams, botNextBid, botMaxWilling, dbAuctionToState, AUCTION_BALANCE, AUCTION_BALANCE_MIN, AUCTION_BALANCE_MAX, AUCTION_BALANCE_PRESETS, clampAuctionBalance, AUCTION_POOL_SIZE, AUCTION_TEAM_SIZE, AUCTION_LOT_SECONDS } from "../src/lib/auction";
+import { startAuction, placeBid, closeLot, minBid, startingPrice, validateBid, balanceOf, winsOf, auctionTeams, botNextBid, botMaxWilling, dbAuctionToState, AUCTION_BALANCE, AUCTION_STARTING_BID, AUCTION_POOL_SIZE, AUCTION_TEAM_SIZE, AUCTION_LOT_SECONDS } from "../src/lib/auction";
 import { validateAuctionBidArgs } from "../src/lib/mode";
 
-check("auction: constants ($100 balance, 10 lots, 5-win teams, 20s lots)", AUCTION_BALANCE === 100 && AUCTION_POOL_SIZE === 10 && AUCTION_TEAM_SIZE === 5 && AUCTION_LOT_SECONDS === 20);
+check("auction: constants ($20 fixed balance, $1 start, 10 lots, 5-win teams, 20s lots)", AUCTION_BALANCE === 20 && AUCTION_STARTING_BID === 1 && AUCTION_POOL_SIZE === 10 && AUCTION_TEAM_SIZE === 5 && AUCTION_LOT_SECONDS === 20);
 const aPool = ["beerus", "goku-ui", "gojo", "saitama", "sukuna", "naruto-kcm", "luffy-gear5", "ichigo-bankai", "goku-base", "light-yagami"];
 const a0 = startAuction(["p1", "p2"], aPool, 1000);
-check("auction: starts running on lot 0 with $100 each", a0.status === "running" && a0.index === 0 && a0.current === "beerus" && a0.balances.p1 === 100 && a0.balances.p2 === 100 && a0.endsAt === 1000 + 20_000);
-// Starting balance: host-chosen at room creation ($20/$30/$60/$100 presets
-// or custom $10–$100, default $100).
-check("auction: balance presets are $20/$30/$60/$100, custom range $10–$100", JSON.stringify(AUCTION_BALANCE_PRESETS) === JSON.stringify([20, 30, 60, 100]) && AUCTION_BALANCE_MIN === 10 && AUCTION_BALANCE_MAX === 100);
-check("auction: clampAuctionBalance clamps 5→$10 and 150→$100, keeps $30, NaN→$100", clampAuctionBalance(5) === 10 && clampAuctionBalance(150) === 100 && clampAuctionBalance(30) === 30 && clampAuctionBalance(NaN) === 100);
-const a30 = startAuction(["p1", "p2"], aPool, 1000, 30);
-check("auction: custom $30 start gives $30 each", a30.balances.p1 === 30 && a30.balances.p2 === 30);
-check("auction: bid above a $30 balance is rejected", validateBid(a30, "p1", 31, prices, 5000) === "insufficient-balance");
-check("auction: startAuction clamps an out-of-range balance (500→$100, 5→$10)", startAuction(["p1", "p2"], aPool, 1000, 500).balances.p1 === 100 && startAuction(["p1", "p2"], aPool, 1000, 5).balances.p1 === 10);
-check("auction: first min bid is the starting price (Beerus $9)", minBid(a0, prices) === 9, String(minBid(a0, prices)));
-const a1 = placeBid(a0, "p1", 9, prices, 5000);
+check("auction: starts running on lot 0 with $20 each (fixed, no picker)", a0.status === "running" && a0.index === 0 && a0.current === "beerus" && a0.balances.p1 === 20 && a0.balances.p2 === 20 && a0.endsAt === 1000 + 20_000);
+// Starting balance is fixed $20 — there is no preset/custom choice any more.
+check("auction: starting price is $1 on every lot, not the draft price", startingPrice(a0) === 1 && minBid(a0) === 1, String(minBid(a0)));
+check("auction: a $0 bid is below the $1 floor", validateBid(a0, "p1", 0, 5000) === "too-low");
+const a1 = placeBid(a0, "p1", 1, 5000);
 if ("error" in a1) throw new Error(`auction test setup failed: ${a1.error}`);
-check("auction: opening bid accepted, high bid + feed recorded", a1.highBid?.playerId === "p1" && a1.highBid?.amount === 9 && a1.bids.length === 1);
-check("auction: min bid after a $9 bid is $10", !("error" in a1) && minBid(a1, prices) === 10);
+check("auction: opening $1 bid accepted, high bid + feed recorded", a1.highBid?.playerId === "p1" && a1.highBid?.amount === 1 && a1.bids.length === 1);
+check("auction: min bid after a $1 bid is $2", !("error" in a1) && minBid(a1) === 2);
 check("auction: early bid does not extend the lot (no anti-snipe)", !("error" in a1) && a1.endsAt === a0.endsAt);
-check("auction: same player cannot outbid themself", !("error" in a1) && validateBid(a1, "p1", 10, prices, 6000) === "already-highest");
-check("auction: a bid below the minimum is too low", !("error" in a1) && validateBid(a1, "p2", 9, prices, 6000) === "too-low");
+check("auction: same player cannot outbid themself", !("error" in a1) && validateBid(a1, "p1", 2, 6000) === "already-highest");
+check("auction: a bid below the minimum is too low", !("error" in a1) && validateBid(a1, "p2", 1, 6000) === "too-low");
 // Tie-break: both players submit the same amount — the first processed wins,
 // the second is rejected because it no longer beats the high bid.
 check("auction: tie-break — equal second bid is rejected, first bidder keeps the lot", !("error" in a1) && (() => {
-  const r = placeBid(a1, "p2", 9, prices, 6000);
+  const r = placeBid(a1, "p2", 1, 6000);
   return "error" in r && r.error === "too-low";
 })());
-check("auction: bid above the balance is rejected", validateBid(a0, "p1", 101, prices, 5000) === "insufficient-balance");
-check("auction: bid at/after the lot end is closed", validateBid(a0, "p1", 9, prices, a0.endsAt) === "lot-closed");
+check("auction: bid above the balance is rejected", validateBid(a0, "p1", 21, 5000) === "insufficient-balance");
+check("auction: bid at/after the lot end is closed", validateBid(a0, "p1", 1, a0.endsAt) === "lot-closed");
 check("auction: close before the timer is refused", (() => { const c = closeLot(a0, 5000); return "error" in c && c.error === "lot-open"; })());
 // Anti-snipe: a bid inside the last 5s extends the lot by 5s.
-const aSnipe = placeBid(a0, "p1", 9, prices, a0.endsAt - 3000);
+const aSnipe = placeBid(a0, "p1", 1, a0.endsAt - 3000);
 check("auction: bid in the last 5s extends the lot by 5s", !("error" in aSnipe) && aSnipe.endsAt === (a0.endsAt - 3000) + 5000, "error" in aSnipe ? aSnipe.error || "" : String(aSnipe.endsAt));
 // Close with no bids: unsold, next lot starts with a fresh 20s timer.
 const cUnsold = closeLot(a0, a0.endsAt);
@@ -336,17 +335,18 @@ check("auction: no bids => lot unsold, next lot starts", !("error" in cUnsold) &
 check("auction: unsold lot recorded in history", !("error" in cUnsold) && cUnsold.state.history[0].winnerId === null && cUnsold.state.history[0].amount === null);
 // Close with bids: winner pays and takes the character.
 const cSold = closeLot(a1, a1.endsAt);
-check("auction: winner pays the winning amount", !("error" in cSold) && cSold.state.balances.p1 === 91 && cSold.result.winnerId === "p1" && cSold.result.amount === 9, "error" in cSold ? cSold.error : "");
+check("auction: winner pays the winning amount ($20 − $1 = $19 left)", !("error" in cSold) && cSold.state.balances.p1 === 19 && cSold.result.winnerId === "p1" && cSold.result.amount === 1, "error" in cSold ? cSold.error : "");
 check("auction: winner takes the character into their team", !("error" in cSold) && cSold.state.wins.p1[0] === "beerus");
 // Team-full: a player with 5 wins cannot bid any more.
-check("auction: full team (5 wins) cannot bid", validateBid({ ...a0, wins: { p1: ["a", "b", "c", "d", "e"], p2: [] } }, "p1", 9, prices, 5000) === "team-full");
-// Bot: appetite ~4x the draft price (Beerus $9 => $31–$41), never above its balance.
+check("auction: full team (5 wins) cannot bid", validateBid({ ...a0, wins: { p1: ["a", "b", "c", "d", "e"], p2: [] } }, "p1", 1, 5000) === "team-full");
+// Bot: appetite ~4x the draft price (Beerus $9 => $31–$41), never above its
+// $20 balance — the balance caps it, so a star can still spark a war up to $20.
 check("bot: max willing for a $9 star is $31–$41", botMaxWilling(9, () => 0) === 31 && botMaxWilling(9, () => 1) === 41, `${botMaxWilling(9, () => 0)}/${botMaxWilling(9, () => 1)}`);
 check("bot: max willing for a $2 bargain is $7–$9", botMaxWilling(2, () => 0) === 7 && botMaxWilling(2, () => 1) === 9);
-check("bot: bids the minimum when the lot is below its appetite", botNextBid(a0, "p2", 9, prices, () => 0.5) === 9);
-check("bot: passes when already winning", !("error" in a1) && botNextBid(a1, "p1", 9, prices, () => 0.5) === null);
-check("bot: passes when the lot is above its appetite", botNextBid({ ...a0, highBid: { playerId: "p1", amount: 50, at: 2000 }, bids: [{ playerId: "p1", amount: 50, at: 2000 }] }, "p2", 9, prices, () => 0) === null);
-// Full 10-lot drive: p1 bids up to $30 on stars ($7+) / $12 on the rest,
+check("bot: bids the $1 minimum when the lot is below its appetite", botNextBid(a0, "p2", 9, () => 0.5) === 1);
+check("bot: passes when already winning", !("error" in a1) && botNextBid(a1, "p1", 9, () => 0.5) === null);
+check("bot: passes when the lot is above its appetite", botNextBid({ ...a0, highBid: { playerId: "p1", amount: 50, at: 2000 }, bids: [{ playerId: "p1", amount: 50, at: 2000 }] }, "p2", 9, () => 0) === null);
+// Full 10-lot drive: p1 bids up to $20 on stars ($7+) / $12 on the rest,
 // p2 bids up to $15 on anything. The auction must finish with no one
 // over budget, no team over 5, and every lot accounted for exactly once.
 const driveAuction = () => {
@@ -355,13 +355,13 @@ const driveAuction = () => {
   while (a.status === "running" && guard++ < 100) {
     let rounds = 0;
     while (rounds++ < 20) {
-      const min = minBid(a, prices);
+      const min = minBid(a);
       const price = prices[a.current!];
-      const p1Wants = winsOf(a, "p1").length < 5 && a.highBid?.playerId !== "p1" && min <= (price >= 7 ? 30 : 12) && min <= balanceOf(a, "p1");
+      const p1Wants = winsOf(a, "p1").length < 5 && a.highBid?.playerId !== "p1" && min <= (price >= 7 ? 20 : 12) && min <= balanceOf(a, "p1");
       const p2Wants = winsOf(a, "p2").length < 5 && a.highBid?.playerId !== "p2" && min <= 15 && min <= balanceOf(a, "p2");
       if (!p1Wants && !p2Wants) break;
       const bidder = p1Wants ? "p1" : "p2";
-      const r = placeBid(a, bidder, min, prices, a.endsAt - 10_000);
+      const r = placeBid(a, bidder, min, a.endsAt - 10_000);
       if ("error" in r) break;
       a = r;
     }
@@ -373,11 +373,11 @@ const driveAuction = () => {
 };
 const aFull = driveAuction();
 check("auction: full 10-lot drive completes", aFull.status === "done" && aFull.history.length === 10, `${aFull.status} history=${aFull.history.length}`);
-check("auction: every lot sold or unsold exactly once", [...aFull.history.map((h) => h.characterId), ...aFull.unsold].sort().join(",") === [...aPool].sort().join(","));
+check("auction: every lot sold or unsold exactly once", aFull.history.map((h) => h.characterId).sort().join(",") === [...aPool].sort().join(",") && aFull.unsold.sort().join(",") === aFull.history.filter((h) => h.winnerId === null).map((h) => h.characterId).sort().join(","));
 check("auction: nobody exceeds 5 wins", winsOf(aFull, "p1").length <= 5 && winsOf(aFull, "p2").length <= 5, `${winsOf(aFull, "p1").length}/${winsOf(aFull, "p2").length}`);
 check("auction: nobody goes below $0", aFull.balances.p1 >= 0 && aFull.balances.p2 >= 0, `${aFull.balances.p1}/${aFull.balances.p2}`);
-check("auction: balances equal $100 minus winning amounts", aFull.balances.p1 === 100 - aFull.history.filter((h) => h.winnerId === "p1").reduce((s, h) => s + (h.amount || 0), 0) && aFull.balances.p2 === 100 - aFull.history.filter((h) => h.winnerId === "p2").reduce((s, h) => s + (h.amount || 0), 0));
-check("auction: bids after the auction ends are rejected", validateBid(aFull, "p1", 5, prices, 999999) === "auction-done");
+check("auction: balances equal $20 minus winning amounts", aFull.balances.p1 === 20 - aFull.history.filter((h) => h.winnerId === "p1").reduce((s, h) => s + (h.amount || 0), 0) && aFull.balances.p2 === 20 - aFull.history.filter((h) => h.winnerId === "p2").reduce((s, h) => s + (h.amount || 0), 0));
+check("auction: bids after the auction ends are rejected", validateBid(aFull, "p1", 5, 999999) === "auction-done");
 check("auction: closing a finished auction is an error", (() => { const c = closeLot(aFull, 999999); return "error" in c && c.error === "auction-done"; })());
 // Teams for the battle: first half of the players vs the second half.
 const aTeams = auctionTeams(aFull);
@@ -386,20 +386,21 @@ check("auction: teams split 1v1 with the won characters", aTeams.teamA.playerIds
 const dbRow = {
   room_code: "AUCT01", pool: ["beerus", "goku-ui"], lot_index: 1, status: "running" as const,
   current_character_id: "goku-ui", ends_at: new Date(50000).toISOString(),
-  high_bidder_id: "u2", high_bid_amount: 12,
-  bids: [{ player_id: "u1", amount: 9, at: new Date(30000).toISOString() }, { player_id: "u2", amount: 12, at: new Date(35000).toISOString() }],
-  balances: { u1: 91, u2: 100 }, wins: { u1: ["beerus"], u2: [] }, unsold: [],
-  history: [{ character_id: "beerus", winner_id: "u1", amount: 9 }],
+  high_bidder_id: "u2", high_bid_amount: 2,
+  bids: [{ player_id: "u1", amount: 1, at: new Date(30000).toISOString() }, { player_id: "u2", amount: 2, at: new Date(35000).toISOString() }],
+  balances: { u1: 19, u2: 20 }, wins: { u1: ["beerus"], u2: [] }, unsold: [],
+  history: [{ character_id: "beerus", winner_id: "u1", amount: 1 }],
   created_at: new Date(1000).toISOString(), updated_at: new Date(40000).toISOString(),
 };
 const aMapped = dbAuctionToState(dbRow, ["u1", "u2"]);
-check("auction-db: row maps to state (lot, timer, high bid, balances, wins, history)", aMapped.current === "goku-ui" && aMapped.index === 1 && aMapped.endsAt === 50000 && aMapped.highBid?.playerId === "u2" && aMapped.highBid?.amount === 12 && aMapped.highBid?.at === 35000 && aMapped.balances.u1 === 91 && aMapped.wins.u1[0] === "beerus" && aMapped.history.length === 1);
+check("auction-db: row maps to state (lot, timer, high bid, balances, wins, history)", aMapped.current === "goku-ui" && aMapped.index === 1 && aMapped.endsAt === 50000 && aMapped.highBid?.playerId === "u2" && aMapped.highBid?.amount === 2 && aMapped.highBid?.at === 35000 && aMapped.balances.u1 === 19 && aMapped.wins.u1[0] === "beerus" && aMapped.history.length === 1);
 // RPC validators: auction bids + battle creation accept the auction mode
 // (create_battle's SQL list was widened in migration 0009 — the client
 // validator already allowed 'budget', the server did not).
-check("rpc: auction bid args valid", validateAuctionBidArgs("ABC123", 9) === null);
+check("rpc: auction bid args valid ($1 opening bid)", validateAuctionBidArgs("ABC123", 1) === null);
+check("rpc: auction bid args valid ($9 bid)", validateAuctionBidArgs("ABC123", 9) === null);
 check("rpc: auction bid with bad room code rejected", validateAuctionBidArgs("abc", 9) === "invalid-room-code");
-check("rpc: auction bid below the $2 floor rejected", validateAuctionBidArgs("ABC123", 1) === "invalid-points");
+check("rpc: auction bid below the $1 floor rejected", validateAuctionBidArgs("ABC123", 0) === "invalid-points");
 check("rpc: create-battle accepts auction mode", validateCreateBattleArgs("ABC123", "auction", ["u1"], ["u2"], ["goku-ui"], ["saitama"]) === null);
 check("rpc: create-battle still accepts budget mode", validateCreateBattleArgs("ABC123", "budget", ["u1"], ["u2"], ["goku-ui"], ["saitama"]) === null);
 
@@ -695,6 +696,69 @@ for (const themeId of ["dads", "moms"]) {
   check("role-draft: boss battle deterministic for the same seed", JSON.stringify(b1) === JSON.stringify(b2));
   check("role-draft: boss battle has rounds, a winner and an MVP", b1.rounds.length >= 3 && (b1.winner === "A" || b1.winner === "B") && b1.mvp.name.length > 0);
   check("role-draft: boss battle team power is the 6-pick team, boss power is the boss alone", b1.aPower > b1.bPower);
+}
+
+// Level curve boundaries (100 XP per level) + level-up detection
+{
+  check("level: 0 XP is Level 1", levelForXp(0).level === 1 && levelForXp(0).xpIntoLevel === 0);
+  check("level: 99 XP is still Level 1", levelForXp(99).level === 1 && levelForXp(99).xpIntoLevel === 99);
+  check("level: 100 XP is Level 2", levelForXp(100).level === 2 && levelForXp(100).xpIntoLevel === 0);
+  check("level: 199 XP is still Level 2", levelForXp(199).level === 2 && levelForXp(199).xpIntoLevel === 99);
+  check("level: 200 XP is Level 3", levelForXp(200).level === 3);
+  check("level: 100 XP needed per level", levelForXp(250).xpForNext === 100);
+  check("level-up: 75 -> 100 crosses to Level 2", detectLevelUp(75, 100) === 2);
+  check("level-up: 0 -> 25 does not cross", detectLevelUp(0, 25) === null);
+  check("level-up: 99 -> 100 crosses to Level 2", detectLevelUp(99, 100) === 2);
+  check("level-up: 100 -> 125 stays Level 2", detectLevelUp(100, 125) === null);
+  check("level-up: 150 -> 250 crosses to Level 3", detectLevelUp(150, 250) === 3);
+  check("level-up: no change, no level-up", detectLevelUp(50, 50) === null);
+}
+
+// Solo Role Draft XP rule (+25 completion, +50 extra for a Boss win = +75;
+// high-score = +25 flat) + idempotency by draft id
+{
+  check("role-draft xp: high-score completion is +25", roleDraftXpFor("high-score", false) === 25);
+  check("role-draft xp: high-score has no win bonus", roleDraftXpFor("high-score", true) === 25);
+  check("role-draft xp: beat-boss loss is +25", roleDraftXpFor("beat-boss", false) === 25);
+  check("role-draft xp: beat-boss win is +75", roleDraftXpFor("beat-boss", true) === 75);
+  const mk = (draftId: string, xp: number, userId = "u1"): RoleDraftAttempt => ({ draftId, userId, xp, won: xp === 75, score: 800, at: "2026-12-08T00:00:00.000Z" });
+  const first = applyRoleDraftAward([], mk("rd-1", 25));
+  check("role-draft xp: first award grants +25", first.awardedXp === 25 && first.attempts.length === 1);
+  const again = applyRoleDraftAward(first.attempts, mk("rd-1", 25));
+  check("role-draft xp: same draft id awards 0 the second time (idempotent)", again.awardedXp === 0 && again.attempts.length === 1);
+  const other = applyRoleDraftAward(first.attempts, mk("rd-2", 75));
+  check("role-draft xp: a different draft id awards again", other.awardedXp === 75 && other.attempts.length === 2);
+  const otherUser = applyRoleDraftAward(first.attempts, mk("rd-1", 25, "u2"));
+  check("role-draft xp: same draft id for a different user is a separate award", otherUser.awardedXp === 25 && otherUser.attempts.length === 2);
+}
+
+// Avatar validation (pure) + Storage error mapping
+{
+  check("avatar: a 1 MB JPEG passes validation", validateAvatarFile({ type: "image/jpeg", size: 1024 * 1024 }).ok === true);
+  check("avatar: a PNG passes validation", validateAvatarFile({ type: "image/png", size: 100 }).ok === true);
+  check("avatar: a PDF is rejected as not-image", validateAvatarFile({ type: "application/pdf", size: 100 }).ok === false);
+  check("avatar: a text file is rejected as not-image", validateAvatarFile({ type: "text/plain", size: 100 }).ok === false);
+  check("avatar: a 2 MB file passes, over 2 MB fails", validateAvatarFile({ type: "image/jpeg", size: MAX_AVATAR_BYTES }).ok === true && validateAvatarFile({ type: "image/jpeg", size: MAX_AVATAR_BYTES + 1 }).ok === false);
+  check("avatar: validation error code is too-large for a big file", (() => { const r = validateAvatarFile({ type: "image/jpeg", size: MAX_AVATAR_BYTES + 1 }); return !r.ok && r.code === "too-large"; })());
+  check("avatar: 404 maps to storage-not-configured", storageErrorCode(404, "not found") === "storage-not-configured");
+  check("avatar: 'Bucket not found' body maps to storage-not-configured", storageErrorCode(400, '{"message":"Bucket not found"}') === "storage-not-configured");
+  check("avatar: a 500 maps to upload-failed, not storage-not-configured", storageErrorCode(500, "internal error") === "upload-failed");
+}
+
+// Sound cues (pure mapping — no AudioContext in Node)
+import { cueNotes, cueForLotResult, shouldTick, SOUND_CUES } from "../src/lib/sound";
+{
+  check("sound: all 9 cues have notes", SOUND_CUES.length === 9 && SOUND_CUES.every((c) => cueNotes(c).length > 0));
+  check("sound: every cue note is short (<= 1.1s total)", SOUND_CUES.every((c) => Math.max(...cueNotes(c).map((n) => n.delay + n.dur)) <= 1.1));
+  check("sound: every cue note has a sane frequency and volume", SOUND_CUES.every((c) => cueNotes(c).every((n) => (n.noise || (n.freq >= 50 && n.freq <= 2000)) && n.vol > 0 && n.vol <= 1)));
+  check("sound: win fanfare rises (arpeggio)", (() => { const ns = cueNotes("win").filter((n) => !n.noise); return ns[0].freq < ns[ns.length - 1].freq; })());
+  check("sound: outbid descends (alert)", cueNotes("outbid")[0].freq > cueNotes("outbid")[1].freq);
+  check("sound: tick is a single short note", cueNotes("tick").length === 1 && cueNotes("tick")[0].dur <= 0.05);
+  check("sound: clash has a noise burst + low thud", cueNotes("clash").some((n) => n.noise) && cueNotes("clash").some((n) => !n.noise && n.freq <= 110));
+  check("sound: lot result maps local win -> win, opponent win -> lost", cueForLotResult("u1", "u1") === "win" && cueForLotResult("u2", "u1") === "lost");
+  check("sound: unsold lot (no winner) is silent", cueForLotResult(null, "u1") === null);
+  check("sound: no local player (guest view) is silent", cueForLotResult("u1", null) === null);
+  check("sound: ticks only in the last 5s", shouldTick(5) && shouldTick(1) && !shouldTick(6) && !shouldTick(0) && !shouldTick(20));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

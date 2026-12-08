@@ -1,17 +1,17 @@
 // Character Auction engine — SPYDEX DRAFTX Auction mode.
 // Pure functions: local mode and unit tests share them. In Supabase mode
-// the SQL RPCs (migration 0009) enforce the SAME rules server-side — the
-// database is the source of truth there, this file is the local mirror.
+// the SQL RPCs (migration 0009, tightened by 0017) enforce the SAME rules
+// server-side — the database is the source of truth there, this file is
+// the local mirror.
 //
-// How a game works (approved design, 2026-12-08):
-//   - 2 players, each with a starting balance chosen when the room is
-//     created: $20 / $30 / $60 / $100 presets, or a custom amount
-//     (min $10, max $100 — default $100). A shuffled pool of 10 characters
-//     is auctioned one at a time (a "lot" each). A player may win at most 5
-//     (their team), then they cannot bid any more.
-//   - The starting bid for a lot is the character's draft price ($2–$9,
-//     from priceOf in rating.ts). Every later bid must beat the current
-//     high bid by at least $1.
+// How a game works (approved design, updated 2026-12-08 — Sumit confirmed):
+//   - 2 players, each with a FIXED starting balance of $20. No picker,
+//     no presets, no custom amount.
+//   - A shuffled pool of 10 characters is auctioned one at a time (a "lot"
+//     each). A player may win at most 5 (their team), then they cannot bid
+//     any more.
+//   - The starting bid for a lot is ALWAYS $1 (not the character's draft
+//     price). Every later bid must beat the current high bid by at least $1.
 //   - Each lot runs 20s. A bid inside the last 5s extends the lot by 5s
 //     (anti-snipe — otherwise everyone just waits for the last second).
 //   - When the timer ends, the highest bidder wins: the amount is deducted
@@ -20,22 +20,20 @@
 //   - After all 10 lots the auction is done and both teams battle with the
 //     existing simulator (see auctionTeams()).
 //
+// (The character's draft price $2–$9 still matters: it is what the bot
+// opponent values the character at — see botMaxWilling — but it is no
+// longer the starting bid.)
+//
 // Tie-breaking: bids must STRICTLY exceed the current high, so two bids of
 // the same amount can never both be valid. If both players submit the same
 // amount at the same moment, the first one processed wins and the second is
 // rejected as "too-low" (it no longer beats the high). Arrival order is the
 // tie-break — in the SQL RPC the row lock makes that ordering atomic.
 
-export const AUCTION_BALANCE = 100; // default starting balance
-export const AUCTION_BALANCE_MIN = 10; // cheapest 5 picks cost $10, so $10 is the floor for a full team
-export const AUCTION_BALANCE_MAX = 100;
-export const AUCTION_BALANCE_PRESETS = [20, 30, 60, 100];
-
-/** Clamp a room-creation balance into the legal range (whole dollars). */
-export function clampAuctionBalance(n: number): number {
-  if (!Number.isFinite(n)) return AUCTION_BALANCE;
-  return Math.min(AUCTION_BALANCE_MAX, Math.max(AUCTION_BALANCE_MIN, Math.floor(n)));
-}
+/** Fixed starting balance — every auction player gets $20, no choice. */
+export const AUCTION_BALANCE = 20;
+/** Fixed starting bid — every lot opens at $1. */
+export const AUCTION_STARTING_BID = 1;
 export const AUCTION_TEAM_SIZE = 5;
 export const AUCTION_POOL_SIZE = 10;
 export const AUCTION_LOT_SECONDS = 20;
@@ -72,10 +70,11 @@ export interface AuctionState {
   startedAt: number;
 }
 
-export function startAuction(playerIds: string[], pool: string[], now: number, balance: number = AUCTION_BALANCE): AuctionState {
+/** Start an auction: both players get the fixed $20 balance. */
+export function startAuction(playerIds: string[], pool: string[], now: number): AuctionState {
   if (playerIds.length < 2) throw new Error("auction needs 2 players");
   if (pool.length < 1) throw new Error("auction needs a pool");
-  const startBalance = clampAuctionBalance(balance);
+  const startBalance = AUCTION_BALANCE;
   return {
     players: [...playerIds],
     pool: [...pool],
@@ -97,15 +96,16 @@ export function isAuctionDone(a: AuctionState): boolean { return a.status === "d
 export function balanceOf(a: AuctionState, playerId: string): number { return a.balances[playerId] ?? 0; }
 export function winsOf(a: AuctionState, playerId: string): string[] { return a.wins[playerId] || []; }
 
-/** Starting price of the current lot = the character's draft price. */
-export function startingPrice(a: AuctionState, prices: Record<string, number>): number {
+/** Starting price of the current lot — always $1, whatever the character.
+ * (The draft price is only what the bot values the character at.) */
+export function startingPrice(a: AuctionState): number {
   if (!a.current) return 0;
-  return prices[a.current] ?? 0;
+  return AUCTION_STARTING_BID;
 }
 
-/** Lowest legal bid right now: the starting price (no bids yet) or high + $1. */
-export function minBid(a: AuctionState, prices: Record<string, number>): number {
-  return a.highBid ? a.highBid.amount + AUCTION_MIN_INCREMENT : startingPrice(a, prices);
+/** Lowest legal bid right now: $1 (no bids yet) or high + $1. */
+export function minBid(a: AuctionState): number {
+  return a.highBid ? a.highBid.amount + AUCTION_MIN_INCREMENT : startingPrice(a);
 }
 
 export type BidError =
@@ -119,22 +119,22 @@ export type BidError =
   | "invalid-character"
   | null;
 
-export function validateBid(a: AuctionState, playerId: string, amount: number, prices: Record<string, number>, now: number): BidError {
+export function validateBid(a: AuctionState, playerId: string, amount: number, now: number): BidError {
   if (a.status !== "running") return "auction-done";
   if (!a.players.includes(playerId)) return "not-a-player";
   if (!a.current) return "invalid-character";
   if (now >= a.endsAt) return "lot-closed";
   if (winsOf(a, playerId).length >= AUCTION_TEAM_SIZE) return "team-full";
   if (a.highBid?.playerId === playerId) return "already-highest";
-  const min = minBid(a, prices);
+  const min = minBid(a);
   if (!Number.isInteger(amount) || amount < min) return "too-low";
   if (amount > balanceOf(a, playerId)) return "insufficient-balance";
   return null;
 }
 
 /** Record a bid. Anti-snipe: a bid inside the last 5s extends the lot by 5s. */
-export function placeBid(a: AuctionState, playerId: string, amount: number, prices: Record<string, number>, now: number): AuctionState | { error: BidError } {
-  const err = validateBid(a, playerId, amount, prices, now);
+export function placeBid(a: AuctionState, playerId: string, amount: number, now: number): AuctionState | { error: BidError } {
+  const err = validateBid(a, playerId, amount, now);
   if (err) return { error: err };
   const bid: AuctionBid = { playerId, amount, at: now };
   const inSnipeWindow = a.endsAt - now <= AUCTION_SNIPE_WINDOW_SECONDS * 1000;
@@ -199,12 +199,13 @@ export function botMaxWilling(price: number, random: () => number): number {
 /** The amount the bot bids right now, or null when it passes: team full,
  * can't afford the minimum, or the lot is already above what it's worth to
  * it. The bot always bids the minimum legal amount (it never jumps the
- * price on its own — the human sets the pace). */
-export function botNextBid(a: AuctionState, botId: string, price: number, prices: Record<string, number>, random: () => number): number | null {
+ * price on its own — the human sets the pace). `price` is the character's
+ * draft price — what the bot values it at, not the starting bid ($1). */
+export function botNextBid(a: AuctionState, botId: string, price: number, random: () => number): number | null {
   if (a.status !== "running" || !a.current) return null;
   if (winsOf(a, botId).length >= AUCTION_TEAM_SIZE) return null;
   if (a.highBid?.playerId === botId) return null; // already winning — never bids against itself
-  const min = minBid(a, prices);
+  const min = minBid(a);
   if (min > balanceOf(a, botId)) return null;
   if (min > botMaxWilling(price, random)) return null;
   return min;

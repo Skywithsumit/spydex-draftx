@@ -3,10 +3,12 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Dices, Flower2, LogOut, Moon, Palette, Settings as SettingsIcon, Shield, Sparkles, UserRound } from "lucide-react";
-import { getSession, getUsers, saveUsers, setSession, isAdmin, setAdmin, AVATAR_COLORS, useBrowserValue, initials, type User } from "@/lib/store";
+import { getSession, getUsers, saveUsers, setSession, isAdmin, setAdmin, AVATAR_COLORS, useBrowserValue, type User } from "@/lib/store";
 import { isSupabaseConfigured, getSupabase, updateProfile } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
-import { THEMES, usePreferences, setTheme, setPetals, setReduceEffects, type ThemeId } from "@/lib/preferences";
+import { THEMES, usePreferences, setTheme, setPetals, setReduceEffects, setSound, type ThemeId } from "@/lib/preferences";
+import UserAvatar from "@/components/UserAvatar";
+import AvatarUploader from "@/components/AvatarUploader";
 
 // SPYDEX's own display-name word lists (adjective + noun), in the spirit of
 // "Sleepy Hunter" — generated locally, saved through the normal save flow.
@@ -118,6 +120,13 @@ export default function SettingsPage() {
       <div className="glass rounded-2xl divide-y divide-white/5">
         <div className="flex items-center gap-4 p-5">
           <div className="flex-1">
+            <p className="font-bold">Sound effects</p>
+            <p className="text-sm text-[#9CA3AF]">Synthesised pops, bids, win fanfares and battle sounds in auctions and battles. On by default — no audio files, nothing auto-plays.</p>
+          </div>
+          <Toggle checked={prefs.sound} onChange={setSound} label="Sound effects" />
+        </div>
+        <div className="flex items-center gap-4 p-5">
+          <div className="flex-1">
             <p className="font-bold">Sakura petals</p>
             <p className="text-sm text-[#9CA3AF]">Falling pink petals across the site.</p>
             {prefs.reduce && <p className="text-xs text-amber-300 mt-1">Paused while Reduce effects is on.</p>}
@@ -161,7 +170,7 @@ export default function SettingsPage() {
       <SectionLabel>ACCOUNT</SectionLabel>
       <div className="glass rounded-2xl p-6">
         <div className="flex items-center gap-3">
-          <span className="w-12 h-12 rounded-full flex items-center justify-center text-sm font-bold shrink-0" style={{ background: user.avatarColor }}>{initials(user.username)}</span>
+          <UserAvatar name={user.username} color={user.avatarColor} avatarUrl={user.avatarUrl} size={48} />
           <div className="min-w-0">
             <p className="font-bold truncate">{user.username}</p>
             <p className="text-sm text-[#9CA3AF] truncate">
@@ -171,6 +180,7 @@ export default function SettingsPage() {
             </p>
           </div>
         </div>
+        {!user.isGuest && <AvatarUploader />}
         <div className="flex flex-wrap gap-3 mt-4">
           <Link href="/dashboard" className="glass rounded-lg px-4 py-2 text-sm font-bold">Go to dashboard</Link>
           <button onClick={async () => { await signOut(); router.push("/"); }} className="glass rounded-lg px-4 py-2 text-sm font-bold flex items-center gap-2"><LogOut size={15} /> Log out</button>

@@ -8,9 +8,6 @@ import "./room/[code]/spydex-lobby.css";
 // Dashboard UI (src/app/dashboard): the supplied vanilla theme,
 // scoped under `.sdx-dash` — plain CSS may only be imported here.
 import "./dashboard/dashboard-supplied.css";
-// Battle Room Lobby footer (src/app/room/[code]): the supplied vanilla
-// theme, scoped under `.sdx-footer` — plain CSS may only be imported here.
-import "./room/[code]/spydex-footer.css";
 // Homepage hero room cards (Play Online / Join a Room): the supplied
 // BattleCards theme, scoped under `.spydex-room-*` — plain CSS may only
 // be imported here.

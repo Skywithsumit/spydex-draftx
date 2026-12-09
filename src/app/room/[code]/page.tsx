@@ -21,7 +21,6 @@ import LevelUpModal from "@/components/LevelUpModal";
 import YouGotModal from "@/components/YouGotModal";
 import SoldStamp from "@/components/SoldStamp";
 import InviteFriendsModal from "@/components/qr/InviteFriendsModal";
-import LobbyFooter from "./LobbyFooter";
 import UserAvatar from "@/components/UserAvatar";
 import Logo from "@/components/Logo";
 import AnimatedNumber from "@/components/AnimatedNumber";
@@ -1509,14 +1508,6 @@ export default function RoomPage() {
       {celebration?.kind === "sold" && celebration.lotIndex === auction?.index && (() => { const c = allCharacters().find((x) => x.id === celebration.characterId); return <SoldStamp characterName={c?.name || celebration.characterId} amount={celebration.amount} winnerName={celebration.winnerName || "Opponent"} onClose={dismissCelebration} />; })()}
     </div>
     </div>
-    {/* Supplied anime footer (exact mode) — normal document flow after
-        all page content, constrained to the website's max-w-7xl
-        container (same width/centering/padding as the lobby above, so
-        it no longer dwarfs it), so it appears only when the user scrolls
-        to the end. The global Footer is hidden on /room/* (AppChrome),
-        so there is no duplication. Everything above this line is
-        untouched. */}
-    <LobbyFooter />
   </>
   );
 }

@@ -1,0 +1,490 @@
+/* SPYDEX DRAFTX — Anime Auction redesign (2026-12-10).
+ * Scoped under `.sdx-auction` (room page live lot) and `.sdx-victory`
+ * (battle page victory panel), following the spydex-lobby-pg.css pattern.
+ * Every colour binds to the theme tokens (var(--color-*) / var(--sdx-*))
+ * so both screens work under all 16 themes; the default Draft Party Green
+ * theme (sage #3f5a44, cream #f5f0e3, pink #f2a0bc) matches the supplied
+ * sakura references. No global overrides, no other page touched.
+ * Petals come from the site's global SakuraRain — nothing here adds any.
+ * Asset rule: only SPYDEX's own roster portraits (<Image> / Avatar) and
+ * CSS/lucide art are used — no supplied webp crop is copied in. */
+
+.sdx-auction,
+.sdx-victory { box-sizing: border-box; }
+.sdx-auction *, .sdx-victory * { box-sizing: border-box; }
+
+/* ---------- Shared: season pill ---------- */
+.sdx-auc-season,
+.sdx-vic-season {
+  display: inline-flex; align-items: center; gap: 10px;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 65%, transparent);
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  color: var(--color-primary);
+  border-radius: 999px; padding: 9px 18px;
+  font-size: 12px; font-weight: 800; letter-spacing: 0.17em;
+}
+
+/* ---------- Auction header ---------- */
+.sdx-auc-head { text-align: left; }
+.sdx-auc-title-row {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+  gap: 16px; margin-top: 14px;
+}
+.sdx-auc-title {
+  font-family: var(--font-big-shoulders), "Big Shoulders Display", sans-serif;
+  font-size: clamp(38px, 5vw, 64px); font-weight: 800; line-height: 0.95;
+  letter-spacing: 0.01em; color: var(--color-text); margin: 0;
+  text-transform: uppercase;
+}
+.sdx-auc-title em { font-style: normal; color: var(--color-primary); }
+.sdx-auc-sub {
+  margin: 8px 0 0; text-align: left;
+  font-size: clamp(11px, 1.2vw, 16px); font-weight: 800; letter-spacing: 0.3em;
+  color: var(--color-muted);
+}
+.sdx-auc-lotpill {
+  display: flex; align-items: center; gap: 14px;
+  border: 2px solid var(--color-primary); border-radius: 999px;
+  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--color-primary) 20%, transparent);
+  padding: 11px 16px; font-weight: 800;
+  font-size: clamp(13px, 1.3vw, 19px); color: var(--color-text);
+  white-space: nowrap;
+}
+.sdx-auc-lotpill .sdx-auc-timer {
+  border-left: 1px solid var(--color-primary); padding-left: 14px;
+  color: var(--color-pink-light); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.sdx-auc-timer-urgent { color: var(--color-danger) !important; animation: sdx-auc-pulse 0.6s ease-in-out infinite; }
+@keyframes sdx-auc-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+.sdx-auc-sound {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 38px; height: 38px; border-radius: 12px; flex-shrink: 0;
+  background: color-mix(in srgb, var(--color-text) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-text) 25%, transparent);
+  color: var(--color-text); cursor: pointer;
+}
+.sdx-auc-sound:hover { filter: brightness(1.2); }
+.sdx-auc-progress {
+  height: 5px; border-radius: 999px; margin-top: 14px; overflow: hidden;
+  background: color-mix(in srgb, var(--color-text) 12%, transparent);
+}
+.sdx-auc-progress > i {
+  display: block; height: 100%; border-radius: 999px;
+  background: var(--color-primary); transition: width 0.5s linear;
+}
+.sdx-auc-progress-urgent > i { background: var(--color-danger); }
+
+/* Settlement notice — the video-verified purchase message for the lot
+   that just closed ("You bought it for $X!" / "{name} bought it for $X").
+   Renders only for a won lot; an unsold lot shows nothing here. */
+.sdx-auc-settlement {
+  margin: 12px auto 0; display: table; text-align: center;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 65%, transparent);
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  color: var(--color-text); border-radius: 999px; padding: 8px 18px;
+  font-size: 14px; font-weight: 800;
+}
+
+/* Lot status line — one video-verified status at a time under the bid
+   pill ("NO BIDS — Opening bid, your call" / "Price is $N — your call" /
+   "{name} is deciding..." / "Raising..."). The insufficient-cash warning
+   reuses the red notice style. */
+.sdx-auc-status {
+  min-height: 36px; text-align: center; font-size: 13px; font-weight: 650;
+  padding: 8px 12px; color: var(--color-muted);
+  display: grid; place-content: center;
+}
+
+/* Lot-card border states (video-verified): GOLD at reveal (the animation
+   below), RED while the opponent leads the lot. */
+.sdx-auc-char-opp {
+  border-color: var(--color-coral) !important;
+  box-shadow: 0 0 24px color-mix(in srgb, var(--color-coral) 45%, transparent) !important;
+}
+.sdx-auc-char { animation: sdx-auc-reveal-border 1.4s ease-out; }
+@keyframes sdx-auc-reveal-border {
+  0% { border-color: var(--color-amber); box-shadow: 0 0 34px color-mix(in srgb, var(--color-amber) 55%, transparent); }
+  100% { border-color: var(--color-pink-light); box-shadow: 0 0 24px color-mix(in srgb, var(--color-primary) 45%, transparent); }
+}
+/* Gold starburst over the lot card on each new lot reveal (the lot
+   wrapper remounts per lot, so the animation replays). Pure CSS. */
+.sdx-auc-starburst {
+  position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  display: grid; place-items: center;
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-amber) 30%, transparent) 0%, transparent 60%);
+  animation: sdx-auc-starburst-bg 1s ease-out forwards;
+}
+.sdx-auc-starburst span {
+  font-size: clamp(120px, 22vw, 220px); line-height: 1; color: var(--color-amber);
+  text-shadow: 0 0 24px color-mix(in srgb, var(--color-amber) 80%, transparent),
+    0 0 60px color-mix(in srgb, var(--color-amber) 50%, transparent);
+  animation: sdx-auc-starburst-pop 1s ease-out forwards;
+}
+@keyframes sdx-auc-starburst-bg { 0% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes sdx-auc-starburst-pop {
+  0% { transform: scale(0.2) rotate(-14deg); opacity: 0.95; }
+  45% { transform: scale(1.1) rotate(6deg); opacity: 0.9; }
+  100% { transform: scale(1.6) rotate(18deg); opacity: 0; }
+}
+
+/* "HA" taunt — big red laugh near the opponent panel while the
+   opponent-win (SOLD) celebration is up. Cosmetic only. */
+.sdx-auc-panel { position: relative; }
+.sdx-auc-ha {
+  position: absolute; top: -20px; right: 8px; z-index: 3; pointer-events: none;
+  font-size: 64px; font-weight: 950; font-style: italic; line-height: 1;
+  color: var(--color-coral); transform: rotate(10deg);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45), 0 0 18px color-mix(in srgb, var(--color-coral) 55%, transparent);
+  animation: sdx-auc-ha-pop 0.35s ease-out;
+}
+@keyframes sdx-auc-ha-pop { 0% { transform: scale(2.1) rotate(2deg); opacity: 0; } 100% { transform: scale(1) rotate(10deg); opacity: 1; } }
+
+/* ---------- Auction 3-column grid ---------- */
+.sdx-auc-grid {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
+  align-items: start; gap: clamp(14px, 2.5vw, 36px); margin-top: 18px;
+}
+.sdx-auc-panel {
+  border: 2px solid var(--color-primary) !important;
+  border-radius: 26px !important; padding: 16px !important;
+  box-shadow: 0 0 19px color-mix(in srgb, var(--color-primary) 22%, transparent),
+    inset 0 0 12px color-mix(in srgb, var(--color-text) 5%, transparent);
+  backdrop-filter: blur(10px);
+}
+.sdx-auc-panel-head {
+  display: flex; align-items: center; gap: 8px;
+  font-size: clamp(15px, 1.5vw, 22px); font-weight: 900; color: var(--color-text);
+  padding-bottom: 12px; border-bottom: 1px solid color-mix(in srgb, var(--color-text) 18%, transparent);
+}
+.sdx-auc-panel-head svg { color: var(--color-amber); flex-shrink: 0; }
+.sdx-auc-panel-head small { font-size: 12px; color: var(--color-primary); font-weight: 800; }
+.sdx-auc-balance-label {
+  margin: 12px 0 0; font-size: 10px; font-weight: 800; letter-spacing: 0.14em;
+  color: var(--color-muted);
+}
+.sdx-auc-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+.sdx-auc-stat {
+  padding: 10px 8px; text-align: center;
+  border: 1px solid color-mix(in srgb, var(--color-text) 18%, transparent);
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--color-text) 5%, transparent);
+  box-shadow: inset 0 0 8px color-mix(in srgb, var(--color-primary) 12%, transparent);
+}
+.sdx-auc-stat small { display: block; font-size: 10px; font-weight: 800; color: var(--color-muted); letter-spacing: 0.08em; }
+.sdx-auc-stat b { display: block; font-size: clamp(22px, 2.4vw, 34px); color: var(--color-primary); font-weight: 950; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.sdx-auc-minbid { margin: 10px 0 0; font-size: 12px; font-weight: 700; color: var(--color-muted); text-align: center; }
+.sdx-auc-minbid b { color: var(--color-text); font-variant-numeric: tabular-nums; }
+.sdx-auc-drafted {
+  display: flex; align-items: center; gap: 10px;
+  font-weight: 800; font-size: 14px; color: var(--color-text); margin: 16px 0 10px;
+}
+.sdx-auc-drafted::after { content: ""; height: 1px; flex: 1; background: color-mix(in srgb, var(--color-text) 18%, transparent); }
+.sdx-auc-fighters { display: grid; gap: 8px; }
+.sdx-auc-fighter {
+  display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 9px;
+  border: 1px solid color-mix(in srgb, var(--color-text) 18%, transparent);
+  border-radius: 13px; padding: 5px; min-height: 60px;
+  background: color-mix(in srgb, var(--color-text) 5%, transparent);
+}
+.sdx-auc-thumb {
+  width: 56px; height: 48px; border-radius: 8px; object-fit: cover; object-position: top;
+}
+.sdx-auc-thumb-fallback {
+  width: 56px; height: 48px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+  font-weight: 900; font-size: 16px; color: var(--color-text);
+}
+.sdx-auc-fighter strong { display: block; font-size: 14px; line-height: 1.2; overflow-wrap: anywhere; color: var(--color-text); }
+.sdx-auc-fighter small { display: block; color: var(--color-muted); font-size: 11px; font-style: italic; }
+.sdx-auc-cost {
+  color: var(--color-primary); font-weight: 900; font-size: 15px;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 60%, transparent);
+  border-radius: 9px; padding: 3px 8px; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.sdx-auc-empty {
+  display: grid; place-content: center; text-align: center; min-height: 150px;
+  border: 1px dashed color-mix(in srgb, var(--color-text) 25%, transparent);
+  border-radius: 15px; color: var(--color-muted); font-size: 13px; gap: 8px; padding: 16px;
+}
+.sdx-auc-empty svg { margin: 0 auto; opacity: 0.6; }
+
+/* ---------- Auction center column ---------- */
+.sdx-auc-center { display: grid; gap: 10px; align-self: start; min-width: 0; }
+.sdx-auc-char {
+  position: relative; border: 2px solid var(--color-pink-light); border-radius: 30px;
+  overflow: hidden; background: var(--color-surface);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--color-primary) 45%, transparent);
+}
+.sdx-auc-char-img { position: relative; height: clamp(240px, 26vw, 390px); }
+.sdx-auc-char-img img { object-fit: cover; object-position: center 30%; }
+.sdx-auc-char-img::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  box-shadow: inset 0 0 70px color-mix(in srgb, var(--color-primary) 30%, transparent);
+}
+.sdx-auc-caption {
+  position: relative; margin: -52px 14px 14px; z-index: 1;
+  background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+  border: 1px solid var(--color-pink-light); border-radius: 20px;
+  text-align: center; padding: 11px 10px; backdrop-filter: blur(14px);
+}
+.sdx-auc-caption h3 { margin: 0; font-size: clamp(19px, 2vw, 29px); line-height: 1.1; color: var(--color-text); }
+.sdx-auc-caption p { margin: 5px 0 0; color: var(--color-primary); font-size: clamp(12px, 1.3vw, 18px); font-weight: 700; }
+.sdx-auc-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; }
+.sdx-auc-chip {
+  display: inline-flex; align-items: center; gap: 6px; border-radius: 10px;
+  padding: 5px 10px; font-size: 13px; font-weight: 700;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 45%, transparent);
+  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  color: var(--color-text);
+}
+.sdx-auc-chip b { color: var(--color-text); font-variant-numeric: tabular-nums; }
+.sdx-auc-bidpill {
+  border: 2px solid var(--color-primary); border-radius: 999px;
+  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--color-primary) 20%, transparent);
+  display: flex; justify-content: center; align-items: center; gap: 10px;
+  padding: 8px 12px; font-weight: 800; font-size: clamp(13px, 1.4vw, 20px); color: var(--color-text);
+}
+.sdx-auc-bidpill strong { color: var(--color-primary); font-size: clamp(22px, 2.4vw, 34px); line-height: 1; font-variant-numeric: tabular-nums; }
+.sdx-auc-notice {
+  min-height: 36px; border: 1px solid color-mix(in srgb, var(--color-primary) 60%, transparent);
+  border-radius: 999px; background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  text-align: center; font-size: 13px; font-weight: 650; padding: 8px 12px;
+  color: var(--color-pink-light); display: grid; place-content: center;
+}
+.sdx-auc-bidbox {
+  border-radius: 22px !important; padding: 16px !important;
+  border: 1px solid color-mix(in srgb, var(--color-text) 18%, transparent) !important;
+}
+.sdx-auc-actions { display: grid; grid-template-columns: 1.25fr 1.25fr; gap: 10px; }
+.sdx-auc-raise, .sdx-auc-pass {
+  border-radius: 19px; padding: 13px 16px; font-weight: 900; cursor: pointer;
+  font-size: clamp(22px, 2.8vw, 36px); line-height: 1;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  border: 2px solid transparent;
+}
+.sdx-auc-raise {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--color-leaf) 72%, #ffffff), var(--color-leaf));
+  border-color: color-mix(in srgb, var(--color-leaf) 55%, #ffffff);
+  color: var(--color-ink);
+  box-shadow: inset 0 0 9px color-mix(in srgb, #ffffff 45%, transparent),
+    0 0 15px color-mix(in srgb, var(--color-leaf) 25%, transparent);
+}
+.sdx-auc-pass {
+  background: linear-gradient(145deg, var(--color-primary), var(--color-pink-deep));
+  border-color: var(--color-pink-light); color: var(--color-on-primary);
+  box-shadow: inset 0 0 10px color-mix(in srgb, #ffffff 45%, transparent),
+    0 0 15px color-mix(in srgb, var(--color-primary) 35%, transparent);
+}
+.sdx-auc-raise:disabled, .sdx-auc-pass:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.85); }
+.sdx-auc-raise:not(:disabled):hover, .sdx-auc-pass:not(:disabled):hover { filter: brightness(1.12); }
+.sdx-auc-raise:not(:disabled):active, .sdx-auc-pass:not(:disabled):active { transform: translateY(1px); }
+.sdx-auc-passed {
+  margin: 10px 0 0; text-align: center; font-size: 13px; font-weight: 800;
+  color: var(--color-primary);
+  border: 1px dashed color-mix(in srgb, var(--color-primary) 60%, transparent);
+  border-radius: 12px; padding: 9px 12px;
+}
+.sdx-auc-bidrow { display: flex; gap: 8px; margin-top: 12px; }
+.sdx-auc-bidrow input {
+  flex: 1; min-width: 0; background: color-mix(in srgb, var(--color-text) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-text) 18%, transparent);
+  border-radius: 12px; padding: 10px 12px; color: var(--color-text);
+  font-weight: 800; font-size: 18px; font-variant-numeric: tabular-nums;
+}
+.sdx-auc-bidrow input:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+.sdx-auc-bidbtn {
+  border-radius: 12px; padding: 10px 22px; font-weight: 900; cursor: pointer;
+  background: linear-gradient(145deg, var(--color-primary), var(--color-pink-deep));
+  color: var(--color-on-primary); border: 2px solid var(--color-pink-light);
+  display: inline-flex; align-items: center; gap: 8px; font-size: 16px;
+}
+.sdx-auc-bidbtn:disabled { opacity: 0.5; cursor: not-allowed; }
+.sdx-auc-quick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.sdx-auc-quick button {
+  font-size: 12px; font-weight: 800; cursor: pointer;
+  background: color-mix(in srgb, var(--color-text) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-text) 15%, transparent);
+  color: var(--color-text); border-radius: 10px; padding: 6px 12px;
+}
+.sdx-auc-quick button:hover:not(:disabled) { filter: brightness(1.2); }
+.sdx-auc-quick button:disabled { opacity: 0.45; cursor: not-allowed; }
+.sdx-auc-msg { font-size: 14px; margin: 12px 0 0; }
+.sdx-auc-msg-win { color: var(--color-success); font-weight: 700; }
+.sdx-auc-msg-err { color: var(--color-danger); font-weight: 700; }
+.sdx-auc-msg-gold { color: var(--color-amber); font-weight: 700; }
+.sdx-auc-outbid {
+  font-size: 14px; font-weight: 800; color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-danger) 45%, transparent);
+  border-radius: 12px; padding: 10px 12px; margin: 12px 0 0;
+}
+.sdx-auc-feed { margin-top: 16px; }
+.sdx-auc-feed h4 {
+  margin: 0; font-size: 12px; font-weight: 900; letter-spacing: 0.1em;
+  color: var(--color-muted); display: flex; align-items: center; gap: 6px;
+}
+.sdx-auc-feed-list { margin-top: 8px; max-height: 112px; overflow-y: auto; display: grid; gap: 4px; }
+.sdx-auc-feed-row { font-size: 14px; display: flex; justify-content: space-between; gap: 8px; color: var(--color-text); }
+.sdx-auc-feed-row b { font-variant-numeric: tabular-nums; }
+.sdx-auc-history { margin-top: 16px; }
+.sdx-auc-history h3 { margin: 0; font-weight: 900; color: var(--color-text); }
+.sdx-auc-history-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.sdx-auc-history-chips span {
+  background: color-mix(in srgb, var(--color-text) 10%, transparent);
+  border-radius: 999px; padding: 6px 12px; font-size: 14px; font-weight: 700; color: var(--color-text);
+}
+
+/* ---------- Victory panel ---------- */
+.sdx-victory { text-align: center; }
+.sdx-vic-title {
+  font-family: Georgia, "Times New Roman", serif; font-style: italic; font-weight: 700;
+  font-size: clamp(48px, 8vw, 96px); line-height: 1; margin: 14px 0 0; color: var(--color-text);
+  text-shadow: 0 0 20px color-mix(in srgb, var(--color-primary) 65%, transparent),
+    0 0 8px color-mix(in srgb, var(--color-primary) 55%, transparent);
+}
+.sdx-vic-pill {
+  display: table; margin: 12px auto 0; color: var(--color-primary);
+  font-size: clamp(18px, 2.6vw, 30px); padding: 6px 30px;
+  font-family: Georgia, serif; font-style: italic; font-weight: 700;
+  border: 2px solid var(--color-primary); border-radius: 999px;
+  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--color-primary) 20%, transparent);
+}
+.sdx-vic-winsline { margin: 12px 0 0; font-size: 17px; font-weight: 900; color: var(--color-text); }
+.sdx-vic-sub {
+  margin: 8px 0 0; font-size: clamp(11px, 1.2vw, 16px); font-weight: 800;
+  letter-spacing: 0.25em; color: var(--color-muted);
+}
+.sdx-vic-lost { margin: 10px 0 0; font-size: 14px; font-weight: 700; color: var(--color-danger); }
+.sdx-vic-grid {
+  display: grid; grid-template-columns: 1fr 0.5fr 1fr; gap: 22px;
+  align-items: center; margin-top: 26px; text-align: left;
+}
+.sdx-vic-team {
+  border: 2px solid var(--color-primary); border-radius: 26px; padding: 16px;
+  background: color-mix(in srgb, var(--color-surface) 88%, transparent);
+  box-shadow: 0 0 19px color-mix(in srgb, var(--color-primary) 22%, transparent),
+    inset 0 0 12px color-mix(in srgb, var(--color-text) 5%, transparent);
+  backdrop-filter: blur(10px); min-width: 0;
+}
+.sdx-vic-team-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding-bottom: 12px; border-bottom: 1px solid color-mix(in srgb, var(--color-text) 18%, transparent);
+}
+.sdx-vic-team-name {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  font-size: clamp(15px, 1.5vw, 22px); font-weight: 900; color: var(--color-text);
+}
+.sdx-vic-team-name svg { color: var(--color-amber); flex-shrink: 0; }
+.sdx-vic-team-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sdx-vic-winner-badge {
+  font-size: 11px; font-weight: 900; letter-spacing: 0.1em; white-space: nowrap;
+  color: var(--color-amber); border: 1px solid color-mix(in srgb, var(--color-amber) 60%, transparent);
+  border-radius: 999px; padding: 4px 10px;
+  background: color-mix(in srgb, var(--color-amber) 12%, transparent);
+}
+.sdx-vic-totals {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  margin-top: 14px; padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--color-text) 18%, transparent);
+}
+.sdx-vic-totals small { display: block; font-size: 10px; font-weight: 800; letter-spacing: 0.08em; color: var(--color-muted); }
+.sdx-vic-totals b { display: block; font-size: 22px; color: var(--color-primary); font-weight: 950; font-variant-numeric: tabular-nums; }
+.sdx-vic-trophy { text-align: center; position: relative; }
+.sdx-vic-trophy::before {
+  content: ""; position: absolute; inset: -30px; z-index: 0; pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-amber) 35%, transparent) 0%, transparent 65%);
+}
+.sdx-vic-trophy svg {
+  position: relative; z-index: 1; color: var(--color-amber);
+  filter: drop-shadow(0 0 18px color-mix(in srgb, var(--color-amber) 45%, transparent))
+    drop-shadow(0 0 42px color-mix(in srgb, var(--color-amber) 25%, transparent));
+}
+.sdx-vic-strip {
+  display: flex; justify-content: space-around; gap: 12px; flex-wrap: wrap;
+  border: 1px solid var(--color-primary); border-radius: 18px;
+  background: color-mix(in srgb, var(--color-surface) 88%, transparent);
+  margin: 22px 0 0; padding: 15px; font-size: 14px; font-weight: 800; color: var(--color-text);
+}
+.sdx-vic-strip span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.sdx-vic-strip svg { color: var(--color-primary); flex-shrink: 0; }
+.sdx-vic-strip b { color: var(--color-primary); }
+.sdx-vic-facts { margin: 14px 0 0; font-size: 14px; color: var(--color-muted); }
+.sdx-vic-explain { margin: 10px auto 0; font-size: 14px; color: var(--color-muted); max-width: 42rem; }
+.sdx-vic-disclaimer { margin: 10px 0 0; font-size: 12px; color: var(--color-muted); }
+.sdx-vic-actions { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; margin-top: 24px; }
+.sdx-vic-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+  font-size: clamp(14px, 1.6vw, 20px); font-weight: 900; min-width: 190px;
+  border-radius: 19px; padding: 13px 20px; cursor: pointer; text-decoration: none;
+  border: 2px solid var(--color-pink-light);
+}
+.sdx-vic-btn-green {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--color-leaf) 72%, #ffffff), var(--color-leaf));
+  border-color: color-mix(in srgb, var(--color-leaf) 55%, #ffffff);
+  color: var(--color-ink);
+  box-shadow: inset 0 0 9px color-mix(in srgb, #ffffff 45%, transparent),
+    0 0 15px color-mix(in srgb, var(--color-leaf) 25%, transparent);
+}
+.sdx-vic-btn-pink {
+  background: linear-gradient(145deg, var(--color-primary), var(--color-pink-deep));
+  border-color: var(--color-pink-light); color: var(--color-on-primary);
+  box-shadow: inset 0 0 10px color-mix(in srgb, #ffffff 45%, transparent),
+    0 0 15px color-mix(in srgb, var(--color-primary) 35%, transparent);
+}
+.sdx-vic-btn-ghost {
+  background: color-mix(in srgb, var(--color-surface) 88%, transparent);
+  border-color: var(--color-primary); color: var(--color-text);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--color-primary) 15%, transparent);
+}
+.sdx-vic-btn-grad {
+  background: linear-gradient(145deg, var(--color-primary), var(--color-pink-deep));
+  border-color: var(--color-pink-light); color: var(--color-on-primary);
+}
+.sdx-vic-btn:hover { filter: brightness(1.12); }
+.sdx-vic-btn:active { transform: translateY(1px); }
+
+/* ---------- Responsive: center lot first, panels stacked ---------- */
+@media (max-width: 1000px) {
+  .sdx-auc-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .sdx-auc-center { grid-column: 1 / -1; grid-row: 1; }
+  .sdx-vic-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .sdx-vic-trophy { grid-column: 1 / -1; grid-row: 1; }
+  .sdx-vic-trophy svg { width: 84px; height: 84px; }
+}
+@media (max-width: 650px) {
+  .sdx-auc-title-row { flex-direction: column; align-items: stretch; }
+  .sdx-auc-lotpill { justify-content: center; flex-wrap: wrap; }
+  .sdx-auc-grid { grid-template-columns: 1fr; }
+  .sdx-auc-center { grid-row: 1; }
+  .sdx-auc-char-img { height: 290px; }
+  .sdx-auc-actions { grid-template-columns: 1fr 1fr; gap: 6px; }
+  .sdx-auc-raise, .sdx-auc-pass { padding: 10px 6px; }
+  .sdx-auc-fighter { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 6px; }
+  .sdx-auc-thumb, .sdx-auc-thumb-fallback { width: 40px; height: 40px; }
+  .sdx-auc-fighter small { display: none; }
+  .sdx-auc-fighter strong { font-size: 12px; }
+  .sdx-auc-cost { font-size: 12px; }
+  .sdx-vic-grid { grid-template-columns: 1fr; }
+  .sdx-vic-trophy { grid-row: 1; }
+  .sdx-vic-actions .sdx-vic-btn { min-width: 0; flex: 1 1 140px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sdx-auc-timer-urgent { animation: none; }
+  .sdx-auc-progress > i { transition: none; }
+  .sdx-auc-char { animation: none; }
+  .sdx-auc-starburst, .sdx-auc-starburst span { animation: none; opacity: 0; }
+  .sdx-auc-ha { animation: none; }
+}
+
+/* Defeat screen (§24) — a softer, muted theme on the same Sakura panel:
+   the title glow and trophy glow are toned down; nothing else changes. */
+.sdx-vic-defeat .sdx-vic-title {
+  text-shadow: 0 0 12px color-mix(in srgb, var(--color-primary) 30%, transparent),
+    0 0 4px color-mix(in srgb, var(--color-primary) 25%, transparent);
+}
+.sdx-vic-defeat .sdx-vic-trophy::before {
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-amber) 16%, transparent) 0%, transparent 65%);
+}
+.sdx-vic-defeat .sdx-vic-trophy svg { opacity: 0.85; }

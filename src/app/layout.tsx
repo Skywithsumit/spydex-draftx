@@ -11,6 +11,11 @@ import "./themes.css";
 // BattleLobby theme, scoped under `.sdx-lobby-pg` — plain CSS may only
 // be imported here.
 import "./room/[code]/spydex-lobby-pg.css";
+// Anime Auction redesign (src/app/room/[code]): the live-lot 3-column
+// layout + the battle victory panel, scoped under `.sdx-auction` /
+// `.sdx-victory` (src/app/room/[code]/spydex-auction.css) — plain CSS may
+// only be imported here.
+import "./room/[code]/spydex-auction.css";
 // Dashboard UI (src/app/dashboard): the supplied vanilla theme,
 // scoped under `.sdx-dash` — plain CSS may only be imported here.
 import "./dashboard/dashboard-supplied.css";

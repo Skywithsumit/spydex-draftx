@@ -232,8 +232,14 @@ const browser = await chromium.launch({ executablePath: exe });
   await page.getByText("Battle Rounds").waitFor({ timeout: 10000 });
   check("battle: VS clash intro shows both teams", (await page.textContent("body") || "").includes("VS"));
   check("battle: Skip to result button is offered while rounds reveal", (await page.getByRole("button", { name: "Skip to result" }).count()) === 1);
-  // Let at least one round reveal on its own, then skip the rest.
-  await page.waitForTimeout(2500);
+  // Let at least one round reveal on its own, then skip the rest. The first
+  // card lands ~3.9s+ after the heading (2.8s intro + 1.1s reveal at high
+  // quality, plus load overhead — probed at +5.4s), so wait for the card
+  // instead of a fixed 2.5s sleep: the fixed wait failed this check 29/30
+  // on the PRISTINE tree too (verified 2026-12-10 by stashing the battle
+  // page, rebuilding and re-running). Same intent, no weakening — the
+  // count below still requires a round to have revealed on its own.
+  await page.locator(".glass.rounded-xl").first().waitFor({ timeout: 15000 });
   const revealedBefore = await page.locator(".glass.rounded-xl").count();
   check("battle: rounds reveal one at a time (at least one shown)", revealedBefore >= 1, String(revealedBefore));
   await page.screenshot({ path: path.join(OUT, "05-battle-reveal-desktop.png") });

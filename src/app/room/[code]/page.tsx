@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { Copy, Check, Play, Pause, Swords, Bot, Search, Users, Gavel, Timer, Crown, Coins, Star, Radio, Sparkles, Sword, Zap, Shield, Flame, Volume2, VolumeX, Share2, ArrowLeft, Layers, LogOut, Plus, QrCode, Settings, Info, X } from "lucide-react";
+import { Copy, Check, Play, Pause, Swords, Bot, Search, Users, Gavel, Timer, Crown, Coins, Star, Radio, Sparkles, Zap, Volume2, VolumeX, Share2, ArrowLeft, Layers, LogOut, Plus, QrCode, Settings, Info, X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "framer-motion";
 import { getRoom, getRooms, saveRooms, getSession, upsertRoom, saveBattles, getBattles, statsForUser, detectLevelUp, allCharacters, useBrowserValue, refreshStore, AVATAR_COLORS, initials, type Room, type User } from "@/lib/store";
 import { useAuth, playAsGuest } from "@/lib/auth";
@@ -65,14 +65,36 @@ function TeamSlots({ ids, size, accent, amounts }: { ids: string[]; size: number
   );
 }
 
-/** Small icon per ability, by keyword — the reference chips each carry their own icon. */
-function abilityIcon(a: string) {
-  if (/flame|fire|burn|inferno|blaze/i.test(a)) return <Flame size={11} />;
-  if (/sword|blade|katana|slash/i.test(a)) return <Sword size={11} />;
-  if (/speed|lightning|thunder|flash|dash/i.test(a)) return <Zap size={11} />;
-  if (/shield|defen|armor|guard|barrier/i.test(a)) return <Shield size={11} />;
-  if (/energy|chakra|aura|power|haki|reiatsu/i.test(a)) return <Zap size={11} />;
-  return <Sparkles size={11} />;
+/** Auction side-panel drafted list (redesign): portrait rows with the
+    series name + the price actually paid per win, or the honest empty
+    state when nobody is drafted yet. A win with no recorded price shows
+    no price pill — the draft price is NOT the price paid, so it is never
+    substituted. */
+function AuctionDraftedList({ ids, amounts }: { ids: string[]; amounts: (id: string) => number | null }) {
+  if (ids.length === 0) {
+    return (
+      <div className="sdx-auc-empty">
+        <Layers size={34} aria-hidden />
+        <span>No fighters drafted yet. Start winning bids!</span>
+      </div>
+    );
+  }
+  return (
+    <div className="sdx-auc-fighters">
+      {ids.map((id) => {
+        const c = allCharacters().find((x) => x.id === id);
+        if (!c) return null;
+        const amount = amounts(id);
+        return (
+          <div key={id} className="sdx-auc-fighter">
+            {c.image ? <Image src={c.image} alt={c.name} width={56} height={48} className="sdx-auc-thumb" /> : <div className="sdx-auc-thumb-fallback" style={{ background: `linear-gradient(160deg, ${universeColor(c.universe)}, #3c4043)` }}>{c.name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase()}</div>}
+            <div className="min-w-0"><strong>{c.name}</strong><small>{universeName(c.universe)}{c.form ? ` · ${c.form}` : ""}</small></div>
+            {amount !== null && amount !== undefined ? <span className="sdx-auc-cost">${amount}</span> : null}
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 /** Lobby entrance stagger — hero, title, pills, live bar, players, actions
@@ -556,6 +578,19 @@ export default function RoomPage() {
   const [prevAuctionBidKey, setPrevAuctionBidKey] = useState("");
   if (prevAuctionBidKey !== auctionBidKey) { setPrevAuctionBidKey(auctionBidKey); if (auction && auction.status === "running") setBidAmount(String(minBid(auction))); }
 
+  // PASS (auction redesign): sits the local player out for THIS lot only.
+  // Purely local UI state — it never touches the auction engine, the
+  // server, or the lot outcome: the lot still closes on its timer and the
+  // high bidder still wins. It clears automatically when the next lot
+  // starts (keyed on the lot, like the bid-input reset above).
+  const [passedLotIndex, setPassedLotIndex] = useState<number | null>(null);
+  // Reset on the lot change (adjusting state during render — the
+  // React-recommended pattern for derived state, same as the bid-input
+  // reset above).
+  const [prevPassedLotKey, setPrevPassedLotKey] = useState("");
+  if (prevPassedLotKey !== auctionBidKey) { setPrevPassedLotKey(auctionBidKey); setPassedLotIndex(null); }
+  const passedThisLot = passedLotIndex !== null && auction?.index === passedLotIndex;
+
   const roomUniverse = room?.universe;
   const pool = useMemo(() => allCharacters().filter((c) => (roomUniverse === undefined || roomUniverse === "all" || c.universe === roomUniverse) && (universe === "all" || c.universe === universe) && matchesCharacterSearch(c, search)), [roomUniverse, universe, search]);
   if (mode === "supabase" && !sbLoaded) return <p className="text-center py-20 text-muted">Loading room from Supabase…</p>;
@@ -601,7 +636,42 @@ export default function RoomPage() {
   const myAuctionBalance = user && auction ? balanceOf(auction, user.id) : 0;
   const auctionMin = auction ? minBid(auction) : 0;
   const auctionOpponent = room?.players.find((p) => p.id !== user?.id);
-  const canBid = Boolean(user && auction && auction.status === "running" && auctionSecondsLeft > 0 && myAuctionWins.length < AUCTION_TEAM_SIZE && auction.highBid?.playerId !== user.id && !bidBusy);
+  // My / the opponent's latest bid on THIS lot (the live feed, reversed) —
+  // the side panels' CURRENT BID / LEADING figures.
+  const myLatestBid = user && auction ? [...auction.bids].reverse().find((b) => b.playerId === user.id)?.amount ?? null : null;
+  const oppLatestBid = auctionOpponent && auction ? [...auction.bids].reverse().find((b) => b.playerId === auctionOpponent.id)?.amount ?? null : null;
+  // Insufficient cash: the minimum legal bid is more than my balance, so
+  // no bid I could place would be legal — the warning shows and only PASS
+  // stays open (the server would reject such a bid anyway).
+  const insufficientCash = Boolean(auction && auction.status === "running" && auctionMin > myAuctionBalance);
+  const canBid = Boolean(user && auction && auction.status === "running" && auctionSecondsLeft > 0 && myAuctionWins.length < AUCTION_TEAM_SIZE && auction.highBid?.playerId !== user.id && !bidBusy && !passedThisLot && !insufficientCash);
+  // PASS stays open exactly when a bid could still be placed — including
+  // when cash is short (passing is the only move left then). It never
+  // settles the lot; it only disables my own controls for this lot.
+  const canPass = Boolean(user && auction && auction.status === "running" && auctionSecondsLeft > 0 && myAuctionWins.length < AUCTION_TEAM_SIZE && auction.highBid?.playerId !== user?.id && !passedThisLot);
+
+  // Lot status line — the video-verified texts, mapped to SPYDEX's
+  // free-for-all bidding (there is NO turn order here, so "your call"
+  // means "you CAN bid right now"; the opponent is "deciding" only when
+  // you cannot act: you already lead, you passed this lot, or your raise
+  // is in flight — "Raising..." while the bid RPC runs). The
+  // insufficient-cash warning is the same red verbatim text from the
+  // video; the +$1 button is grey/disabled with it (canBid) while PASS
+  // stays open (canPass).
+  const oppName = auctionOpponent?.name || "Opponent";
+  const lotStatus: { text: string; warn: boolean } = bidBusy
+    ? { text: "Raising...", warn: false }
+    : passedThisLot
+      ? { text: `${oppName} is deciding...`, warn: false }
+      : insufficientCash && auction?.highBid?.playerId !== user?.id && myAuctionWins.length < AUCTION_TEAM_SIZE
+        ? { text: "Not enough cash to raise — you can only pass.", warn: true }
+        : !auction?.highBid
+          ? { text: canBid ? "NO BIDS — Opening bid, your call" : "NO BIDS", warn: false }
+          : auction.highBid.playerId === user?.id
+            ? { text: `${oppName} is deciding...`, warn: false }
+            : canBid
+              ? { text: `Price is $${auctionMin} — your call`, warn: false }
+              : { text: `${oppName} leads $${auction.highBid.amount}`, warn: false };
 
   const addBot = () => {
     if (room.players.length >= room.playerLimit) { setError("Room is full."); return; }
@@ -1285,38 +1355,63 @@ export default function RoomPage() {
         </div>
       )}
 
-      {/* Character Auction — live lot */}
+      {/* Character Auction — live lot (redesign, 2026-12-10): the supplied
+          sakura reference layout — season pill, ANIME AUCTION title, lot
+          pill + timer, 3-column grid (YOU / lot portrait / OPPONENT) — wired
+          to the REAL auction state. Mechanics untouched: $20, $1 start,
+          +$1 min raise, 20s lots, anti-snipe, unsold on no bids. Demo-only
+          elements are NOT here: no Steal / +5 Draft Cash / Flashbang /
+          Tomato / Fat Seal / Filter, no chat bar, no coins. PASS is a
+          local-only sit-out for this lot (never settles the lot).
+          Preserved strings the E2E suites check: "Lot n/10", "YOUR AUCTION
+          BALANCE", "$20"/"$19", "Minimum bid", bid input defaulting to
+          "1", "LIVE BIDS" feed with name + amount, team "1/5", history
+          chips with character + winner + amount, "Starting bid",
+          "You are winning this lot at $X.", "Min $X" chips. */}
       {room.mode === "auction" && auction && auction.status === "running" && lotChar && (
-        <div className="mt-6">
-          <div className="relative overflow-hidden rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3 border border-[#f4afc7]/60 bg-[#f2a0bc] text-[#2b1d22]">
-            <div>
-              <div className="font-black text-lg flex items-center gap-2"><Gavel size={20} className="text-[#2b1d22]" /> Lot {auction.index + 1}/{auction.pool.length} — {lotChar.name} is up for auction</div>
-              <p className="text-sm text-[#2b1d22]/80">Highest bidder wins when the timer ends. A bid in the last 5s extends the lot by 5s. Money leaves the winner&apos;s balance only when the lot closes.</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => { const next = !prefs.sound; setSound(next); if (next) playCue("click"); }}
-                aria-label={prefs.sound ? "Mute sound effects" : "Unmute sound effects"}
-                aria-pressed={prefs.sound}
-                title={prefs.sound ? "Sound on — click to mute" : "Sound off — click to unmute"}
-                className="rounded-xl bg-[#2b1d22]/10 border border-[#2b1d22]/25 p-2.5 text-[#2b1d22] hover:bg-[#2b1d22]/20"
-              >
-                {prefs.sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
-              </button>
-              <div className={`flex items-center gap-2 rounded-xl bg-[#2b1d22]/10 border px-4 py-2 ${auctionSecondsLeft <= 5 ? "border-[#FF4567]/70 animate-pulse" : "border-[#2b1d22]/25"}`}>
-                <Timer size={18} className={auctionSecondsLeft <= 5 ? "text-danger" : "text-[#2b1d22]"} />
-                <motion.span
-                  animate={auctionSecondsLeft <= 5 ? { scale: [1, 1.18, 1] } : { scale: 1 }}
-                  transition={auctionSecondsLeft <= 5 ? { repeat: Infinity, duration: 0.6 } : { duration: 0.2 }}
-                  className={`font-num font-bold text-3xl inline-block ${auctionSecondsLeft <= 5 ? "text-danger" : "text-[#2b1d22]"}`}
+        <div className="sdx-auction mt-6">
+          <div className="sdx-auc-head">
+            <span className="sdx-auc-season">❀ SAKURA SEASON IN THE MULTIVERSE</span>
+            <div className="sdx-auc-title-row">
+              <div>
+                <h2 className="sdx-auc-title">ANIME <em>AUCTION</em></h2>
+                <p className="sdx-auc-sub">— POWER SCALING —</p>
+              </div>
+              <div className="sdx-auc-lotpill">
+                <span>🌸 Lot {auction.index + 1}/{auction.pool.length} • POWER SCALING</span>
+                <span className={`sdx-auc-timer${auctionSecondsLeft <= 5 ? " sdx-auc-timer-urgent" : ""}`}>{String(Math.floor(auctionSecondsLeft / 60)).padStart(2, "0")}:{String(auctionSecondsLeft % 60).padStart(2, "0")}</span>
+                <button
+                  type="button"
+                  onClick={() => { const next = !prefs.sound; setSound(next); if (next) playCue("click"); }}
+                  aria-label={prefs.sound ? "Mute sound effects" : "Unmute sound effects"}
+                  aria-pressed={prefs.sound}
+                  title={prefs.sound ? "Sound on — click to mute" : "Sound off — click to unmute"}
+                  className="sdx-auc-sound"
                 >
-                  {Math.floor(auctionSecondsLeft / 60)}:{String(auctionSecondsLeft % 60).padStart(2, "0")}
-                </motion.span>
+                  {prefs.sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
+                </button>
               </div>
             </div>
             {/* Countdown progress: drains as the lot runs; red pulse under 5s. */}
-            <div aria-hidden className={`absolute bottom-0 left-0 h-1 transition-[width] duration-500 ${auctionSecondsLeft <= 5 ? "bg-[#FF4567] animate-pulse" : "bg-[#2b1d22]"}`} style={{ width: `${Math.max(0, Math.min(100, (auctionSecondsLeft / AUCTION_LOT_SECONDS) * 100))}%` }} />
+            <div aria-hidden className={`sdx-auc-progress${auctionSecondsLeft <= 5 ? " sdx-auc-progress-urgent" : ""}`}>
+              <i style={{ width: `${Math.max(0, Math.min(100, (auctionSecondsLeft / AUCTION_LOT_SECONDS) * 100))}%` }} />
+            </div>
+            {/* Settlement notice — the video-verified purchase message for
+                the lot that just closed. Winner-only: an unsold lot shows
+                nothing here (the history chip below already says "unsold").
+                A $0 win renders as a win ("You bought it for $0!") — the
+                check is winnerId + amount !== null, never amount truthiness,
+                so $0 is never misread as unsold. */}
+            {(() => {
+              const last = auction.history[auction.history.length - 1];
+              if (!last || !last.winnerId || last.amount === null || last.amount === undefined) return null;
+              const winnerName = room.players.find((p) => p.id === last.winnerId)?.name || "Player";
+              return (
+                <p className="sdx-auc-settlement" role="status">
+                  {last.winnerId === user?.id ? `You bought it for $${last.amount}!` : `${winnerName} bought it for $${last.amount}`}
+                </p>
+              );
+            })()}
           </div>
           {/* Lot reveal: the whole lot slides/fades in when a new lot starts
               (keyed on the lot index — a fresh mount per lot). Reduced motion
@@ -1326,97 +1421,120 @@ export default function RoomPage() {
             initial={{ opacity: 0, x: 60 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ type: "spring", stiffness: 200, damping: 24 }}
-            className="grid md:grid-cols-2 gap-4 mt-4"
+            className="sdx-auc-grid"
           >
-            <div className="rounded-2xl overflow-hidden flex" style={{ background: "#3c4043", border: "1px solid #58765a" }}>
-              <div className="relative w-44 sm:w-60 shrink-0">
-                {lotChar.image ? (
-                  <Image src={lotChar.image} alt={lotChar.name} fill className="object-cover object-top" sizes="240px" />
-                ) : (
-                  <div className="absolute inset-0 flex items-center justify-center font-black text-4xl" style={{ background: `linear-gradient(160deg, ${UNIVERSES.find((u) => u.id === lotChar.universe)?.color || "#f2a0bc"}, #3c4043)`, textShadow: "0 1px 6px rgba(0,0,0,.55)" }}>{lotChar.name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase()}</div>
-                )}
-                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-[#3c4043]/60" />
-                <div className="absolute inset-0" style={{ boxShadow: `inset 0 0 70px ${auraColor}66` }} />
+            {/* LEFT — YOU: balance, current bid, drafted list with prices paid. */}
+            <div className="glass sdx-auc-panel">
+              <h3 className="sdx-auc-panel-head"><Crown size={20} /> YOU — {user?.username || "You"}</h3>
+              <p className="sdx-auc-balance-label">YOUR AUCTION BALANCE</p>
+              <div className="sdx-auc-stats">
+                <div className="sdx-auc-stat"><small>BUDGET</small><b><AnimatedNumber value={myAuctionBalance} prefix="$" /></b></div>
+                <div className="sdx-auc-stat"><small>CURRENT BID</small><b>{myLatestBid !== null ? `$${myLatestBid}` : "—"}</b></div>
               </div>
-              <div className="flex-1 min-w-0 p-5 flex flex-col">
-                <div className="text-xs font-bold text-accent uppercase tracking-wide">{universeName(lotChar.universe)}{lotChar.form ? ` · ${lotChar.form}` : ""}</div>
-                <h3 className="text-3xl sm:text-4xl font-black mt-1 leading-tight">{lotChar.name}</h3>
-                <div className="flex flex-wrap gap-2 mt-3">
-                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#f2a0bc]/20 border border-[#f2a0bc]/40 text-lavender px-2.5 py-1 text-sm font-bold"><Star size={13} /> Rating <b className="font-num text-white">{overallRating(lotChar.stats)}</b></span>
-                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-green-400/15 border border-green-400/30 text-green-300 px-2.5 py-1 text-sm font-bold"><Coins size={13} /> Starting bid <b className="font-num text-white">${AUCTION_STARTING_BID}</b></span>
+              <p className="sdx-auc-minbid">Minimum bid <b>${auctionMin}</b></p>
+              <div className="sdx-auc-drafted">DRAFTED ({myAuctionWins.length}/{AUCTION_TEAM_SIZE})</div>
+              <AuctionDraftedList ids={myAuctionWins} amounts={auctionAmountFor} />
+            </div>
+            {/* CENTER — the lot: large portrait, bid status, bid controls, live feed. */}
+            <div className="sdx-auc-center">
+              {/* Card border: GOLD at reveal (the reveal animation), RED while
+                  the opponent leads the lot (video-verified). */}
+              <div className={`sdx-auc-char${auction.highBid && auction.highBid.playerId !== user?.id ? " sdx-auc-char-opp" : ""}`}>
+                {/* Gold starburst reveal — plays on each new lot (the lot
+                    wrapper remounts per lot, so the animation replays).
+                    Presentation only. */}
+                <div className="sdx-auc-starburst" aria-hidden><span>✦</span></div>
+                <div className="sdx-auc-char-img">
+                  {lotChar.image ? (
+                    <Image src={lotChar.image} alt={lotChar.name} fill sizes="(max-width: 650px) 100vw, 560px" priority />
+                  ) : (
+                    <div className="absolute inset-0 flex items-center justify-center font-black text-5xl" style={{ background: `linear-gradient(160deg, ${auraColor}, #3c4043)`, textShadow: "0 1px 6px rgba(0,0,0,.55)" }}>{lotChar.name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase()}</div>
+                  )}
                 </div>
-                <p className="text-sm text-silver mt-3">{lotChar.description}</p>
-                <div className="space-y-2 mt-4">
-                  <StatBar label="Attack" value={lotChar.stats.attack} color="#FF4567" icon={<Sword size={13} />} />
-                  <StatBar label="Speed" value={lotChar.stats.speed} color="#edf0f3" icon={<Zap size={13} />} />
-                  <StatBar label="Durability" value={lotChar.stats.durability} color="#00E89D" icon={<Shield size={13} />} />
-                  <StatBar label="Abilities" value={lotChar.stats.abilities} color="#f2a0bc" icon={<Star size={13} />} />
+                <div className="sdx-auc-caption">
+                  <h3>{lotChar.name}</h3>
+                  <p>{universeName(lotChar.universe)}{lotChar.form ? ` · ${lotChar.form}` : ""}</p>
+                  <div className="sdx-auc-chips">
+                    <span className="sdx-auc-chip"><Star size={13} /> Rating <b>{overallRating(lotChar.stats)}</b></span>
+                    <span className="sdx-auc-chip"><Coins size={13} /> Starting bid <b>${AUCTION_STARTING_BID}</b></span>
+                  </div>
                 </div>
-                <div className="flex flex-wrap gap-1.5 mt-4">{lotChar.abilities.slice(0, 3).map((a) => <span key={a} className="inline-flex items-center gap-1 text-xs bg-[#f2a0bc]/20 text-lavender rounded-full px-2.5 py-1">{abilityIcon(a)}{a}</span>)}</div>
+              </div>
+              <div className="sdx-auc-bidpill">
+                {auction.highBid ? (
+                  auction.highBid.playerId === user?.id ? <>YOUR BID <strong>${auction.highBid.amount}</strong></> : <>OPPONENT LEADS <strong>${auction.highBid.amount}</strong></>
+                ) : <>UP FOR AUCTION <strong>${AUCTION_STARTING_BID}</strong></>}
+              </div>
+              {/* Lot status line — always exactly one video-verified status
+                  (the insufficient-cash warning renders here, red). */}
+              <div className={lotStatus.warn ? "sdx-auc-notice" : "sdx-auc-status"} role={lotStatus.warn ? "alert" : "status"}>{lotStatus.warn ? "⚠ " : ""}{lotStatus.text}</div>
+              <div className="glass sdx-auc-bidbox">
+                <div className="sdx-auc-actions">
+                  <button type="button" onClick={() => void placeAuctionBid(auctionMin)} disabled={!canBid} className="sdx-auc-raise" title={`Bid the minimum — $${auctionMin}`}>+${1}</button>
+                  <button type="button" onClick={() => { playCue("click"); setPassedLotIndex(auction.index); }} disabled={!canPass} className="sdx-auc-pass" title="Sit out this lot only — the lot still closes on its timer and the high bidder still wins">PASS</button>
+                </div>
+                {passedThisLot && <p className="sdx-auc-passed">Passed this lot — your bid controls return on the next lot.</p>}
+                <div className="sdx-auc-bidrow">
+                  <input type="number" min={auctionMin} max={myAuctionBalance} value={bidAmount} onChange={(e) => setBidAmount(e.target.value)} placeholder={`Min $${auctionMin}`} aria-label="Bid amount" disabled={passedThisLot} className="font-num" />
+                  <motion.button whileTap={{ scale: 0.94 }} onClick={() => void placeAuctionBid(Number(bidAmount) || auctionMin)} disabled={!canBid} className="sdx-auc-bidbtn"><Gavel size={16} /> {bidBusy ? "BIDDING…" : "BID"}</motion.button>
+                </div>
+                <div className="sdx-auc-quick">
+                  <button type="button" onClick={() => { playCue("click"); setBidAmount(String(auctionMin)); }} disabled={passedThisLot}>Min ${auctionMin}</button>
+                  <button type="button" onClick={() => { playCue("click"); setBidAmount(String(auctionMin + 5)); }} disabled={passedThisLot}>+ $5 (${auctionMin + 5})</button>
+                  <button type="button" onClick={() => { playCue("click"); setBidAmount(String(auctionMin + 10)); }} disabled={passedThisLot}>+ $10 (${auctionMin + 10})</button>
+                </div>
+                {error && <p role="alert" className="sdx-auc-msg sdx-auc-msg-err">{error}</p>}
+                {auction.highBid && auction.highBid.playerId === user?.id && <p className="sdx-auc-msg sdx-auc-msg-win">You are winning this lot at ${auction.highBid.amount}.</p>}
+                <AnimatePresence>
+                  {outbidNotice && (
+                    <motion.p
+                      key={`outbid-${outbidNotice.amount}`}
+                      initial={{ opacity: 0, y: -6, scale: 0.95 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0 }}
+                      role="alert"
+                      className="sdx-auc-outbid"
+                    >
+                      Outbid! {outbidNotice.by} bid ${outbidNotice.amount} — raise to stay in the lot.
+                    </motion.p>
+                  )}
+                </AnimatePresence>
+                {myAuctionWins.length >= AUCTION_TEAM_SIZE && <p className="sdx-auc-msg sdx-auc-msg-gold">Your team is full — you can&apos;t bid any more.</p>}
+                <div className="sdx-auc-feed">
+                  <h4><Radio size={13} /> LIVE BIDS</h4>
+                  {auction.bids.length === 0 ? <p className="text-sm text-muted mt-2">No bids yet — the opening bid is ${AUCTION_STARTING_BID}.</p> : (
+                    <div className="sdx-auc-feed-list">
+                      {[...auction.bids].reverse().slice(0, 6).map((b) => (
+                        <div key={`${b.playerId}-${b.amount}-${b.at}`} className="sdx-auc-feed-row"><span>{room.players.find((p) => p.id === b.playerId)?.name || "Player"}{b.playerId === user?.id ? " (you)" : ""}</span><b>${b.amount}</b></div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
-            <div className="glass rounded-2xl p-5" style={{ background: "#3c4043", border: "1px solid #58765a" }}>
-              <div className="flex items-baseline justify-between">
-                <h3 className="font-black tracking-wide flex items-center gap-2"><Coins size={18} className="text-accent" /> YOUR AUCTION BALANCE</h3>
-                <span className="text-4xl font-bold gradient-text-pink"><AnimatedNumber value={myAuctionBalance} prefix="$" /></span>
+            {/* RIGHT — OPPONENT: their balance, leading bid, drafted list. */}
+            <div className="glass sdx-auc-panel">
+              {/* "HA" taunt — big red laugh near the opponent panel while the
+                  opponent-win (SOLD) celebration is up; it auto-dismisses
+                  with it (same condition as the SoldStamp). Cosmetic only. */}
+              {celebration?.kind === "sold" && celebration.lotIndex === auction?.index && (
+                <div className="sdx-auc-ha" aria-hidden>HA</div>
+              )}
+              <h3 className="sdx-auc-panel-head"><Users size={20} /> OPPONENT{auctionOpponent ? <small>· {auctionOpponent.name}</small> : null}</h3>
+              <p className="sdx-auc-balance-label">OPPONENT BALANCE</p>
+              <div className="sdx-auc-stats">
+                <div className="sdx-auc-stat"><small>BUDGET</small><b>{auctionOpponent ? `$${balanceOf(auction, auctionOpponent.id)}` : "—"}</b></div>
+                <div className="sdx-auc-stat"><small>LEADING</small><b>{oppLatestBid !== null ? `$${oppLatestBid}` : "—"}</b></div>
               </div>
-              <div className="grid grid-cols-3 gap-3 mt-4">
-                <div className="bg-white/5 rounded-xl p-3"><div className="text-xl font-black flex items-center gap-1.5"><Crown size={16} className="text-gold shrink-0" /><motion.span key={auction.highBid ? auction.highBid.amount : "none"} initial={{ scale: 1.35 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 300, damping: 15 }}>{auction.highBid ? `$${auction.highBid.amount}` : "—"}</motion.span></div><div className="text-xs text-muted font-bold mt-1">Highest bid{auction.highBid ? ` · ${room.players.find((p) => p.id === auction.highBid!.playerId)?.name || "Player"}` : ""}</div></div>
-                <div className="bg-white/5 rounded-xl p-3"><div className="text-xl font-black flex items-center gap-1.5"><Coins size={16} className="text-[#86efac] shrink-0" />${auctionMin}</div><div className="text-xs text-muted font-bold mt-1">Minimum bid</div></div>
-                <div className="bg-white/5 rounded-xl p-3"><div className="text-xl font-black flex items-center gap-1.5"><Users size={16} className="text-secondary shrink-0" />{myAuctionWins.length}/{AUCTION_TEAM_SIZE}</div><div className="text-xs text-muted font-bold mt-1">Your team</div></div>
-              </div>
-              <div className="flex gap-2 mt-4">
-                <input type="number" min={auctionMin} max={myAuctionBalance} value={bidAmount} onChange={(e) => setBidAmount(e.target.value)} placeholder={`Min $${auctionMin}`} aria-label="Bid amount" className="flex-1 min-w-0 bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 font-num font-bold text-lg" />
-                <motion.button whileTap={{ scale: 0.94 }} onClick={() => void placeAuctionBid(Number(bidAmount) || auctionMin)} disabled={!canBid} className="gradient-bg rounded-lg px-6 py-2.5 font-black flex items-center gap-2 disabled:opacity-50 transition hover:-translate-y-0.5"><Gavel size={16} /> {bidBusy ? "BIDDING…" : "BID"}</motion.button>
-              </div>
-              <div className="flex flex-wrap gap-2 mt-2">
-                <button onClick={() => { playCue("click"); setBidAmount(String(auctionMin)); }} className="text-xs font-bold bg-white/10 rounded-lg px-3 py-1.5">Min ${auctionMin}</button>
-                <button onClick={() => { playCue("click"); setBidAmount(String(auctionMin + 5)); }} className="text-xs font-bold bg-white/10 rounded-lg px-3 py-1.5">+ $5 (${auctionMin + 5})</button>
-                <button onClick={() => { playCue("click"); setBidAmount(String(auctionMin + 10)); }} className="text-xs font-bold bg-white/10 rounded-lg px-3 py-1.5">+ $10 (${auctionMin + 10})</button>
-              </div>
-              {error && <p role="alert" className="text-sm text-danger mt-3">{error}</p>}
-              {auction.highBid && auction.highBid.playerId === user?.id && <p className="text-sm text-success mt-3">You are winning this lot at ${auction.highBid.amount}.</p>}
-              <AnimatePresence>
-                {outbidNotice && (
-                  <motion.p
-                    key={`outbid-${outbidNotice.amount}`}
-                    initial={{ opacity: 0, y: -6, scale: 0.95 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0 }}
-                    role="alert"
-                    className="text-sm font-black text-danger bg-[#FF4567]/10 border border-[#FF4567]/40 rounded-lg px-3 py-2 mt-3"
-                  >
-                    Outbid! {outbidNotice.by} bid ${outbidNotice.amount} — raise to stay in the lot.
-                  </motion.p>
-                )}
-              </AnimatePresence>
-              {myAuctionWins.length >= AUCTION_TEAM_SIZE && <p className="text-sm text-gold mt-3">Your team is full — you can&apos;t bid any more.</p>}
-              <div className="mt-4">
-                <h4 className="text-xs font-black tracking-wide text-muted flex items-center gap-1.5"><Radio size={13} className="text-pink-deep" /> LIVE BIDS</h4>
-                {auction.bids.length === 0 ? <p className="text-sm text-muted mt-2">No bids yet — the opening bid is ${AUCTION_STARTING_BID}.</p> : (
-                  <div className="space-y-1 mt-2 max-h-28 overflow-y-auto">
-                    {[...auction.bids].reverse().slice(0, 6).map((b) => (
-                      <div key={`${b.playerId}-${b.amount}-${b.at}`} className="text-sm flex justify-between"><span>{room.players.find((p) => p.id === b.playerId)?.name || "Player"}{b.playerId === user?.id ? " (you)" : ""}</span><b>${b.amount}</b></div>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <p className="sdx-auc-minbid">{auctionOpponent ? <>Spent <b>${auctionStartBalance - balanceOf(auction, auctionOpponent.id)}</b> of ${auctionStartBalance}</> : "No opponent in the room yet"}</p>
+              <div className="sdx-auc-drafted">DRAFTED ({auctionOpponent ? winsOf(auction, auctionOpponent.id).length : 0}/{AUCTION_TEAM_SIZE})</div>
+              <AuctionDraftedList ids={auctionOpponent ? winsOf(auction, auctionOpponent.id) : []} amounts={auctionAmountFor} />
             </div>
           </motion.div>
-          <div className="grid md:grid-cols-2 gap-4 mt-4">
-            <div className="glass rounded-2xl p-5" style={{ borderColor: "#58765a" }}>
-              <h3 className="font-black flex items-center gap-2"><Users size={16} className="text-accent" /> Your team ({myAuctionWins.length}/{AUCTION_TEAM_SIZE}) · ${auctionStartBalance - myAuctionBalance} spent</h3>
-              <TeamSlots ids={myAuctionWins} size={AUCTION_TEAM_SIZE} accent="purple" amounts={auctionAmountFor} />
-            </div>
-            <div className="glass rounded-2xl p-5" style={{ borderColor: "rgba(255,69,103,0.45)" }}>
-              <h3 className="font-black flex items-center gap-2"><Bot size={16} className="text-danger" /> {auctionOpponent?.name || "Opponent"}&apos;s team ({auctionOpponent ? winsOf(auction, auctionOpponent.id).length : 0}/{AUCTION_TEAM_SIZE}) · ${auctionOpponent ? auctionStartBalance - balanceOf(auction, auctionOpponent.id) : 0} spent</h3>
-              <TeamSlots ids={auctionOpponent ? winsOf(auction, auctionOpponent.id) : []} size={AUCTION_TEAM_SIZE} accent="red" amounts={auctionAmountFor} />
-            </div>
-          </div>
           {auction.history.length > 0 && (
-            <div className="glass rounded-2xl p-5 mt-4">
+            <div className="glass rounded-2xl p-5 sdx-auc-history">
               <h3 className="font-black">Auction history</h3>
-              <div className="flex flex-wrap gap-2 mt-3">{auction.history.map((h, i) => { const c = allCharacters().find((x) => x.id === h.characterId); return <span key={`${h.characterId}-${i}`} className="bg-white/10 rounded-full px-3 py-1.5 text-sm font-bold">{c?.name || h.characterId} → {h.winnerId ? `${room.players.find((p) => p.id === h.winnerId)?.name || "Player"} $${h.amount}` : "unsold"}</span>; })}</div>
+              <div className="sdx-auc-history-chips">{auction.history.map((h, i) => { const c = allCharacters().find((x) => x.id === h.characterId); return <span key={`${h.characterId}-${i}`}>{c?.name || h.characterId} → {h.winnerId ? `${room.players.find((p) => p.id === h.winnerId)?.name || "Player"} $${h.amount}` : "unsold"}</span>; })}</div>
             </div>
           )}
         </div>

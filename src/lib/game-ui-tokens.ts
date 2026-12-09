@@ -11,71 +11,71 @@
 // Class strings are Tailwind literals so the scanner picks them up.
 
 export const GC = {
-  bg: "#3f5a44",
-  bg2: "#3c4043",
-  panel: "#3c4043",
-  panel2: "#446048",
-  border: "#58765a",
-  primary1: "#f2a0bc",
-  primary2: "#f4afc7",
-  gold: "#f59e0b",
-  green: "#22c55e",
-  red: "#ef4444",
+  bg: "var(--color-bg)",
+  bg2: "var(--color-surface)",
+  panel: "var(--color-surface)",
+  panel2: "var(--color-surface2)",
+  border: "var(--color-secondary)",
+  primary1: "var(--color-primary)",
+  primary2: "var(--color-pink-light)",
+  gold: "var(--color-amber)",
+  green: "var(--color-leaf)",
+  red: "var(--color-coral)",
   redDark: "#7f1d1d",
-  cyan: "#edf0f3",
-  text: "#f5f0e3",
-  muted: "#d6ddce",
-  muted2: "#b8c3b1",
+  cyan: "var(--color-sky)",
+  text: "var(--color-text)",
+  muted: "var(--color-muted)",
+  muted2: "var(--color-muted2)",
 } as const;
 
 /** Tailwind class strings. Use exactly these — do not restyle per mode. */
 export const G = {
   /** Full game screen: muted green canvas, pale amber text, no horizontal overflow. */
-  screen: "min-h-screen w-full overflow-x-hidden bg-[#3f5a44] text-[#f5f0e3]",
+  screen: "min-h-screen w-full overflow-x-hidden bg-bg text-text",
   /** Flat surface panel with a 1px hairline border (no glow). */
-  panel: "rounded-xl border border-[#58765a] bg-[#3c4043]",
-  panel2: "rounded-xl border border-[#58765a] bg-[#446048]",
-  panelGold: "rounded-xl border border-[#58765a] bg-[#3c4043]",
+  panel: "rounded-xl border border-secondary bg-surface",
+  panel2: "rounded-xl border border-secondary bg-surface2",
+  panelGold: "rounded-xl border border-secondary bg-surface",
   /** Headlines: Big Shoulders Display, bold, uppercase, sampled tracking. */
-  headline: "font-display font-semibold uppercase tracking-[-0.02em] text-[#f5f0e3] leading-none",
-  subhead: "text-sm text-[#d6ddce]",
-  label: "text-xs font-bold uppercase tracking-wider text-[#d6ddce]",
+  headline: "font-display font-semibold uppercase tracking-[-0.02em] text-text leading-none",
+  subhead: "text-sm text-muted",
+  label: "text-xs font-bold uppercase tracking-wider text-muted",
   /** Primary action: Pale Red bg, dark text, 8px radius, sampled padding. */
   btnPrimary:
-    "inline-flex items-center justify-center gap-2 rounded-lg bg-[#f2a0bc] px-6 py-3 font-bold text-[#2b1d22] transition hover:bg-[#f4afc7] active:bg-[#e49ab2] active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none",
+    "inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-6 py-3 font-bold text-on-primary transition hover:bg-pink-light active:bg-pink-deep active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none",
   btnGhost:
-    "inline-flex items-center justify-center gap-2 rounded-lg border border-[#58765a] bg-[#446048] px-5 py-2.5 font-bold text-[#f5f0e3] transition hover:bg-[#58765a] active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none",
+    "inline-flex items-center justify-center gap-2 rounded-lg border border-secondary bg-surface2 px-5 py-2.5 font-bold text-text transition hover:bg-secondary active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none",
   /** Destructive/leave: dark red outline. */
   btnDanger:
     "inline-flex items-center justify-center gap-2 rounded-lg border border-[#ef4444]/60 bg-transparent px-5 py-2.5 font-bold text-[#fca5a5] transition hover:bg-[#ef4444]/10 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none",
   /** Timer chip (clock icon + mm:ss), top-right of game screens. */
   timer:
-    "inline-flex items-center gap-1.5 rounded-lg border border-[#58765a] bg-[#3c4043] px-3 py-1.5 font-mono text-sm font-bold text-[#f5f0e3]",
+    "inline-flex items-center gap-1.5 rounded-lg border border-secondary bg-surface px-3 py-1.5 font-mono text-sm font-bold text-text",
   timerUrgent:
     "inline-flex items-center gap-1.5 rounded-lg border border-[#ef4444]/70 bg-[#ef4444]/15 px-3 py-1.5 font-mono text-sm font-bold text-[#fca5a5] animate-pulse",
   /** Host badge: Pale Red bg, dark text. */
   badgeHost:
-    "inline-flex items-center rounded-md bg-[#f2a0bc] px-2 py-0.5 text-xs font-extrabold uppercase tracking-wide text-[#2b1d22]",
+    "inline-flex items-center rounded-md bg-primary px-2 py-0.5 text-xs font-extrabold uppercase tracking-wide text-on-primary",
   /** Green ready/online check circle. */
   check: "flex h-6 w-6 items-center justify-center rounded-full bg-[#22c55e] text-black",
   /** Money: amber, bold (functional — money amounts only). */
-  money: "font-extrabold text-[#f59e0b]",
+  money: "font-extrabold text-amber",
   /** Inputs (clue / answer / code). */
   input:
-    "w-full rounded-lg border border-[#58765a] bg-[#506e53] px-4 py-3 text-[#f5f0e3] placeholder:text-[#d6ddce] outline-none focus:border-[#e49ab2] focus:ring-2 focus:ring-[#e49ab2]/50",
+    "w-full rounded-lg border border-secondary bg-input px-4 py-3 text-text placeholder:text-muted outline-none focus:border-pink-deep focus:ring-2 focus:ring-pink-deep/50",
   /** Empty "+" team slot. */
-  slot: "flex aspect-square items-center justify-center rounded-xl border border-dashed border-[#58765a] bg-[#3c4043]/60 text-2xl text-[#d6ddce]",
+  slot: "flex aspect-square items-center justify-center rounded-xl border border-dashed border-secondary bg-surface/60 text-2xl text-muted",
   /** Selected option card (red border for the $5 top tier, per reference). */
   optionSelectedRed:
     "rounded-xl border-2 border-[#ef4444] bg-[#ef4444]/15",
   optionSelected:
-    "rounded-xl border-2 border-[#f2a0bc] bg-[#f2a0bc]/15",
+    "rounded-xl border-2 border-primary bg-primary/15",
   optionIdle:
-    "rounded-xl border border-[#58765a] bg-[#3c4043] transition hover:border-[#f2a0bc]/70",
+    "rounded-xl border border-secondary bg-surface transition hover:border-primary/70",
   /** State blocks: loading / empty / error / disconnected. Never blank. */
-  stateBox: "rounded-xl border border-[#58765a] bg-[#3c4043]/80 p-6 text-center",
-  stateTitle: "font-display font-semibold uppercase tracking-[-0.02em] text-[#f5f0e3]",
-  stateText: "mt-2 text-sm text-[#d6ddce]",
+  stateBox: "rounded-xl border border-secondary bg-surface/80 p-6 text-center",
+  stateTitle: "font-display font-semibold uppercase tracking-[-0.02em] text-text",
+  stateText: "mt-2 text-sm text-muted",
 } as const;
 
 /** Game speed multipliers (spec): Fast / Normal / Relaxed 1.5x / Chill 2x. */

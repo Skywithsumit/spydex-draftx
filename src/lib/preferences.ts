@@ -3,30 +3,23 @@
 // is read by the app (EffectsProvider, SakuraRain, globals.css) and every
 // write re-applies immediately and survives reloads.
 //
-// THEME (2026-12-09 retheme, Sumit: whole site to the draftparty.me design
-// language): the site has ONE theme now. The old selectable themes
-// (sakura/matcha/midnight/eclipse) are retired — readTheme() ignores any
-// stored old value and always returns "draftparty", and the Settings theme
-// picker is replaced by a static note. The stored key is left in place so
-// nothing breaks for users with an old value saved.
+// THEME (2026-12-10, Sumit's premium theme system): 16 themes — the
+// "draftparty" default (2026-12-09 retheme tokens, unchanged) + 15
+// selectable themes defined in src/lib/themes.ts. The old single-theme
+// retirement is undone: readTheme() now honours the stored value when it
+// is a valid theme id. Old stored ids that no longer exist
+// (sakura/midnight/eclipse) fall back to the default.
 "use client";
 import { useCallback, useSyncExternalStore } from "react";
+import { THEMES, DEFAULT_THEME_ID, isThemeId, type ThemeId } from "./themes";
 
-export type ThemeId = "draftparty";
+export type { ThemeId };
+export { THEMES };
 
 /** Battle animation density: low = static pops, no particles/shake/
  * streaks/lightning, shorter transitions; medium = reduced particles,
  * no shake, streaks on; high = everything. */
 export type AnimQuality = "low" | "medium" | "high";
-
-export const THEMES: { id: ThemeId; name: string; desc: string; dots: string[] }[] = [
-  {
-    id: "draftparty",
-    name: "Draft Party Green",
-    desc: "Muted green canvas with a pale red accent — the SPYDEX theme.",
-    dots: ["#3f5a44", "#f2a0bc", "#f5f0e3"],
-  },
-];
 
 const K = { theme: "sdx-theme", petals: "sdx-petals", reduce: "sdx-reduce-effects", sound: "sdx-sound", quality: "sdx-anim-quality", sfxVol: "sdx-sfx-vol", musicVol: "sdx-music-vol", music: "sdx-music" };
 const EVENT = "sdx-preferences";
@@ -60,9 +53,15 @@ export interface Preferences {
 }
 
 function readTheme(): ThemeId {
-  // Single theme since the 2026-12-09 retheme: any stored old value
-  // (sakura/matcha/midnight/eclipse) is ignored.
-  return "draftparty";
+  // Stored value honoured when it is a valid theme id. Old retired ids
+  // (sakura/midnight/eclipse) and anything unknown fall back to the
+  // default — the stored "matcha" maps to the new Matcha theme (same
+  // name and concept as the old one).
+  try {
+    const v = localStorage.getItem(K.theme);
+    if (v !== null && isThemeId(v)) return v;
+  } catch { /* storage unavailable */ }
+  return DEFAULT_THEME_ID;
 }
 
 function readPetals(): boolean {
@@ -132,12 +131,14 @@ export function readPreferences(): Preferences {
   return { theme: readTheme(), petals: readPetals(), reduce: readReduce(), reduceExplicit: readReduceExplicit(), sound: readSound(), quality: readQuality(), sfxVol: readVol(K.sfxVol, 100), musicVol: readVol(K.musicVol, 60), music: readMusic() };
 }
 
-/** Apply the current preferences to <html> so CSS (globals.css) can react:
- * data-reduce-effects collapses motion. There is no data-theme any more —
- * the site has one fixed theme (draftparty.me tokens in :root), so nothing
- * theme-related is written to <html>. */
+/** Apply the current preferences to <html> so CSS (globals.css +
+ *  themes.css) can react: data-theme selects the token set,
+ *  data-reduce-effects collapses motion. Always sets data-theme (even
+ *  for the default) so the pre-paint script in layout.tsx and the
+ *  React-applied attribute agree. */
 export function applyPreferencesToDocument(p: Preferences = readPreferences()) {
   if (typeof document === "undefined") return;
+  document.documentElement.setAttribute("data-theme", p.theme);
   if (p.reduce) document.documentElement.setAttribute("data-reduce-effects", "true");
   else document.documentElement.removeAttribute("data-reduce-effects");
 }
@@ -146,6 +147,16 @@ function emit() {
   if (typeof window === "undefined") return;
   applyPreferencesToDocument();
   window.dispatchEvent(new Event(EVENT));
+}
+
+export function setTheme(id: ThemeId) {
+  if (!isThemeId(id)) return;
+  try { localStorage.setItem(K.theme, id); } catch { /* storage unavailable */ }
+  emit();
+}
+
+export function resetTheme() {
+  setTheme(DEFAULT_THEME_ID);
 }
 
 export function setPetals(on: boolean) {

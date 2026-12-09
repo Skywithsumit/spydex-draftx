@@ -2,9 +2,15 @@ import type { Metadata } from "next";
 import { Big_Shoulders } from "next/font/google";
 import "@fontsource-variable/mona-sans";
 import "./globals.css";
-// Battle Lobby UI (src/app/room/[code]): the supplied vanilla theme,
-// scoped under `.sdx-lobby` — plain CSS may only be imported here.
-import "./room/[code]/spydex-lobby.css";
+import "./themes.css";
+// Premium theme system (2026-12-10): per-theme token overrides
+// (src/app/themes.css, generated from src/lib/themes.ts) — plain CSS
+// may only be imported here. Loaded after globals.css so the
+// [data-theme] overrides win over the :root defaults.
+// Battle Room Lobby (src/app/room/[code]): the supplied pink/green
+// BattleLobby theme, scoped under `.sdx-lobby-pg` — plain CSS may only
+// be imported here.
+import "./room/[code]/spydex-lobby-pg.css";
 // Dashboard UI (src/app/dashboard): the supplied vanilla theme,
 // scoped under `.sdx-dash` — plain CSS may only be imported here.
 import "./dashboard/dashboard-supplied.css";
@@ -33,10 +39,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${bigShoulders.variable} h-full antialiased`}>
       <head>
-        {/* Apply the stored reduce-effects preference before first paint
-            (no motion flash). The old selectable theme is retired — the
-            site has one theme now, so no theme is applied here. */}
-        <script dangerouslySetInnerHTML={{ __html: `(function(){try{var r=localStorage.getItem('sdx-reduce-effects');if(r==='true'||(r===null&&window.matchMedia('(prefers-reduced-motion: reduce)').matches))document.documentElement.setAttribute('data-reduce-effects','true');}catch(e){}})();` }} />
+        {/* Apply the stored theme + reduce-effects preference before
+            first paint (no theme flash, no motion flash). The theme id
+            is validated against the 16 known ids; anything unknown
+            (including the retired sakura/midnight/eclipse ids) falls
+            back to the draftparty default. */}
+        <script dangerouslySetInnerHTML={{ __html: `(function(){try{var t=localStorage.getItem('sdx-theme');var ok=['draftparty','film','night','sunny','matcha','sakura-pop','midnight-purple','cyberpunk','ocean-breeze','crimson-moon','lavender-dream','golden-royal','arctic-frost','ember','forest-spirit','peach-blossom'];document.documentElement.setAttribute('data-theme',ok.indexOf(t)>=0?t:'draftparty');var r=localStorage.getItem('sdx-reduce-effects');if(r==='true'||(r===null&&window.matchMedia('(prefers-reduced-motion: reduce)').matches))document.documentElement.setAttribute('data-reduce-effects','true');}catch(e){}})();` }} />
       </head>
       <body className="min-h-full flex flex-col text-text">
         <EffectsProvider>

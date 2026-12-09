@@ -23,9 +23,9 @@
 //  Part 2 (desktop 1440, guest, empty storage): guest banner, all-zero
 //    stats, Unranked, missions 0/4, achievements 0/7, "No battles yet"
 //    empty state, "No live activity yet" empty state.
-//  Part 3 (settings): the look is a single fixed theme — Settings LOOK
-//    shows "Draft Party Green" with no picker and no data-theme
-//    attribute; dashboard still renders.
+//  Part 3 (settings): the 16-theme system — Settings LOOK shows all 16
+//    theme cards (Draft Party Green is the default, data-theme="draftparty"
+//    on <html>); switching to Midnight Purple recolors the dashboard.
 //  Part 4 (tablet 820 + mobile 390): 0 overflow, stacked panels, menu
 //    drawer with all 5 links.
 //  Part 5 (video): desktop dashboard tour -> dashboard.webm
@@ -224,7 +224,7 @@ const browser = await chromium.launch({ executablePath: exe });
   await ctx.close();
 }
 
-// ---------- Part 3: single fixed theme in Settings ----------
+// ---------- Part 3: 16-theme system in Settings ----------
 {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await ctx.addInitScript(seedRegisteredSrc);
@@ -232,14 +232,18 @@ const browser = await chromium.launch({ executablePath: exe });
   attachLog(page, "theme");
   await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
   await page.waitForTimeout(800);
-  check("theme: single fixed theme shown (Draft Party Green)", (await page.getByText("Draft Party Green").count()) === 1);
-  check("theme: no theme picker buttons", (await page.locator("button[aria-pressed]").filter({ hasText: /Sakura|Matcha|Midnight|Eclipse/ }).count()) === 0);
-  check("theme: no data-theme attribute on <html>", (await page.evaluate(() => document.documentElement.getAttribute("data-theme"))) === null);
-  check("theme: no old theme names anywhere on Settings", (await page.getByText(/Sakura Eclipse|Matcha|Midnight/).count()) === 0);
+  check("theme: Draft Party Green (default) card present", (await page.getByText("Draft Party Green").count()) >= 1);
+  check("theme: 16 theme cards in LOOK", (await page.locator("[data-theme-id]").count()) === 16);
+  check("theme: html data-theme is draftparty by default", (await page.evaluate(() => document.documentElement.getAttribute("data-theme"))) === "draftparty");
+  await page.click('[data-theme-id="midnight-purple"]');
+  await page.waitForTimeout(700); // .45s theme transition
+  check("theme: Midnight Purple stored + applied", (await page.evaluate(() => localStorage.getItem("sdx-theme"))) === "midnight-purple"
+    && (await page.evaluate(() => document.documentElement.getAttribute("data-theme"))) === "midnight-purple");
   await page.goto(`${BASE}/dashboard`, { waitUntil: "networkidle" });
   await page.waitForTimeout(1000);
-  check("theme: dashboard renders under the fixed theme", (await page.getByRole("heading", { name: /Welcome back, EclipseTester/ }).count()) === 1);
-  check("theme: 0 overflow under the fixed theme", (await overflow(page)) === 0);
+  check("theme: dashboard renders under Midnight Purple", (await page.getByRole("heading", { name: /Welcome back, EclipseTester/ }).count()) === 1);
+  check("theme: dashboard background is Midnight Purple", (await page.evaluate(() => getComputedStyle(document.body).backgroundColor)) === "rgb(19, 13, 34)");
+  check("theme: 0 overflow under Midnight Purple", (await overflow(page)) === 0);
   await ctx.close();
 }
 

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 130" preserveAspectRatio="xMidYMax slice">
+  <!-- Original emerald mountain + pagoda silhouette band for the bottom
+       of the pink/green Battle Room Lobby (replaces the supplied
+       landscape.webp crop, which the README says to swap for clean art).
+       Layered ridges in deep emerald, a small pagoda on the right ridge,
+       and a few sakura dots. -->
+  <rect width="1200" height="130" fill="none"/>
+  <path d="M0 130 L0 78 L90 44 L170 84 L260 40 L360 90 L470 52 L560 96 L660 60 L760 100 L860 48 L960 92 L1060 58 L1140 88 L1200 70 L1200 130 Z" fill="#0a3d2c"/>
+  <path d="M0 130 L0 104 L120 74 L240 108 L380 72 L520 112 L640 80 L780 114 L900 82 L1020 110 L1120 86 L1200 102 L1200 130 Z" fill="#06261e"/>
+  <g fill="#04120e">
+    <path d="M1030 62 L1030 34 L1038 34 L1038 28 L1046 28 L1046 22 L1054 22 L1054 16 L1062 16 L1062 10 L1070 10 L1070 4 L1078 4 L1078 10 L1086 10 L1086 16 L1094 16 L1094 22 L1102 22 L1102 28 L1110 28 L1110 34 L1118 34 L1118 62 Z"/>
+    <rect x="1022" y="62" width="104" height="6"/>
+  </g>
+  <g fill="#f2a0bc">
+    <circle cx="80" cy="60" r="3"/>
+    <circle cx="220" cy="96" r="2.5"/>
+    <circle cx="520" cy="66" r="3"/>
+    <circle cx="700" cy="92" r="2.5"/>
+    <circle cx="940" cy="70" r="3"/>
+    <circle cx="1150" cy="52" r="2.5"/>
+  </g>
+</svg>

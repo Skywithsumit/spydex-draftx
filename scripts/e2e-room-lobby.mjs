@@ -1,7 +1,10 @@
 // E2E for the battle-room lobby — the supplied SPYDEXDRAFTX Battle Lobby
-// source integrated into /room/[code] (2026-12-09): the supplied purple
-// neon design (topbar, hero, Players panel, action row) scoped under
-// .sdx-lobby, wired to the real backend. Sumit: "battle room player add
+// source integrated into /room/[code] (2026-12-09), redesigned 2026-12-10
+// to the pink/green reference (Sumit: "Redesign my existing SPYDEXDRAFTX
+// Battle Room Lobby UI … same premium Sakura Pink and Emerald Green theme
+// used on the homepage"): emerald hero with glowing pink moon, sakura +
+// torii art, flanking roster portraits, scoped under .sdx-lobby-pg —
+// the purple theme is gone. Sumit (2026-12-09): "battle room player add
 // wla place me changes karna ha … ui pura aisa he karo ekdam detailing
 // me" + "kaafi acha sound effect add karna aur animation hona chahiye"
 // (2026-12-09 20:00/20:02) and "integrate the attached Battle Lobby
@@ -12,18 +15,20 @@
 //   mv .env.local.keep .env.local && npm run build   (restore Supabase mode)
 // (Port 3118: 3104/3105/3107/3117 are other agents' servers in this VM.)
 // Verifies, in a real browser, the redesigned /room/[code] lobby:
-//  Part 1: static wiring (hero art, warrior portraits, settings gear +
+//  Part 1: static wiring (pink/green theme tokens, CSS moon, warrior
+//    portraits, hand-drawn sakura + torii SVG, settings gear +
 //    read-only config modal, scoped CSS, AppChrome hides the global
 //    Navbar on /room/*, leave confirm, no supplied crops / sample data,
 //    leave-room delete, new sound cues).
-//  Part 2 (desktop 1440): lobby renders the supplied hero (red-moon art
-//    as a CSS background, crown, title, Room Code pill, 4 mode pills, live
-//    bar with real online count), supplied topbar as the sole header (no
-//    global navbar), host card with crown + Online, one dashed Invite slot
-//    per empty seat, bottom row (Copy Invite Link / Invite Friends / Show
-//    QR Code / universe chips / glowing START DRAFT), settings gear opens
-//    the room-config modal with real values, no demo-note / sample data,
-//    no horizontal overflow.
+//  Part 2 (desktop 1440): lobby renders the pink/green hero (emerald
+//    gradient, glowing pink CSS moon, crown, title, pink Room Code pill,
+//    4 mode pills, green live pill with real online count), supplied
+//    header as the sole header (no global navbar), host card with crown
+//    + Online, one dashed Invite slot per empty seat, bottom row (Copy
+//    Invite Link / Invite Friends / Show QR Code / glowing pink START
+//    DRAFT), settings gear opens the room-config modal with real values,
+//    no demo-note / sample data, no purple theme anywhere, no horizontal
+//    overflow.
 //  Part 3: invite slot opens the QR modal; Copy Invite Link copies the
 //    invite URL (clipboard); START DRAFT is host-only (non-member sees
 //    JOIN THIS ROOM, member non-host sees "Waiting for the host…").
@@ -38,20 +43,13 @@
 //    prominent.
 //  Part 7: a player joining live (localStorage + poll) pops a new card in.
 //  Part 8: short video of the entrance + invite modal + copy feedback.
-//  Part 10 (footer, 2026-12-09 21:45): the supplied exact-mode anime
-//    footer at the bottom of /room/[code] — normal flow (never fixed /
-//    sticky), appears only after scrolling to the end, global Footer
-//    hidden on /room/* (no duplication), the exact reference image
-//    shows at ALL widths (desktop, tablet and phone — Sumit 2026-12-09:
-//    "Phone par bhi landscape image dikhao"), HTML content visually
-//    hidden at all widths (1px, screen-reader only), zero links /
-//    buttons / focusable controls inside (fully decorative), Play +
-//    Learn sections only. Global footer still present on other routes.
-//  Resize (2026-12-09 22:15, Sumit: "footer ko website according resize
-//    karo"): the footer is constrained to the website's max-w-7xl
-//    container — same width/centering/padding as the lobby above — on
-//    desktop, tablet and mobile; the exact image scales down
-//    proportionally (native 1672:941 aspect ratio, no crop).
+//  Part 10 (lobby footer REMOVED, 2026-12-10 01:16 — Sumit: "Only lobby
+//    wla remove karo baki sab sahi ha"): the supplied exact-mode anime
+//    footer is gone from /room/[code] — LobbyFooter.tsx, spydex-footer.css,
+//    transform-footer-css.py and public/images/footer/ deleted, no
+//    <footer> renders on the room page at all (AppChrome still hides the
+//    global Footer on /room/*). The global Footer on other routes is
+//    untouched and still asserted in Part 10b.
 // 0 console/page errors throughout.
 import { chromium } from "playwright-core";
 import fs from "node:fs";
@@ -111,21 +109,24 @@ const browser = await chromium.launch({ executablePath: exe });
 {
   const roomSrc = fs.readFileSync("src/app/room/[code]/page.tsx", "utf8");
   const soundSrc = fs.readFileSync("src/lib/sound.ts", "utf8");
-  const cssSrc = fs.readFileSync("src/app/room/[code]/spydex-lobby.css", "utf8");
+  const cssSrc = fs.readFileSync("src/app/room/[code]/spydex-lobby-pg.css", "utf8");
   const appChromeSrc = fs.readFileSync("src/components/AppChrome.tsx", "utf8");
-  check("wiring: hero art is the original red-moon art (scoped CSS background)", cssSrc.includes("url(/images/room-lobby-hero.jpg)") && fs.existsSync("public/images/room-lobby-hero.jpg"));
+  check("wiring: pink/green theme tokens present, purple theme gone", cssSrc.includes("#ff8aba") && cssSrc.includes("#48f6a3") && cssSrc.includes("#ffdc73") && !cssSrc.includes("#a84cff") && !cssSrc.includes("#a76af2") && !cssSrc.includes("#0e091a") && !cssSrc.includes("#cd49f1") && !cssSrc.includes("#9b46ff"));
+  check("wiring: moon is pure CSS (.sd-moon radial-gradient, no crop)", cssSrc.includes(".sd-moon") && cssSrc.includes("radial-gradient(circle at 30% 30%,#ffe2ee,#ff9fce 50%,#cc4d88)"));
   check("wiring: flanking warriors are the roster portraits", roomSrc.includes("/characters/sasuke-rinnegan.jpg") && roomSrc.includes("/characters/naruto-kcm.jpg"));
+  check("wiring: sakura + torii are hand-drawn SVG (LobbyArt.tsx), not crops", roomSrc.includes('from "./LobbyArt"') && roomSrc.includes("SakuraSprig") && roomSrc.includes("ToriiGate") && fs.existsSync("src/app/room/[code]/LobbyArt.tsx"));
+  check("wiring: bottom band is the original mountains SVG", cssSrc.includes("url(/images/lobby-mountains.svg)") && fs.existsSync("public/images/lobby-mountains.svg"));
   check("wiring: settings gear opens a read-only room-config modal (real values)", roomSrc.includes('aria-label="Room settings"') && roomSrc.includes("showSettings") && roomSrc.includes("sdx-settings-list") && roomSrc.includes("room.isPublic"));
-  check("wiring: supplied CSS is scoped under .sdx-lobby (no global leak)", cssSrc.includes(".sdx-lobby") && !/(^|\n)body\{/.test(cssSrc) && !/(^|\n)dialog\{/.test(cssSrc) && !cssSrc.includes("AQ2USX") && !cssSrc.includes("demo-note"));
-  check("wiring: AppChrome hides the global Navbar on /room/* (supplied topbar is the sole header)", appChromeSrc.includes("usePathname") && appChromeSrc.includes('startsWith("/room/")'));
+  check("wiring: supplied CSS is scoped under .sdx-lobby-pg (no global leak)", cssSrc.includes(".sdx-lobby-pg") && !/(^|\n)body\{/.test(cssSrc) && !/(^|\n)dialog\{/.test(cssSrc) && !cssSrc.includes("AQ2USX") && !cssSrc.includes("demo-note"));
+  check("wiring: AppChrome hides the global Navbar on /room/* (supplied header is the sole header)", appChromeSrc.includes("usePathname") && appChromeSrc.includes('startsWith("/room/")'));
   check("wiring: Leave Room asks for confirmation first", roomSrc.includes("confirm-leave") && roomSrc.includes("showLeaveConfirm"));
   // No supplied crop is referenced by any url()/src in the code, and none
   // of the 9 supplied webp filenames exists anywhere under public/ (the
   // asset map lives in comments only — comments name the crops to say
   // they were NOT copied, so this checks references, not mentions).
-  const suppliedWebp = ["hero-left.webp", "hero-right.webp", "avatar.webp", "lobby-art.webp", "moon-castle.webp", "universes.webp", "logo.webp", "bottom-left.webp", "bottom-right.webp"];
+  const suppliedWebp = ["left-warrior.webp", "right-warrior.webp", "sakura.webp", "landscape.webp", "torii.webp", "logo.webp", "host-avatar.webp"];
   const cssUrls = [...cssSrc.matchAll(/url\(([^)]+)\)/g)].map((m) => m[1]);
-  check("wiring: no supplied asset crops copied (no hero-left/lobby-art/universes/moon-castle webp)", !cssSrc.includes("url(assets/") && !roomSrc.includes("assets/") && cssUrls.every((u) => u.includes("/images/room-lobby-hero.jpg")) && suppliedWebp.every((f) => !fs.existsSync(`public/images/${f}`) && !fs.existsSync(`public/characters/${f}`)));
+  check("wiring: no supplied asset crops copied (no left-warrior/sakura/torii/landscape webp)", !cssSrc.includes("url(assets/") && !roomSrc.includes("assets/") && cssUrls.every((u) => u.includes("/images/lobby-mountains.svg")) && suppliedWebp.every((f) => !fs.existsSync(`public/images/${f}`) && !fs.existsSync(`public/characters/${f}`)));
   check("wiring: no sample data / demo note can render", !roomSrc.includes("AQ2USX") && !roomSrc.includes("Guest-6fd177a5") && !roomSrc.includes("sample room data") && !roomSrc.includes("UI preview"));
   check("wiring: Leave Room deletes own room_players row (Supabase)", roomSrc.includes('sb.from("room_players").delete()'));
   check("wiring: Leave Room removes the player locally + transfers host", roomSrc.includes("saveRooms(getRooms().filter") && roomSrc.includes("hostId: r.hostId === user.id ? remaining[0].id"));
@@ -133,25 +134,19 @@ const browser = await chromium.launch({ executablePath: exe });
   check("wiring: all 8 lobby cues exist in sound.ts", ["welcome", "join", "leave", "copied", "invite", "start-draft", "error", "hover"].every((c) => soundSrc.includes(`"${c}"`)));
   check("wiring: sounds go through playCue (mute gate) only", roomSrc.includes('playCue("welcome")') && roomSrc.includes('playCue("join")') && roomSrc.includes('playCue("start-draft")') && !roomSrc.includes("new Audio("));
 
-  // Footer (supplied exact-mode footer at the bottom of /room/[code]).
-  const footerSrc = fs.readFileSync("src/app/room/[code]/LobbyFooter.tsx", "utf8");
-  const footerCss = fs.readFileSync("src/app/room/[code]/spydex-footer.css", "utf8");
+  // Lobby footer REMOVED (2026-12-10, Sumit: "Only lobby wla remove
+  // karo"): the supplied exact-mode footer is gone — component, scoped
+  // CSS, transform script and assets deleted; the room page renders no
+  // footer at all. The global Footer (other routes) is untouched.
   const layoutSrc = fs.readFileSync("src/app/layout.tsx", "utf8");
-  check("wiring: footer is the supplied exact-mode markup (reference image + Play/Learn)", footerSrc.includes("/images/footer/footer-reference.png") && footerSrc.includes("sdf-play-panel") && footerSrc.includes("sdf-learn-panel") && footerSrc.includes("spydex-footer sdf-exact"));
-  check("wiring: footer has zero links/buttons/handlers (fully decorative)", !footerSrc.includes("<a") && !footerSrc.includes("<button") && !footerSrc.includes("onClick") && !footerSrc.includes("href") && !footerSrc.includes("mailto") && !footerSrc.includes("Link"));
-  check("wiring: footer has Play + Learn panels only (no other panel)", [...footerSrc.matchAll(/sdf-(\w+)-panel/g)].map((m) => m[1]).join(",") === "play,learn");
-  check("wiring: footer CSS is scoped under .sdx-footer, in normal flow (no fixed/sticky)", footerCss.includes(".sdx-footer") && !/position:\s*fixed/.test(footerCss) && !/position:\s*sticky/.test(footerCss) && footerCss.includes("position:relative"));
-  check("wiring: footer assets live under public/images/footer/ (7 files)", ["footer-reference.png", "brand.webp", "sky.webp", "landscape.webp", "play-art.webp", "learn-art.webp", "social-art.webp"].every((f) => fs.existsSync(`public/images/footer/${f}`)));
-  check("wiring: layout imports the scoped footer CSS", layoutSrc.includes('import "./room/[code]/spydex-footer.css"'));
-  check("wiring: AppChrome hides the global Footer on /room/* (no duplication)", appChromeSrc.includes("{!isRoom && <Footer />}"));
-  check("wiring: room page renders LobbyFooter after all content", roomSrc.includes("import LobbyFooter") && roomSrc.includes("<LobbyFooter />"));
-  check("wiring: footer is constrained to the site container (max-w-7xl, not full-bleed)", /\.sdx-footer\{[^}]*max-width:80rem[^}]*margin-left:auto[^}]*margin-right:auto[^}]*padding-left:1rem[^}]*padding-right:1rem/.test(footerCss));
-  // Mobile landscape image (2026-12-09, Sumit: "Phone par bhi landscape
-  // image dikhao"): the reference image is never display:none, and the
-  // HTML content is visually hidden at ALL widths (unconditional 1px
-  // rule, not only above 900px).
-  check("wiring: footer image visible at all widths (no display:none on .sdf-reference)", !/\.sdf-reference\{display:none\}/.test(footerCss.replace(/\s+/g, "")));
-  check("wiring: footer HTML content visually hidden at all widths (unconditional 1px rule)", footerCss.includes(".sdf-content{position:absolute!important"));
+  check("wiring: LobbyFooter.tsx deleted", !fs.existsSync("src/app/room/[code]/LobbyFooter.tsx"));
+  check("wiring: spydex-footer.css deleted", !fs.existsSync("src/app/room/[code]/spydex-footer.css"));
+  check("wiring: transform-footer-css.py deleted", !fs.existsSync("scripts/transform-footer-css.py"));
+  check("wiring: public/images/footer/ assets deleted", !fs.existsSync("public/images/footer"));
+  check("wiring: layout does NOT import the footer CSS", !layoutSrc.includes('import "./room/[code]/spydex-footer.css"'));
+  check("wiring: room page has no LobbyFooter import/render", !roomSrc.includes("LobbyFooter"));
+  check("wiring: AppChrome still hides the global Footer on /room/* (room pages have no footer at all)", appChromeSrc.includes("{!isRoom && <Footer />}"));
+  check("wiring: global Footer component still exists (other routes untouched)", fs.existsSync("src/components/Footer.tsx"));
 }
 
 // ---------- Part 2: desktop lobby render ----------
@@ -163,13 +158,17 @@ const browser = await chromium.launch({ executablePath: exe });
   await page.goto(`${BASE}/room/LOBBY1`, { waitUntil: "networkidle" });
   await page.getByText("Players (1/4)").waitFor({ timeout: 10000 });
   const body = (await page.textContent("body")) || "";
-  // The hero art is a CSS background on .hero now (not an <img>), and the
-  // roster-art is a different crop of the same original image.
-  const heroBg = await page.evaluate(() => getComputedStyle(document.querySelector(".sdx-lobby .hero")).backgroundImage);
-  const rosterBg = await page.evaluate(() => getComputedStyle(document.querySelector(".sdx-lobby .roster-art")).backgroundImage);
-  check("desktop: hero art renders (CSS background)", heroBg.includes("room-lobby-hero.jpg"), heroBg);
-  check("desktop: roster-art is the same original art (different crop)", rosterBg.includes("room-lobby-hero.jpg"), rosterBg);
-  check("desktop: supplied topbar is the sole header (no global navbar)", (await page.locator(".sdx-lobby .topbar").count()) === 1 && (await page.getByTestId("navbar").count()) === 0);
+  // The hero is an emerald gradient (no background image) with a CSS
+  // moon, hand-drawn sakura + torii SVGs, and flanking roster
+  // portraits as <img>s. The old red-moon hero background is gone.
+  const heroBg = await page.evaluate(() => getComputedStyle(document.querySelector(".sdx-lobby-pg .sd-hero")).backgroundImage);
+  const shellBg = await page.evaluate(() => getComputedStyle(document.querySelector(".sdx-lobby-pg")).backgroundImage);
+  const moonBg = await page.evaluate(() => getComputedStyle(document.querySelector(".sdx-lobby-pg .sd-moon")).backgroundImage);
+  check("desktop: hero is an emerald gradient (no red-moon art)", heroBg.includes("radial-gradient") && !heroBg.includes("room-lobby-hero.jpg"), heroBg);
+  check("desktop: shell background is dark emerald (purple gone)", shellBg.includes("rgb(3, 18, 15)"), shellBg);
+  check("desktop: glowing pink CSS moon renders", moonBg.includes("radial-gradient") && moonBg.includes("rgb(255, 159, 206)"), moonBg);
+  check("desktop: sakura sprig + torii SVGs render", (await page.locator(".sdx-lobby-pg .sd-sakura").count()) === 1 && (await page.locator(".sdx-lobby-pg .sd-torii").count()) === 1);
+  check("desktop: supplied header is the sole header (no global navbar)", (await page.locator(".sdx-lobby-pg .sd-top").count()) === 1 && (await page.getByTestId("navbar").count()) === 0);
   check("desktop: no demo-note / sample data renders", !body.includes("UI preview") && !body.includes("sample room data") && !body.includes("AQ2USX") && !body.includes("Guest-6fd177a5"));
   check("desktop: flanking warriors render", (await page.locator('img[src*="sasuke-rinnegan.jpg"]').count()) === 1 && (await page.locator('img[src*="naruto-kcm.jpg"]').count()) === 1);
   check("desktop: title + Room Code pill", body.includes("Lobby Test Room") && body.includes("LOBBY1") && body.includes("Room Code:"));
@@ -178,7 +177,13 @@ const browser = await chromium.launch({ executablePath: exe });
   check("desktop: host card shows crown + (Host) + Online", body.includes("DemoDrafter") && body.includes("(Host)") && body.includes("Online"));
   check("desktop: one dashed Invite slot per empty seat (3)", (body.match(/Invite a Player/g) || []).length === 3);
   check("desktop: bottom row has Copy / Invite / QR + START DRAFT", body.includes("Copy Invite Link") && body.includes("Invite Friends") && body.includes("Show QR Code") && body.includes("START DRAFT"));
-  check("desktop: universe chips render (6 for Multiverse)", (await page.locator('[title="Naruto"], [title="Dragon Ball"], [title="One Piece"], [title="Bleach"], [title="Jujutsu Kaisen"], [title="Demon Slayer"]').count()) === 6);
+  const codeBorder = await page.evaluate(() => getComputedStyle(document.querySelector(".sdx-lobby-pg .sd-code")).borderColor);
+  const panelBorder = await page.evaluate(() => getComputedStyle(document.querySelector(".sdx-lobby-pg .sd-panel")).borderColor);
+  const liveBorder = await page.evaluate(() => getComputedStyle(document.querySelector(".sdx-lobby-pg .sd-live")).borderColor);
+  check("desktop: pink neon Room Code pill (pink border)", codeBorder.includes("255, 138, 186"), codeBorder);
+  check("desktop: pink neon Players panel border", panelBorder.includes("255, 145, 189"), panelBorder);
+  check("desktop: green glowing Live Room pill (green border)", liveBorder.includes("72, 246, 163"), liveBorder);
+  check("desktop: no universe-chip strip (reference has none; universe is in the hero pills)", (await page.locator(".sdx-lobby-pg .universe-art").count()) === 0);
   check("desktop: Leave Room + Back buttons render", (await page.getByRole("button", { name: "Leave Room" }).count()) === 1 && (await page.getByRole("button", { name: "Back to home" }).count()) === 1);
 
   // ---------- Part 2b: settings gear opens the read-only config modal ----------
@@ -186,18 +191,18 @@ const browser = await chromium.launch({ executablePath: exe });
   const settingsShown = await soft(page.getByRole("dialog", { name: "Room Settings" }), 5000);
   const settingsBody = (await page.textContent("body")) || "";
   check("settings gear opens the room-config modal with REAL values", settingsShown && settingsBody.includes("Anime Power Draft") && settingsBody.includes("Multiverse") && settingsBody.includes("Team size") && settingsBody.includes("60s") && settingsBody.includes("Public — Listed on Join"));
-  await page.screenshot({ path: path.join(OUT, "05-settings-modal.png") });
+  await page.screenshot({ path: path.join(OUT, "pink-green-05-settings-modal.png") });
   await page.getByRole("button", { name: "Close settings" }).click();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   check("desktop: no horizontal overflow", overflow === 0, `${overflow}px`);
-  await page.screenshot({ path: path.join(OUT, "01-lobby-desktop.png"), fullPage: true });
+  await page.screenshot({ path: path.join(OUT, "pink-green-01-desktop.png"), fullPage: true });
 
   // ---------- Part 3: invite slot opens the QR modal ----------
   await page.getByRole("button", { name: /Invite a Player/ }).first().click();
   const dialogShown = await soft(page.getByRole("dialog", { name: "Invite Friends" }), 5000);
   const dialogBody = (await page.textContent("body")) || "";
   check("invite slot opens the QR modal", dialogShown && dialogBody.includes("Scan this QR code to join instantly!"));
-  await page.screenshot({ path: path.join(OUT, "03-invite-modal.png") });
+  await page.screenshot({ path: path.join(OUT, "pink-green-03-invite-modal.png") });
   await page.getByRole("button", { name: "Close invite dialog" }).click();
 
   // ---------- Part 3b: Copy Invite Link copies the URL ----------
@@ -270,7 +275,7 @@ const browser = await chromium.launch({ executablePath: exe });
   await page.getByRole("button", { name: "Leave Room" }).click();
   const confirmShown = await soft(page.getByRole("dialog", { name: "Leave room?" }), 5000);
   check("Leave Room opens the confirm modal", confirmShown);
-  await page.screenshot({ path: path.join(OUT, "06-leave-confirm.png") });
+  await page.screenshot({ path: path.join(OUT, "pink-green-06-leave-confirm.png") });
   await page.getByTestId("confirm-leave").click();
   await page.waitForURL(`${BASE}/`, { timeout: 8000 });
   const roomsAfter = await page.evaluate(() => JSON.parse(localStorage.getItem("sdx_rooms") || "[]"));
@@ -343,7 +348,7 @@ const browser = await chromium.launch({ executablePath: exe });
   check("mobile: hero, players + START DRAFT render", body.includes("LOBBY1") && body.includes("Players (1/4)") && body.includes("START DRAFT"));
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   check("mobile: no horizontal overflow", overflow === 0, `${overflow}px`);
-  await page.screenshot({ path: path.join(OUT, "02-lobby-mobile.png"), fullPage: true });
+  await page.screenshot({ path: path.join(OUT, "pink-green-02-mobile.png"), fullPage: true });
   await ctx.close();
 }
 
@@ -376,9 +381,9 @@ const browser = await chromium.launch({ executablePath: exe });
   await page.goto(`${BASE}/room/AUCT01`, { waitUntil: "networkidle" });
   await page.getByText("Players (1/2)").waitFor({ timeout: 10000 });
   const body = (await page.textContent("body")) || "";
-  const heroBg = await page.evaluate(() => getComputedStyle(document.querySelector(".sdx-lobby .hero")).backgroundImage);
-  check("auction lobby: new hero (not the lot hero) + START AUCTION", heroBg.includes("room-lobby-hero.jpg") && body.includes("Character Auction") && body.includes("START AUCTION") && body.includes("Starting balance $20"), heroBg);
-  await page.screenshot({ path: path.join(OUT, "04-auction-lobby.png"), fullPage: true });
+  const heroBg = await page.evaluate(() => getComputedStyle(document.querySelector(".sdx-lobby-pg .sd-hero")).backgroundImage);
+  check("auction lobby: new pink/green hero (not the lot hero) + START AUCTION", heroBg.includes("radial-gradient") && !heroBg.includes("room-lobby-hero.jpg") && body.includes("Character Auction") && body.includes("START AUCTION") && body.includes("Starting balance $20"), heroBg);
+  await page.screenshot({ path: path.join(OUT, "pink-green-04-auction-lobby.png"), fullPage: true });
   await ctx.close();
 }
 
@@ -401,100 +406,46 @@ const browser = await chromium.launch({ executablePath: exe });
   await ctx.close();
   const webm = fs.readdirSync(videoDir).find((f) => f.endsWith(".webm"));
   if (webm) {
-    const mp4 = path.join(OUT, "room-lobby.mp4");
+    const mp4 = path.join(OUT, "pink-green-room-lobby.mp4");
     execSync(`ffmpeg -y -loglevel error -i ${JSON.stringify(path.join(videoDir, webm))} -c:v libx264 -pix_fmt yuv420p -movflags +faststart ${JSON.stringify(mp4)}`);
     fs.rmSync(videoDir, { recursive: true, force: true });
     const size = fs.statSync(mp4).size;
-    check("video: room-lobby.mp4 recorded", size > 10000, `${(size / 1024).toFixed(0)} KB`);
+    check("video: pink-green-room-lobby.mp4 recorded", size > 10000, `${(size / 1024).toFixed(0)} KB`);
   } else {
-    check("video: room-lobby.mp4 recorded", false, "no webm captured");
+    check("video: pink-green-room-lobby.mp4 recorded", false, "no webm captured");
   }
 }
 
-// ---------- Part 10: supplied anime footer at the bottom of the room page ----------
-// Desktop 1440x700 (the lobby content is ~921px tall, so at a 700px
-// viewport the footer starts well below the fold — it appears only after
-// scrolling to the end).
+// ---------- Part 10: NO footer on the room page (lobby footer removed) ----------
+// Desktop 1440x700. The room page now ends after the lobby content —
+// no <footer> element, no .spydex-footer / .sdx-footer markup, no
+// footer image requests. Screenshots go to
+// docs/live-preview/lobby-footer-removal/.
+const OUT_NF = path.resolve("docs/live-preview/lobby-footer-removal");
+fs.mkdirSync(OUT_NF, { recursive: true });
 {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 700 } });
   await ctx.addInitScript(seedFor(demo, [lobbyRoom]));
   const page = await ctx.newPage();
-  attachLog(page, "footer-desktop");
+  attachLog(page, "no-footer-desktop");
   await page.goto(`${BASE}/room/LOBBY1`, { waitUntil: "networkidle" });
   await page.getByText("Players (1/4)").waitFor({ timeout: 10000 });
-  // Exactly one <footer> on the room page: the supplied one. The global
-  // footer is hidden on /room/* (AppChrome) — no duplication.
-  check("footer: exactly one footer on the room page (the supplied one)", (await page.locator("footer").count()) === 1 && (await page.locator("footer.spydex-footer.sdf-exact").count()) === 1);
-  // Normal flow: computed position is relative, never fixed/sticky; the
-  // footer is the last child of <main>, after all lobby content.
-  const pos = await page.evaluate(() => getComputedStyle(document.querySelector(".spydex-footer")).position);
-  const lastChild = await page.evaluate(() => { const m = document.querySelector("main"); return m.lastElementChild?.classList.contains("sdx-footer") ?? false; });
-  check("footer: in normal flow (position:relative) and last in <main>", pos === "relative" && lastChild, pos);
-  // Not visible on load: it appears only after scrolling to the end.
-  // (On this short desktop lobby the footer top sits at ~597px, so at a
-  // 700px viewport its first ~100px are already in view — the footer is
-  // in normal flow, so that is the page being short, not the footer
-  // floating. The below-the-fold behaviour is asserted on mobile, where
-  // the stacked lobby is far taller than the viewport. What the desktop
-  // check proves here is that the footer IMMEDIATELY follows the lobby
-  // content — no gap, no overlay.)
-  const gap = await page.evaluate(() => {
-    const container = document.querySelector("main > div.relative.mx-auto");
-    const footer = document.querySelector(".spydex-footer");
-    if (!container || !footer) return -1;
-    const c = container.getBoundingClientRect();
-    const f = footer.getBoundingClientRect();
-    return f.top - c.bottom;
-  });
-  check("footer: immediately after all page content (no gap, no overlay)", gap >= 0 && gap < 100, `gap=${gap}px`);
-  // Desktop >900px: the exact reference image shows at the site
-  // container width (not full-bleed); the HTML content is visually
-  // hidden (1px clipped) but present for screen readers.
-  const refVisible = await page.locator(".spydex-footer .sdf-reference").isVisible();
-  const refNatural = await page.evaluate(() => { const img = document.querySelector(".spydex-footer .sdf-reference"); return img ? img.naturalWidth : 0; });
-  const contentW = await page.evaluate(() => getComputedStyle(document.querySelector(".spydex-footer .sdf-content")).width);
-  // Resize (2026-12-09): the footer matches the website's content width
-  // — same max-w-7xl container as the lobby above. Wrapper == lobby
-  // container, footer == container minus the px-4 side padding,
-  // centered; the exact image scales down proportionally (native
-  // 1672:941 aspect ratio kept, no crop, no distortion).
-  const widths = await page.evaluate(() => {
-    const container = document.querySelector("main > div.relative.mx-auto");
-    const wrapper = document.querySelector(".sdx-footer");
-    const footer = document.querySelector(".spydex-footer");
-    const img = document.querySelector(".spydex-footer .sdf-reference");
-    if (!container || !wrapper || !footer || !img) return null;
-    const c = container.getBoundingClientRect();
-    const w = wrapper.getBoundingClientRect();
-    const f = footer.getBoundingClientRect();
-    const r = img.getBoundingClientRect();
-    return { containerW: c.width, containerLeft: c.left, wrapperW: w.width, footerW: f.width, footerLeft: f.left, imgW: r.width, imgH: r.height };
-  });
-  const close = (a, b, tol = 3) => Math.abs(a - b) <= tol;
-  check("footer desktop: footer width matches the lobby container (max-w-7xl, centered)", !!widths && close(widths.wrapperW, widths.containerW) && close(widths.footerW, widths.containerW - 32) && close(widths.footerLeft, widths.containerLeft + 16), JSON.stringify(widths));
-  check("footer desktop: exact image scales proportionally (native 1672:941, no crop/distortion)", !!widths && refVisible && refNatural === 1672 && close(widths.imgW, widths.footerW) && Math.abs(widths.imgW / widths.imgH - 1672 / 941) < 0.01, `natural=${refNatural} img=${widths?.imgW}x${widths?.imgH}`);
-  check("footer desktop: HTML content visually hidden (1px, screen-reader only)", contentW === "1px", contentW);
-  // Zero links/buttons/focusable controls inside the footer.
-  const interactive = await page.locator(".spydex-footer a, .spydex-footer button, .spydex-footer [tabindex], .spydex-footer input, .spydex-footer select").count();
-  check("footer: zero links/buttons/focusable controls inside", interactive === 0, `${interactive}`);
-  // Play + Learn only.
-  const footerText = (await page.locator(".spydex-footer").textContent()) || "";
-  check("footer: Play + Learn sections, no Account section", footerText.includes("Play") && footerText.includes("Learn") && footerText.includes("Create Battle") && footerText.includes("How to Play") && !footerText.includes("Account"));
-  // Scroll to the end: the footer comes into view.
+  check("no-footer: zero <footer> elements on the room page", (await page.locator("footer").count()) === 0, `${await page.locator("footer").count()} found`);
+  check("no-footer: no .spydex-footer / .sdx-footer markup", (await page.locator(".spydex-footer, .sdx-footer").count()) === 0);
+  check("no-footer: no footer image requested", (await page.locator('img[src*="images/footer"]').count()) === 0);
+  // The page ends cleanly after the lobby content: <main>'s last child
+  // is lobby content, never a footer wrapper.
+  const lastChild = await page.evaluate(() => { const m = document.querySelector("main"); return m.lastElementChild?.className || ""; });
+  check("no-footer: <main> ends with lobby content, not a footer", !/sdx-footer|spydex-footer/.test(lastChild), String(lastChild).slice(0, 80));
+  // Scroll to the end: nothing footer-like appears at the bottom.
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await page.waitForTimeout(400);
-  const footerBox = await page.locator(".spydex-footer").boundingBox();
-  const inView = !!footerBox && footerBox.y < 700 && footerBox.y + footerBox.height > 0;
-  check("footer: appears after scrolling to the end", inView, `top=${footerBox?.y}`);
-  // Clicking a decorative option navigates nowhere.
-  const urlBefore = page.url();
-  await page.locator(".spydex-footer .sdf-option", { hasText: "Create Battle" }).click({ timeout: 5000 }).catch(() => {});
-  await page.waitForTimeout(300);
-  check("footer: clicking a decorative option does nothing (no navigation)", page.url() === urlBefore, page.url());
-  await page.screenshot({ path: path.join(OUT, "07-footer-desktop.png") });
-  await page.screenshot({ path: path.join(OUT, "08-footer-fullpage.png"), fullPage: true });
+  const bottomText = await page.evaluate(() => document.body.innerText.slice(-300));
+  check("no-footer: page bottom has no footer copy (no Made by / copyright bar)", !bottomText.includes("Made by") && !bottomText.includes("© 2026"), bottomText.slice(-120));
+  await page.screenshot({ path: path.join(OUT_NF, "01-room-desktop.png") });
+  await page.screenshot({ path: path.join(OUT_NF, "02-room-fullpage.png"), fullPage: true });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  check("footer desktop: no horizontal overflow", overflow === 0, `${overflow}px`);
+  check("no-footer desktop: no horizontal overflow", overflow === 0, `${overflow}px`);
   await ctx.close();
 }
 
@@ -510,103 +461,42 @@ const browser = await chromium.launch({ executablePath: exe });
   await ctx.close();
 }
 
-// ---------- Part 10c: mobile footer (landscape image, like desktop) ----------
-// Sumit 2026-12-09 ("Phone par bhi landscape image dikhao"): the exact
-// reference image shows at ALL widths now, including phone — the HTML
-// layout is visually hidden (1px, screen-reader only) instead of
-// replacing the image. At 390px the image renders ~358x201, a proper
-// landscape strip.
+// ---------- Part 10c: mobile — no footer on the room page ----------
+// The lobby footer is removed: no <footer>, no footer image, no footer
+// copy at 390px either. The stacked lobby ends cleanly.
 {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
   await ctx.addInitScript(seedFor(demo, [lobbyRoom]));
   const page = await ctx.newPage();
-  attachLog(page, "footer-mobile");
+  attachLog(page, "no-footer-mobile");
   await page.goto(`${BASE}/room/LOBBY1`, { waitUntil: "networkidle" });
   await page.getByText("Players (1/4)").waitFor({ timeout: 10000 });
-  const refVisible = await page.locator(".spydex-footer .sdf-reference").isVisible();
-  const refNatural = await page.evaluate(() => { const img = document.querySelector(".spydex-footer .sdf-reference"); return img ? img.naturalWidth : 0; });
-  const contentW = await page.evaluate(() => getComputedStyle(document.querySelector(".spydex-footer .sdf-content")).width);
-  // (getBoundingClientRect reports the panel's LAYOUT box, which can be
-  // wider than its clipped visible area — the grid's 1fr track sizes by
-  // min-content — so visibility is measured by intersecting the panel
-  // rect with the 1px clipped content rect: at most 1px can show.)
-  const panelVisibleW = await page.evaluate(() => {
-    const content = document.querySelector(".spydex-footer .sdf-content");
-    const panel = document.querySelector(".spydex-footer .sdf-play-panel");
-    if (!content || !panel) return -1;
-    const c = content.getBoundingClientRect();
-    const p = panel.getBoundingClientRect();
-    return Math.max(0, Math.min(p.right, c.right) - Math.max(p.left, c.left));
-  });
-  check("footer mobile: landscape image visible (not hidden)", refVisible && refNatural === 1672, `natural=${refNatural}`);
-  check("footer mobile: HTML content visually hidden (1px, panels not visible)", contentW === "1px" && panelVisibleW <= 1, `contentW=${contentW} panelVisibleW=${panelVisibleW}`);
-  // The mobile lobby is far taller than the 844px viewport, so the
-  // footer genuinely starts below the fold — it appears only after
-  // scrolling to the end.
-  const mobileTopBefore = await page.evaluate(() => { const f = document.querySelector(".spydex-footer"); return f ? f.getBoundingClientRect().top : -1; });
-  check("footer mobile: NOT visible in the initial viewport (scroll-to-end only)", mobileTopBefore > 844, `top=${mobileTopBefore}`);
-  // Resize: the mobile footer also sits inside the same container, and
-  // the landscape image scales down proportionally (native 1672:941,
-  // no crop, no distortion).
-  const mWidths = await page.evaluate(() => {
-    const container = document.querySelector("main > div.relative.mx-auto");
-    const wrapper = document.querySelector(".sdx-footer");
-    const footer = document.querySelector(".spydex-footer");
-    const img = document.querySelector(".spydex-footer .sdf-reference");
-    if (!container || !wrapper || !footer || !img) return null;
-    const c = container.getBoundingClientRect();
-    const w = wrapper.getBoundingClientRect();
-    const f = footer.getBoundingClientRect();
-    const r = img.getBoundingClientRect();
-    return { containerW: c.width, containerLeft: c.left, wrapperW: w.width, footerW: f.width, footerLeft: f.left, imgW: r.width, imgH: r.height };
-  });
-  const mClose = (a, b, tol = 3) => Math.abs(a - b) <= tol;
-  check("footer mobile: footer width matches the lobby container (centered)", !!mWidths && mClose(mWidths.wrapperW, mWidths.containerW) && mClose(mWidths.footerW, mWidths.containerW - 32) && mClose(mWidths.footerLeft, mWidths.containerLeft + 16), JSON.stringify(mWidths));
-  check("footer mobile: landscape image scales proportionally (native 1672:941, no crop/distortion)", !!mWidths && refVisible && refNatural === 1672 && mClose(mWidths.imgW, mWidths.footerW) && Math.abs(mWidths.imgW / mWidths.imgH - 1672 / 941) < 0.01, `natural=${refNatural} img=${mWidths?.imgW}x${mWidths?.imgH}`);
+  check("no-footer mobile: zero <footer> elements", (await page.locator("footer").count()) === 0);
+  check("no-footer mobile: no .spydex-footer / .sdx-footer markup", (await page.locator(".spydex-footer, .sdx-footer").count()) === 0);
+  check("no-footer mobile: no footer image requested", (await page.locator('img[src*="images/footer"]').count()) === 0);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await page.waitForTimeout(400);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  check("footer mobile: no horizontal overflow", overflow === 0, `${overflow}px`);
-  await page.screenshot({ path: path.join(OUT, "09-footer-mobile.png") });
+  check("no-footer mobile: no horizontal overflow", overflow === 0, `${overflow}px`);
+  await page.screenshot({ path: path.join(OUT_NF, "03-room-mobile.png") });
   await ctx.close();
 }
 
-// ---------- Part 10d: tablet footer (820px, landscape image, site container) ----------
-// Like mobile now: the exact reference image shows at 820px too, and
-// the HTML content is visually hidden (1px, screen-reader only).
+// ---------- Part 10d: tablet — no footer on the room page ----------
 {
   const ctx = await browser.newContext({ viewport: { width: 820, height: 900 }, hasTouch: true });
   await ctx.addInitScript(seedFor(demo, [lobbyRoom]));
   const page = await ctx.newPage();
-  attachLog(page, "footer-tablet");
+  attachLog(page, "no-footer-tablet");
   await page.goto(`${BASE}/room/LOBBY1`, { waitUntil: "networkidle" });
   await page.getByText("Players (1/4)").waitFor({ timeout: 10000 });
-  const refVisible = await page.locator(".spydex-footer .sdf-reference").isVisible();
-  const refNatural = await page.evaluate(() => { const img = document.querySelector(".spydex-footer .sdf-reference"); return img ? img.naturalWidth : 0; });
-  const contentW = await page.evaluate(() => getComputedStyle(document.querySelector(".spydex-footer .sdf-content")).width);
-  check("footer tablet: landscape image visible (not hidden)", refVisible && refNatural === 1672, `natural=${refNatural}`);
-  check("footer tablet: HTML content visually hidden (1px)", contentW === "1px", contentW);
-  // Same container width as the lobby above; image scales proportionally.
-  const tWidths = await page.evaluate(() => {
-    const container = document.querySelector("main > div.relative.mx-auto");
-    const wrapper = document.querySelector(".sdx-footer");
-    const footer = document.querySelector(".spydex-footer");
-    const img = document.querySelector(".spydex-footer .sdf-reference");
-    if (!container || !wrapper || !footer || !img) return null;
-    const c = container.getBoundingClientRect();
-    const w = wrapper.getBoundingClientRect();
-    const f = footer.getBoundingClientRect();
-    const r = img.getBoundingClientRect();
-    return { containerW: c.width, containerLeft: c.left, wrapperW: w.width, footerW: f.width, footerLeft: f.left, imgW: r.width, imgH: r.height };
-  });
-  const tClose = (a, b, tol = 3) => Math.abs(a - b) <= tol;
-  check("footer tablet: footer width matches the lobby container (centered)", !!tWidths && tClose(tWidths.wrapperW, tWidths.containerW) && tClose(tWidths.footerW, tWidths.containerW - 32) && tClose(tWidths.footerLeft, tWidths.containerLeft + 16), JSON.stringify(tWidths));
-  check("footer tablet: landscape image scales proportionally (native 1672:941, no crop/distortion)", !!tWidths && refVisible && refNatural === 1672 && tClose(tWidths.imgW, tWidths.footerW) && Math.abs(tWidths.imgW / tWidths.imgH - 1672 / 941) < 0.01, `natural=${refNatural} img=${tWidths?.imgW}x${tWidths?.imgH}`);
+  check("no-footer tablet: zero <footer> elements", (await page.locator("footer").count()) === 0);
+  check("no-footer tablet: no .spydex-footer / .sdx-footer markup", (await page.locator(".spydex-footer, .sdx-footer").count()) === 0);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  check("footer tablet: no horizontal overflow", overflow === 0, `${overflow}px`);
+  check("no-footer tablet: no horizontal overflow", overflow === 0, `${overflow}px`);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await page.waitForTimeout(400);
-  await page.screenshot({ path: path.join(OUT, "10-footer-tablet.png") });
+  await page.screenshot({ path: path.join(OUT_NF, "04-room-tablet.png") });
   await ctx.close();
 }
 

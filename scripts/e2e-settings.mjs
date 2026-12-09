@@ -55,16 +55,18 @@ let body = await page.textContent("body");
 check("logged-out Account shows Log in", (body || "").includes("Log in / Sign up"));
 check("LOOK section present", (body || "").includes("LOOK"));
 check("EFFECTS section present", (body || "").includes("EFFECTS"));
-check("Sakura Night theme card present", (body || "").includes("Sakura Night"));
-check("Matcha Dusk theme card present", (body || "").includes("Matcha Dusk"));
-check("Midnight theme card present", (body || "").includes("Midnight"));
+check("Draft Party Green (default) theme card present", (body || "").includes("Draft Party Green"));
+check("Matcha theme card present", (body || "").includes("Matcha"));
+check("Midnight Purple theme card present", (body || "").includes("Midnight Purple"));
+check("16 theme cards in LOOK", (await page.locator('[data-theme-id]').count()) === 16);
 check("sound controls present (Effects + Music volume)", (body || "").includes("Sound effects") && (body || "").includes("Effects volume") && (body || "").includes("Music volume"));
 await page.screenshot({ path: `${SHOTS}/02-settings-desktop.png` });
 
 // 4. Theme switch: Matcha visibly changes colours + persists across reload
+// (16-theme system: data-theme-id hooks; .45s theme transition, so wait 700ms)
 const bgBefore = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-await page.click('button:has-text("Matcha Dusk")');
-await page.waitForTimeout(400);
+await page.click('[data-theme-id="matcha"]');
+await page.waitForTimeout(700);
 const bgMatcha = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 const storedTheme = await page.evaluate(() => localStorage.getItem("sdx-theme"));
 const htmlTheme = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
@@ -74,10 +76,10 @@ await page.reload({ waitUntil: "networkidle" });
 const bgAfterReload = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 check("Matcha persists after reload", bgAfterReload === bgMatcha, bgAfterReload);
 await page.screenshot({ path: `${SHOTS}/04-theme-matcha.png` });
-// Back to Sakura for the remaining checks
-await page.click('button:has-text("Sakura Night")');
-await page.waitForTimeout(300);
-check("Sakura Night restores background", (await page.evaluate(() => getComputedStyle(document.body).backgroundColor)) === bgBefore);
+// Back to the default (Draft Party Green) for the remaining checks
+await page.click('button:has-text("Reset to default")');
+await page.waitForTimeout(700);
+check("Reset to default restores background", (await page.evaluate(() => getComputedStyle(document.body).backgroundColor)) === bgBefore);
 
 // 5. Petals toggle hides/shows SakuraRain
 const petalsToggle = page.locator('button[aria-label="Sakura petals"]');

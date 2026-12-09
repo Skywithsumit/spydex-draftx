@@ -70,20 +70,29 @@ type Petal = {
 // while the slow petals stay the focus.
 type Drop = { x: number; y: number; len: number; speed: number; alpha: number };
 
-// Soft pastel pink gradients (pale top → deeper base), one per variant —
+// Soft pastel gradients (pale top → deeper base), one per variant —
 // the reference petal's gradient, three close siblings for variety.
-const PETAL_GRADIENTS: Array<[string, string, string]> = [
-  ["#FDE9F2", "#f4afc7", "#f2a0bc"],
-  ["#FCE7F3", "#f2a0bc", "#f2a0bc"],
-  ["#FFF1F7", "#FBD5E8", "#F8A9CC"],
-];
+// Peach Blossom theme retints the same petal shape peach.
+const PETAL_GRADIENTS: Record<"pink" | "peach", Array<[string, string, string]>> = {
+  pink: [
+    ["#FDE9F2", "#f4afc7", "#f2a0bc"],
+    ["#FCE7F3", "#f2a0bc", "#f2a0bc"],
+    ["#FFF1F7", "#FBD5E8", "#F8A9CC"],
+  ],
+  peach: [
+    ["#FFF1E6", "#FBC4A6", "#F2A58A"],
+    ["#FFEBDD", "#F2A58A", "#DE7786"],
+    ["#FFF6EC", "#FBD9C4", "#F0A58C"],
+  ],
+};
+const RAIN_RGB: Record<"pink" | "peach", string> = { pink: "242, 168, 188", peach: "242, 165, 138" };
 
 // Perf: each petal shape is pre-rendered once per (variant, rounded size)
 // to an offscreen sprite, so the hot loop is a cheap drawImage per petal
 // instead of a bezier path + gradient per petal per frame.
 const spriteCache = new Map<string, HTMLCanvasElement>();
-function petalSprite(variant: number, size: number): HTMLCanvasElement {
-  const key = `${variant}|${Math.round(size)}`;
+function petalSprite(variant: number, size: number, tint: "pink" | "peach" = "pink"): HTMLCanvasElement {
+  const key = `${tint}|${variant}|${Math.round(size)}`;
   let s = spriteCache.get(key);
   if (s) return s;
   const half = Math.ceil(size * 1.35);
@@ -97,7 +106,7 @@ function petalSprite(variant: number, size: number): HTMLCanvasElement {
     // tapering to a pointed base. Drawn pointing up (base tip at the
     // bottom); the caller rotates it for the tumble.
     const g = c.createLinearGradient(0, -size, 0, size);
-    const [top, mid, base] = PETAL_GRADIENTS[variant % PETAL_GRADIENTS.length];
+    const [top, mid, base] = PETAL_GRADIENTS[tint][variant % PETAL_GRADIENTS[tint].length];
     g.addColorStop(0, top);
     g.addColorStop(0.55, mid);
     g.addColorStop(1, base);
@@ -126,8 +135,8 @@ function petalSprite(variant: number, size: number): HTMLCanvasElement {
   return s;
 }
 
-function drawPetal(ctx: CanvasRenderingContext2D, p: Petal) {
-  const sprite = petalSprite(p.variant, p.size);
+function drawPetal(ctx: CanvasRenderingContext2D, p: Petal, tint: "pink" | "peach" = "pink") {
+  const sprite = petalSprite(p.variant, p.size, tint);
   const half = Math.ceil(p.size * 1.35);
   // 3D tumble: the petal flips around its vertical axis (scaleX follows
   // |cos(tumble)|, never below 0.35 so it never vanishes edge-on) with a
@@ -144,7 +153,7 @@ function drawPetal(ctx: CanvasRenderingContext2D, p: Petal) {
   ctx.restore();
 }
 
-export default function SakuraRain({ className = "pointer-events-none fixed inset-0 z-[1]" }: { className?: string } = {}) {
+export default function SakuraRain({ className = "pointer-events-none fixed inset-0 z-[1]", tint = "pink" }: { className?: string; tint?: "pink" | "peach" } = {}) {
   const ref = useRef<HTMLCanvasElement>(null);
   const prefs = usePreferences();
   // Petals setting OFF hides the layer; an explicit "Reduce effects" ON
@@ -193,7 +202,7 @@ export default function SakuraRain({ className = "pointer-events-none fixed inse
         rotSpeed: (Math.random() - 0.5) * 0.004,
         tumble: Math.random() * Math.PI * 2,
         tumbleSpeed: (Math.PI * 2) / (tumblePeriodS * 60),
-        variant: Math.floor(Math.random() * PETAL_GRADIENTS.length),
+        variant: Math.floor(Math.random() * PETAL_GRADIENTS[tint].length),
         alpha: 0.5 + Math.random() * 0.35, // 0.5–0.85
       };
     };
@@ -233,6 +242,7 @@ export default function SakuraRain({ className = "pointer-events-none fixed inse
       }));
       // Spec facts the E2E suites assert (durations 12–16s, opacity
       // 0.5–0.85) — read off the live petals, not hard-coded.
+      canvas.setAttribute("data-petal-tint", tint);
       canvas.setAttribute("data-petal-count", String(PETAL_COUNT));
       canvas.setAttribute("data-petal-durations", JSON.stringify(petals.map((p) => Math.round(p.duration * 10) / 10)));
       canvas.setAttribute("data-petal-opacities", JSON.stringify(petals.map((p) => Math.round(p.alpha * 100) / 100)));
@@ -249,7 +259,7 @@ export default function SakuraRain({ className = "pointer-events-none fixed inse
       // diagonal streaks — the petals draw on top of them.
       ctx.lineWidth = 1;
       for (const d of drops) {
-        ctx.strokeStyle = `rgba(242, 168, 188, ${d.alpha})`;
+        ctx.strokeStyle = `rgba(${RAIN_RGB[tint]}, ${d.alpha})`;
         ctx.beginPath();
         ctx.moveTo(d.x, d.y);
         ctx.lineTo(d.x - 2, d.y + d.len);
@@ -270,7 +280,7 @@ export default function SakuraRain({ className = "pointer-events-none fixed inse
         p.rot += p.rotSpeed;
         p.tumble += p.tumbleSpeed;
         const x = p.x + Math.sin(t * p.wobbleFreq + p.phase) * p.wobbleAmp;
-        drawPetal(ctx, { ...p, x });
+        drawPetal(ctx, { ...p, x }, tint);
         if (p.y > h + MARGIN || p.x < -MARGIN) {
           p.y = -MARGIN;
           p.x = Math.random() * (w + MARGIN);
@@ -296,13 +306,13 @@ export default function SakuraRain({ className = "pointer-events-none fixed inse
       // Still frame: the 15 petals + rain drawn once, no motion.
       ctx.clearRect(0, 0, w, h);
       for (const d of drops) {
-        ctx.strokeStyle = `rgba(242, 168, 188, ${d.alpha})`;
+        ctx.strokeStyle = `rgba(${RAIN_RGB[tint]}, ${d.alpha})`;
         ctx.beginPath();
         ctx.moveTo(d.x, d.y);
         ctx.lineTo(d.x - 2, d.y + d.len);
         ctx.stroke();
       }
-      for (const p of petals) drawPetal(ctx, p);
+      for (const p of petals) drawPetal(ctx, p, tint);
     } else {
       raf = requestAnimationFrame(tick);
     }
@@ -312,7 +322,7 @@ export default function SakuraRain({ className = "pointer-events-none fixed inse
       window.removeEventListener("resize", resize);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [enabled]); // Re-run when the petals setting flips: the canvas only exists while enabled.
+  }, [enabled, tint]); // Re-run when the petals setting flips or the tint changes (theme switch).
 
   return enabled ? (
     <canvas

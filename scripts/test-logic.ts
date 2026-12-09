@@ -940,6 +940,7 @@ import { execFileSync } from "node:child_process";
     { name: "mystery-auction", file: "scripts/test-14g-mystery-auction.ts", expected: 78 },
     { name: "build-a-character", file: "scripts/test-14g-build-a-character.ts", expected: 87 },
     { name: "imposter", file: "scripts/test-14g-imposter.ts", expected: 49 },
+    { name: "themes", file: "scripts/test-themes.ts", expected: 93 },
   ];
   for (const suite of modeSuites) {
     try {

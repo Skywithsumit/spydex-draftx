@@ -1,4 +1,7 @@
-// E2E for the $20 Draft Challenge — run against the LOCAL-mode production build:
+// E2E for the $20 Draft Challenge
+// NOTE (2026-12-10): card locator was div.rounded-3xl until the aa84c8a
+// retheme changed CharacterCard to rounded-xl — updated here, no product
+// change. Run against the LOCAL-mode production build:
 //   mv .env.local .env.local.keep && npm run build && npm start -- -p 3100   (one shell)
 //   node scripts/e2e-budget.mjs                                              (another)
 //   mv .env.local.keep .env.local && npm run build   (restore Supabase mode)
@@ -90,7 +93,7 @@ const browser = await chromium.launch({ executablePath: exe });
   // Searching a form ("Ultra Instinct") must find Goku UI — the room search
   // used to match names only, so "Goku Ultra Instinct" found nothing.
   await page.getByPlaceholder("Search characters…").fill("Ultra Instinct");
-  check("draft: searching a form (\"Ultra Instinct\") finds Goku UI", (await page.locator("div.rounded-3xl", { hasText: "Ultra Instinct" }).count()) > 0 && (await page.getByText("No characters match that search.").count()) === 0);
+  check("draft: searching a form (\"Ultra Instinct\") finds Goku UI", (await page.locator("div.rounded-xl.overflow-hidden", { hasText: "Ultra Instinct" }).count()) > 0 && (await page.getByText("No characters match that search.").count()) === 0);
   await page.getByPlaceholder("Search characters…").fill("");
   await page.screenshot({ path: path.join(OUT, "10-budget-bar-after-9-pick.png"), fullPage: true });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -111,19 +114,19 @@ for (const vp of [{ width: 1280, height: 800, tag: "desktop" }, { width: 390, he
   check(`${vp.tag}: seeded room shows Spent $13 / Remaining $7 / Picks 2/5`, (budgetText || "").includes("$13") && (budgetText || "").includes("$7") && (budgetText || "").includes("2/5"), budgetText?.slice(0, 200) || "");
   // Sukuna ($9): 13+9 = $22 > $20 → over-budget, must be disabled.
   await page.getByPlaceholder("Search characters…").fill("Sukuna");
-  const sukuna = page.locator("div.rounded-3xl", { hasText: "Ryomen Sukuna" });
+  const sukuna = page.locator("div.rounded-xl.overflow-hidden", { hasText: "Ryomen Sukuna" });
   check(`${vp.tag}: Sukuna ($9) Draft button disabled (over-budget)`, await sukuna.getByRole("button", { name: "Draft" }).isDisabled());
   // Vegeta ($7): 13+7 = $20 but 2 slots left need >= $4 → budget-incomplete.
   await page.getByPlaceholder("Search characters…").fill("Vegeta");
-  const vegeta = page.locator("div.rounded-3xl", { hasText: "Vegeta" }).first();
+  const vegeta = page.locator("div.rounded-xl.overflow-hidden", { hasText: "Vegeta" }).first();
   check(`${vp.tag}: Vegeta ($7) Draft button disabled (budget-incomplete)`, await vegeta.getByRole("button", { name: "Draft" }).isDisabled());
   // Zoro ($3): 13+3+4 = $20 exactly → legal, button enabled.
   await page.getByPlaceholder("Search characters…").fill("Zoro");
-  const zoro = page.locator("div.rounded-3xl", { hasText: "Roronoa Zoro" });
+  const zoro = page.locator("div.rounded-xl.overflow-hidden", { hasText: "Roronoa Zoro" });
   check(`${vp.tag}: Zoro ($3) Draft button enabled (fits exactly)`, await zoro.getByRole("button", { name: "Draft" }).isEnabled());
   // Gon ($2): 13+2+4 = $19 → legal, button enabled.
   await page.getByPlaceholder("Search characters…").fill("Gon");
-  const gon = page.locator("div.rounded-3xl", { hasText: "Gon Freecss" });
+  const gon = page.locator("div.rounded-xl.overflow-hidden", { hasText: "Gon Freecss" });
   check(`${vp.tag}: Gon ($2) Draft button enabled`, await gon.getByRole("button", { name: "Draft" }).isEnabled());
   await page.getByPlaceholder("Search characters…").fill("");
   await page.screenshot({ path: path.join(OUT, `11-budget-seeded-${vp.tag}.png`), fullPage: true });
@@ -143,7 +146,7 @@ for (const vp of [{ width: 1280, height: 800, tag: "desktop" }, { width: 390, he
   const sort = page.locator('select:has(option[value="price-asc"])');
   await sort.selectOption("price-asc");
   await page.waitForTimeout(600);
-  const firstPrice = await page.locator("div.rounded-3xl").first().textContent();
+  const firstPrice = await page.locator("div.rounded-xl.overflow-hidden").first().textContent();
   check("characters: price-asc sort puts a $2 character first", (firstPrice || "").includes("$2"), (firstPrice || "").slice(0, 150));
   await page.screenshot({ path: path.join(OUT, "12-characters-price-sort.png"), fullPage: true });
   await ctx.close();

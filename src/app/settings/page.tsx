@@ -6,7 +6,8 @@ import { Check, Dices, LogOut, Palette, Settings as SettingsIcon, Shield, UserRo
 import { getSession, getUsers, saveUsers, setSession, isAdmin, setAdmin, AVATAR_COLORS, useBrowserValue, type User } from "@/lib/store";
 import { isSupabaseConfigured, getSupabase, updateProfile } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
-import { THEMES, usePreferences, setPetals, setReduceEffects, setSound, setAnimQuality, setSfxVolume, setMusicVolume, setMusic, type AnimQuality } from "@/lib/preferences";
+import { THEMES, usePreferences, setTheme, resetTheme, setPetals, setReduceEffects, setSound, setAnimQuality, setSfxVolume, setMusicVolume, setMusic, type AnimQuality } from "@/lib/preferences";
+import { getTheme, themeMatchesFilter, type ThemeFilter } from "@/lib/themes";
 import { applySoundVolumes } from "@/lib/sound";
 import UserAvatar from "@/components/UserAvatar";
 import AvatarUploader from "@/components/AvatarUploader";
@@ -35,7 +36,7 @@ function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: 
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className={`relative h-7 w-12 shrink-0 rounded-full transition ${checked ? "bg-[#f2a0bc]" : "bg-white/15"}`}
+      className={`relative h-7 w-12 shrink-0 rounded-full transition ${checked ? "bg-primary" : "bg-white/15"}`}
     >
       <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${checked ? "left-[22px]" : "left-0.5"}`} />
     </button>
@@ -53,6 +54,7 @@ export default function SettingsPage() {
   const [newPassword, setNewPassword] = useState("");
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
+  const [themeFilter, setThemeFilter] = useState<ThemeFilter>("all");
   // Sync the form once the session arrives (adjusting state during render).
   const [prevSessionId, setPrevSessionId] = useState<string | null>(null);
   const user = mode === "supabase" ? authUser : sessionUser;
@@ -91,21 +93,49 @@ export default function SettingsPage() {
   const lookSection = (
     <>
       <SectionLabel>LOOK</SectionLabel>
-      {/* Single site theme (draftparty.me tokens): no picker — the look is
-          fixed site-wide. Dots + name come from the one entry in THEMES. */}
-      <div className="glass rounded-2xl p-4 flex items-center gap-3">
-        <span className="flex gap-1.5">
-          {THEMES[0].dots.map((d) => <span key={d} className="w-6 h-6 rounded-full ring-1 ring-white/20" style={{ background: d }} />)}
-        </span>
-        <div>
-          <p className="font-bold flex items-center gap-2">
-            {THEMES[0].name}
-            <Check size={16} className="text-pink-deep" />
-          </p>
-          <p className="text-xs text-muted mt-1">{THEMES[0].desc}</p>
-        </div>
+      <p className="text-sm text-muted -mt-1 mb-3">Pick a theme — it applies instantly across the whole site and is saved on this device.</p>
+      <div className="flex flex-wrap gap-2 mb-3" role="group" aria-label="Theme filters">
+        {(["all", "light", "dark", "animated"] as ThemeFilter[]).map((f) => (
+          <button key={f} type="button" onClick={() => setThemeFilter(f)} aria-pressed={themeFilter === f}
+            className={`rounded-full px-3.5 py-1.5 text-sm font-bold capitalize ${themeFilter === f ? "gradient-bg" : "bg-white/10 hover:bg-white/15"}`}>
+            {f}
+          </button>
+        ))}
+        <button type="button" onClick={resetTheme} className="rounded-full px-3.5 py-1.5 text-sm font-bold bg-white/10 hover:bg-white/15 ml-auto">
+          Reset to default
+        </button>
       </div>
-      <p className="text-xs text-muted mt-2">The look is the same across the whole site.</p>
+      {/* Theme cards: 2 columns on mobile, 3 on desktop. Each card IS its
+          miniature preview — rendered in the theme's own background, text
+          and border colours, with the 3 spec swatches (background /
+          accent / secondary), name and description, as in the reference.
+          Selected: accent border + checkmark. */}
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3" role="listbox" aria-label="Themes">
+        {THEMES.filter((t) => themeMatchesFilter(t, themeFilter)).map((t) => {
+          const selected = prefs.theme === t.id;
+          return (
+            <button key={t.id} type="button" role="option" aria-selected={selected} data-theme-id={t.id}
+              onClick={() => setTheme(t.id)}
+              className="relative rounded-3xl p-4 text-left transition hover:-translate-y-0.5"
+              style={{ background: t.tokens.bg, color: t.tokens.text, border: `2px solid ${selected ? t.tokens.primary : t.tokens.border}` }}>
+              <span className="flex gap-1.5">
+                {t.dots.map((d) => <span key={d} className="w-6 h-6 rounded-full ring-1 ring-black/10" style={{ background: d }} />)}
+              </span>
+              <span className="block font-black text-lg leading-tight mt-3">
+                {t.name}
+                {t.id === "draftparty" && <span className="ml-2 align-middle text-[10px] font-black tracking-wider rounded-full px-2 py-0.5" style={{ background: t.tokens.primary, color: t.tokens.onPrimary }}>DEFAULT</span>}
+              </span>
+              <span className="block text-xs mt-1.5 leading-snug" style={{ color: t.tokens.muted }}>{t.desc}</span>
+              {selected && (
+                <span className="absolute top-3 right-3 w-6 h-6 rounded-full grid place-items-center" style={{ background: t.tokens.primary, color: t.tokens.onPrimary }} aria-label="Selected theme">
+                  <Check size={15} strokeWidth={3.5} />
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-xs text-muted mt-2">Current theme: <b>{getTheme(prefs.theme).name}</b> — the look is the same across the whole site.</p>
     </>
   );
 
@@ -126,7 +156,7 @@ export default function SettingsPage() {
             <p className="text-sm text-muted">How loud the sound effects play. Applies immediately.</p>
           </div>
           <input id="settings-sfx-vol" aria-label="Effects volume" type="range" min={0} max={100} value={prefs.sfxVol}
-            onChange={(e) => { setSfxVolume(Number(e.target.value)); applySoundVolumes(); }} className="w-32 accent-[#f2a0bc]" />
+            onChange={(e) => { setSfxVolume(Number(e.target.value)); applySoundVolumes(); }} className="w-32 accent-primary" />
         </div>
         <div className="flex items-center gap-4 p-5">
           <div className="flex-1">
@@ -141,7 +171,7 @@ export default function SettingsPage() {
             <p className="text-sm text-muted">How loud the battle music pad plays. Applies immediately.</p>
           </div>
           <input id="settings-music-vol" aria-label="Music volume" type="range" min={0} max={100} value={prefs.musicVol}
-            onChange={(e) => { setMusicVolume(Number(e.target.value)); applySoundVolumes(); }} className="w-32 accent-[#f2a0bc]" />
+            onChange={(e) => { setMusicVolume(Number(e.target.value)); applySoundVolumes(); }} className="w-32 accent-primary" />
         </div>
         <div className="flex items-center gap-4 p-5">
           <div className="flex-1">
@@ -160,7 +190,7 @@ export default function SettingsPage() {
         <div className="flex items-center gap-4 p-5">
           <div className="flex-1">
             <p className="font-bold">Sakura petals</p>
-            <p className="text-sm text-muted">Falling pink petals across the site.</p>
+            <p className="text-sm text-muted">Falling petals and animated theme backgrounds across the site.</p>
             {prefs.reduce && <p className="text-xs text-amber-300 mt-1">Paused while Reduce effects is on.</p>}
           </div>
           <Toggle checked={prefs.petals} onChange={setPetals} label="Sakura petals" />
@@ -217,7 +247,7 @@ export default function SettingsPage() {
           <Link href="/dashboard" className="glass rounded-lg px-4 py-2 text-sm font-bold">Go to dashboard</Link>
           <button onClick={async () => { await signOut(); router.push("/"); }} className="glass rounded-lg px-4 py-2 text-sm font-bold flex items-center gap-2"><LogOut size={15} /> Log out</button>
         </div>
-        {mode === "supabase" && user.isAdmin && <p className="text-sm text-[#86efac] mt-3">Admin — your role comes from profiles.is_admin in the database.</p>}
+        {mode === "supabase" && user.isAdmin && <p className="text-sm text-success mt-3">Admin — your role comes from profiles.is_admin in the database.</p>}
       </div>
 
       <SectionLabel>YOUR NAME</SectionLabel>
@@ -248,11 +278,11 @@ export default function SettingsPage() {
         ) : (
           <>
             <div><label className="text-sm font-bold">Favourite anime</label><input value={(sessionUser as User | null)?.favouriteAnime || ""} onChange={(e) => { const u = { ...(sessionUser as User), favouriteAnime: e.target.value }; setSession(u); }} className="w-full mt-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2.5" placeholder="e.g. Naruto" /></div>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={admin} onChange={(e) => setAdminFlag(e.target.checked)} className="accent-[#f2a0bc]" /> Enable local admin (demo only — real admin roles need Supabase RLS)</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={admin} onChange={(e) => setAdminFlag(e.target.checked)} className="accent-primary" /> Enable local admin (demo only — real admin roles need Supabase RLS)</label>
           </>
         )}
-        {err && <p className="text-sm text-[#fecaca]" role="alert">{err}</p>}
-        {msg && <p className="text-sm text-[#86efac]">{msg}</p>}
+        {err && <p className="text-sm text-danger" role="alert">{err}</p>}
+        {msg && <p className="text-sm text-success">{msg}</p>}
         <div className="flex gap-3">
           <button onClick={save} className="gradient-bg rounded-lg px-6 py-2.5 font-bold">Save settings</button>
           <button onClick={async () => { await signOut(); router.push("/"); }} className="glass rounded-lg px-6 py-2.5 font-bold">Log out</button>
@@ -261,7 +291,7 @@ export default function SettingsPage() {
 
       <div className="glass rounded-2xl p-6 mt-4 text-sm">
         <h2 className="font-black">Connection status</h2>
-        <p className="text-muted mt-2">Mode: <b className={mode === "supabase" ? "text-[#86efac]" : "text-amber-300"}>{mode === "supabase" ? "Supabase — real accounts, realtime multiplayer" : "Local demo mode"}</b>. Supabase: <b className={isSupabaseConfigured() ? "text-[#86efac]" : "text-amber-300"}>{isSupabaseConfigured() ? "Configured (env vars present)" : "Not configured — running in local mode"}</b>. {isSupabaseConfigured() ? "" : "Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in .env.local after running the migrations in supabase/migrations/ (see README). Password reset and cross-device realtime multiplayer need Supabase."}</p>
+        <p className="text-muted mt-2">Mode: <b className={mode === "supabase" ? "text-success" : "text-amber-300"}>{mode === "supabase" ? "Supabase — real accounts, realtime multiplayer" : "Local demo mode"}</b>. Supabase: <b className={isSupabaseConfigured() ? "text-success" : "text-amber-300"}>{isSupabaseConfigured() ? "Configured (env vars present)" : "Not configured — running in local mode"}</b>. {isSupabaseConfigured() ? "" : "Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in .env.local after running the migrations in supabase/migrations/ (see README). Password reset and cross-device realtime multiplayer need Supabase."}</p>
       </div>
     </div>
   );

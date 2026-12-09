@@ -61,6 +61,11 @@
      saturated values via Tailwind classes where they already appear. */
   --color-success: #86efac;
   --color-danger: #fecaca;
+  --color-surface2: #446048;
+  --color-accent2: #f5f0e3;
+  --color-input: #506e53;
+  --color-on-primary: #2b1d22;
+  --color-muted2: #b8c3b1;
   --font-sans: "Mona Sans Variable", ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-big-shoulders), "Mona Sans Variable", sans-serif;
   --font-num: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -72,19 +77,19 @@
 html { scroll-behavior: smooth; scroll-padding-top: 56px; }
 body { background: var(--sdx-bg, #3f5a44); color: var(--sdx-text, #f5f0e3); font-family: "Mona Sans Variable", ui-sans-serif, system-ui, sans-serif; }
 h1, h2, h3 { font-family: var(--font-big-shoulders), "Mona Sans Variable", sans-serif; }
-::selection { background: #f2a0bc; color: #2b1d22; }
+::selection { background: var(--color-primary); color: var(--color-on-primary); }
 
 /* Flat surface panels (draftparty.me: surface ladder + 1px hairlines, no
    glassmorphism, no neon glow — the old rgba blur panels are gone). */
-.glass { background: #3c4043; border: 1px solid #58765a; }
-.glass-strong { background: #446048; border: 1px solid #58765a; }
+.glass { background: var(--color-surface); border: 1px solid var(--color-secondary); }
+.glass-strong { background: var(--color-surface2); border: 1px solid var(--color-secondary); }
 /* Former gradient text: solid ink / pale-red accent, no gradient. */
-.gradient-text { color: #f5f0e3; }
-.gradient-text-pink { color: #f2a0bc; }
+.gradient-text { color: var(--color-text); }
+.gradient-text-pink { color: var(--color-primary); }
 /* Primary CTA (sampled button-primary): Pale Red bg, dark text, 8px radius.
    The class sets its own text colour so pale-amber body text never lands
    on the pale-red fill (that pair is ~1.6:1). */
-.gradient-bg { background: #f2a0bc; color: #2b1d22; }
+.gradient-bg { background: var(--color-primary); color: var(--color-on-primary); }
 /* Display headings: Big Shoulders Display, sampled tracking, no italic. */
 .gaming-title { font-family: var(--font-big-shoulders), "Mona Sans Variable", sans-serif; font-weight: 600; letter-spacing: -0.02em; }
 /* Team slot reveal: character pops in when a lot is won. */
@@ -93,22 +98,22 @@ h1, h2, h3 { font-family: var(--font-big-shoulders), "Mona Sans Variable", sans-
 /* Countdown bar shimmer while a lot is live. */
 @keyframes bar-shimmer { from { background-position: 0 0; } to { background-position: 200% 0; } }
 .card-hover { transition: transform .451s cubic-bezier(0.4, 0, 0.2, 1), border-color .451s cubic-bezier(0.4, 0, 0.2, 1), background-color .451s cubic-bezier(0.4, 0, 0.2, 1); }
-.card-hover:hover { transform: translateY(-4px); border-color: #58765a; background-color: #446048; }
+.card-hover:hover { transform: translateY(-4px); border-color: var(--color-secondary); background-color: var(--color-surface2); }
 .glow { box-shadow: none; }
 @keyframes floaty { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
 .floaty { animation: floaty 5s ease-in-out infinite; }
 /* Sakura accent text: solid Pale Red (the single chromatic accent). */
-.sakura-text { color: #f2a0bc; }
+.sakura-text { color: var(--color-primary); }
 .sakura-glow { box-shadow: none; }
 @keyframes sakura-float { 0%,100%{transform:translateY(0) rotate(-4deg)} 50%{transform:translateY(-12px) rotate(5deg)} }
 .sakura-float { animation: sakura-float 6s ease-in-out infinite; }
 /* Menu button: flat surface-2 tile with a hairline border (sampled
    top-nav chrome — no gradient ring, no glow). */
-.menu-btn { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 8px; font-size: 11px; font-weight: 900; letter-spacing: 0.18em; color: #f5f0e3; background: #446048; border: 1px solid #58765a; transition: background-color .451s cubic-bezier(0.4, 0, 0.2, 1), transform .451s cubic-bezier(0.4, 0, 0.2, 1); }
+.menu-btn { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 8px; font-size: 11px; font-weight: 900; letter-spacing: 0.18em; color: var(--color-text); background: var(--color-surface2); border: 1px solid var(--color-secondary); transition: background-color .451s cubic-bezier(0.4, 0, 0.2, 1), transform .451s cubic-bezier(0.4, 0, 0.2, 1); }
 @media (min-width: 768px) { .menu-btn { display: none; } }
-.menu-btn:hover { background: #58765a; transform: translateY(-1px); }
+.menu-btn:hover { background: var(--color-secondary); transform: translateY(-1px); }
 .menu-btn .lines { position: relative; width: 18px; height: 12px; }
-.menu-btn .lines span { position: absolute; left: 0; width: 18px; height: 2px; border-radius: 2px; background: #f5f0e3; transition: transform .3s ease, opacity .2s ease, top .3s ease; }
+.menu-btn .lines span { position: absolute; left: 0; width: 18px; height: 2px; border-radius: 2px; background: var(--color-text); transition: transform .3s ease, opacity .2s ease, top .3s ease; }
 .menu-btn .lines span:nth-child(1) { top: 0; }
 .menu-btn .lines span:nth-child(2) { top: 5px; }
 .menu-btn .lines span:nth-child(3) { top: 10px; }
@@ -117,13 +122,13 @@ h1, h2, h3 { font-family: var(--font-big-shoulders), "Mona Sans Variable", sans-
 .menu-btn.open .lines span:nth-child(3) { top: 5px; transform: rotate(-45deg); }
 /* Desktop nav links: pale-red underline sweep on hover */
 .nav-link { position: relative; padding: 6px 2px; transition: color .451s cubic-bezier(0.4, 0, 0.2, 1); }
-.nav-link::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: 0; border-radius: 2px; background: #f2a0bc; transition: width .451s cubic-bezier(0.4, 0, 0.2, 1); }
+.nav-link::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: 0; border-radius: 2px; background: var(--color-primary); transition: width .451s cubic-bezier(0.4, 0, 0.2, 1); }
 .nav-link:hover::after { width: 100%; }
 @keyframes pulse-glow { 0%,100%{opacity:.55} 50%{opacity:1} }
 .pulse-glow { animation: pulse-glow 2.2s ease-in-out infinite; }
-input, select, textarea { color-scheme: dark; }
-input:focus, select:focus, textarea:focus { outline: 2px solid #e49ab2; outline-offset: 1px; }
-:focus-visible { outline: 2px solid #e49ab2; outline-offset: 2px; }
+input, select, textarea { color-scheme: var(--sdx-scheme, dark); }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--color-pink-deep); outline-offset: 1px; }
+:focus-visible { outline: 2px solid var(--color-pink-deep); outline-offset: 2px; }
 /* Reduced motion: animations and transitions collapse to instant. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
@@ -131,7 +136,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #e49ab2; outline-
 
 /* Homepage hero animation — hero-local only. The headline accent word
    is solid Pale Red now (no shimmer gradient, no glow — sampled spec). */
-.dominate-shimmer { color: #f2a0bc; }
+.dominate-shimmer { color: var(--color-primary); }
 /* One animation declaration carrying BOTH keyframes — two classes each setting
    the `animation` shorthand would override each other and kill the shimmer. */
 .dominate-animated { animation: none; }
@@ -139,7 +144,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #e49ab2; outline-
 .hero-fan-float { animation: hero-fan-float 5s ease-in-out infinite; }
 @keyframes hero-shine { 0% { transform: translateX(-150%) skewX(-18deg); } 60%, 100% { transform: translateX(250%) skewX(-18deg); } }
 .hero-shine { animation: hero-shine 3.8s ease-in-out infinite; }
-@keyframes hero-join-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(242, 168, 188, .45); } 50% { box-shadow: 0 0 0 6px rgba(242, 168, 188, 0); } }
+@keyframes hero-join-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary) 45%, transparent); } 50% { box-shadow: 0 0 0 6px transparent; } }
 .hero-join-pulse { animation: hero-join-pulse 2.4s ease-in-out infinite; }
 @keyframes hero-badge-float { 0%, 100% { transform: rotate(-6deg) translateY(0); } 50% { transform: rotate(-6deg) translateY(-7px); } }
 .hero-badge-float { animation: hero-badge-float 4s ease-in-out infinite; }
@@ -159,9 +164,9 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #e49ab2; outline-
 .sakura-breeze-sway { animation: sakura-breeze-sway 9s ease-in-out infinite; }
 
 /* Whole-homepage panels (draftparty.me: surface-1 + hairline, flat). */
-.green-panel { background: #3c4043; border: 1px solid #58765a; }
+.green-panel { background: var(--color-surface); border: 1px solid var(--color-secondary); }
 .green-card-hover { transition: transform .451s cubic-bezier(0.4, 0, 0.2, 1), border-color .451s cubic-bezier(0.4, 0, 0.2, 1), background-color .451s cubic-bezier(0.4, 0, 0.2, 1); }
-.green-card-hover:hover { transform: translateY(-4px); border-color: #58765a; background-color: #446048; }
+.green-card-hover:hover { transform: translateY(-4px); border-color: var(--color-secondary); background-color: var(--color-surface2); }
 @keyframes hero-gold-shine { 0% { transform: translateX(-150%) skewX(-18deg); } 55%, 100% { transform: translateX(250%) skewX(-18deg); } }
 .hero-gold-shine { animation: hero-gold-shine 4.5s ease-in-out infinite; }
 /* Character marquee: duplicated track, translateX(-50%) loop. Pauses on hover
@@ -176,8 +181,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #e49ab2; outline-
 
 /* Landing redesign (reference look, 2026-12-09) — the landing itself was
    removed; these classes are dead code kept for reference only. */
-.landing-metallic { color: #f5f0e3; }
-.dominate-purple { color: #f2a0bc; }
+.landing-metallic { color: var(--color-text); }
+.dominate-purple { color: var(--color-primary); }
 .dominate-purple-animated { animation: none; }
 /* Hexagon PLAY buttons (reference: pointed sides, violet gradient). The
    glow lives on a wrapper via drop-shadow so it follows the clipped shape;
@@ -205,13 +210,13 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #e49ab2; outline-
    card radius). The dashboard's supplied .sdx-dash design is untouched;
    these classes are the site's own panels around it. */
 .eclipse-panel {
-  background: #3c4043;
-  border: 1px solid #58765a;
+  background: var(--color-surface);
+  border: 1px solid var(--color-secondary);
   border-radius: 12px;
 }
 .eclipse-panel-gold {
-  background: #3c4043;
-  border: 1px solid #58765a;
+  background: var(--color-surface);
+  border: 1px solid var(--color-secondary);
   border-radius: 12px;
 }
 /* Slow atmospheric drift for the eclipse hero glow (collapsed by the
@@ -232,7 +237,7 @@ html[data-reduce-effects="true"] *, html[data-reduce-effects="true"] *::before, 
    hover/focus so the tile reads as a button, not a card. Collapsed by the
    reduced-motion / reduce-effects rules above, like all other motion. */
 .mode-tile { transition: transform .451s cubic-bezier(0.4, 0, 0.2, 1), border-color .451s cubic-bezier(0.4, 0, 0.2, 1), background-color .451s cubic-bezier(0.4, 0, 0.2, 1); -webkit-tap-highlight-color: transparent; }
-.mode-tile:hover { transform: translateY(-4px); border-color: #58765a; background-color: #446048; }
+.mode-tile:hover { transform: translateY(-4px); border-color: var(--color-secondary); background-color: var(--color-surface2); }
 .mode-tile:active { transform: translateY(-1px) scale(.98); }
 .mode-tile:hover .mode-icon, .mode-tile:focus-visible .mode-icon { transform: translateY(-2px) scale(1.08); border-color: rgba(255, 255, 255, .25); }
 .mode-tile:hover .mode-arrow, .mode-tile:focus-visible .mode-arrow { opacity: 1; }
@@ -292,7 +297,7 @@ html[data-reduce-effects="true"] *, html[data-reduce-effects="true"] *::before, 
   30% { opacity: 0; }
 }
 .battle-lightning {
-  background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(242,168,188,.25) 45%, transparent 75%);
+  background: linear-gradient(180deg, rgba(255,255,255,.55), color-mix(in srgb, var(--color-primary) 25%, transparent) 45%, transparent 75%);
   animation: battle-lightning-kf 2.8s ease-out 1;
   pointer-events: none;
 }

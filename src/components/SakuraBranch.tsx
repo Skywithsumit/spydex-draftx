@@ -13,9 +13,10 @@ import { usePreferences } from "@/lib/preferences";
 // is mirrored for the bottom-left corner. Decorative only: pointer-events
 // none, aria-hidden, fixed to the viewport corners at z-[1] (above page
 // backgrounds and hero art, below the navbar/menus/modals), matching the
-// SakuraRain canvas. A very gentle sway (`.sakura-branch-sway` in
-// globals.css) is collapsed by the global reduced-motion / reduce-effects
-// rules, like all other motion.
+// SakuraRain canvas. The sway is Sumit's spec (2026-12-09): 4s infinite
+// ease-in-out, ±1.5deg rotation (`.sakura-branch-sway` in globals.css),
+// collapsed by the global reduced-motion / reduce-effects rules, like all
+// other motion.
 //
 // Gated by the same stored preferences as SakuraRain: petals off or an
 // explicit "Reduce effects" ON hides the branches entirely. Under an

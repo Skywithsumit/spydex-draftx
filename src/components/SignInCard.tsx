@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { z } from "zod";
-import { Mail, X } from "lucide-react";
+import { ArrowLeft, Mail, X } from "lucide-react";
 import { getUsers, saveUsers, setSession, uid, AVATAR_COLORS, clearGuestSession } from "@/lib/store";
 import { playAsGuest } from "@/lib/auth";
 import {
@@ -160,6 +160,11 @@ export default function SignInCard({ onClose, defaultEmailOpen = false, prominen
 
   return (
     <div className="glass-strong rounded-3xl p-6 w-full max-w-md">
+      {onClose && (
+        <button type="button" onClick={onClose} aria-label="Back to home" className="mb-4 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-bold text-muted transition hover:bg-white/10 hover:text-white">
+          <ArrowLeft size={16} /> Back
+        </button>
+      )}
       <div className="flex items-start justify-between gap-4">
         <h2 className="gaming-title text-2xl">SIGN IN OR SIGN UP</h2>
         {onClose && <button onClick={onClose} aria-label="Close sign-in" className="shrink-0 rounded-lg bg-white/10 hover:bg-white/20 p-2 transition"><X size={18} /></button>}

@@ -4,10 +4,13 @@
 // invented, nothing is stored client-side as "done".
 //
 // Reward claims are NOT implemented client-side: awarding XP from the
-// browser would be an anti-cheat hole (the audit's finding #3). Claims need
-// the server RPC in supabase/migrations/0023_missions.sql — until that
-// migration runs live, completed missions show an honest locked state and
-// no XP is awarded anywhere.
+// browser would be an anti-cheat hole (the audit's finding #3). Claims go
+// through the server RPC in supabase/migrations/0023_missions.sql — LIVE
+// since 2026-12-09 (verified: the claim_mission RPC answers unauthenticated
+// calls with its own 'not-signed-in' error). The client only names the
+// mission and the date; the RPC recomputes progress server-side and pays
+// XP exactly once. In local mode there is no server, so completed missions
+// stay honestly locked and no XP is awarded anywhere.
 import { dailyDateKey } from "./daily";
 import type { BattleRecord } from "./store";
 

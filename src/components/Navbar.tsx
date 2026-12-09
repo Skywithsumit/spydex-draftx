@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { Swords, LogOut, Trophy, ChevronRight, Flower2, Settings, Home, Globe, Users, Gamepad2 } from "lucide-react";
@@ -22,6 +22,21 @@ const LINKS = [
   { href: "/leaderboard", label: "Leaderboard", icon: Trophy, tint: "#F59E0B" },
 ];
 
+// Premium navbar glass (2026-12-09, Sumit: "transparent aur bhi acha
+// kardo"): a true see-through bar — the sage field and the falling
+// sakura petals show through it, and the strong blur keeps the links
+// legible over the moving petals. Inline style, NOT the glass-strong
+// class: .glass-strong in globals.css is unlayered (alpha .85, so it
+// reads as a solid bar) and would beat any Tailwind bg utility, and the
+// theme overrides re-tint it. Inline wins over all classes, so the glass
+// is identical in every theme and over both backgrounds it sits on (the
+// sage home field #435146 and the dark app pages #080810).
+const NAV_GLASS: CSSProperties = {
+  background: "rgba(25, 22, 45, 0.45)",
+  backdropFilter: "blur(22px) saturate(1.6)",
+  WebkitBackdropFilter: "blur(22px) saturate(1.6)",
+};
+
 export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
@@ -34,7 +49,7 @@ export default function Navbar() {
   // pins to the viewport top; AppChrome offsets page content by the
   // header height (66px) so nothing hides underneath.
   return (
-    <header className="fixed inset-x-0 top-0 z-50 glass-strong border-b border-[#8B5CF6]/30 shadow-[0_8px_30px_rgba(0,0,0,0.45)]">
+    <header data-testid="navbar" style={NAV_GLASS} className="fixed inset-x-0 top-0 z-50 border-b border-white/10 shadow-[0_10px_40px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.08)]">
       <div className="h-[2px] bg-gradient-to-r from-[#8B5CF6] via-[#E040FB] to-[#38BDF8] opacity-70" />
       <div className="mx-auto max-w-[1600px] px-4 md:px-8 h-16 flex items-center justify-between gap-4">
         <Logo />
@@ -107,7 +122,7 @@ export default function Navbar() {
             data-testid="nav-menu-panel"
             className="xl:hidden overflow-hidden"
           >
-            <div className="mx-4 mb-4 rounded-2xl glass p-2 border-t-2 border-t-[#EC4899]/60">
+            <div data-testid="nav-menu-panel-glass" style={NAV_GLASS} className="mx-4 mb-4 rounded-2xl p-2 border-t-2 border-t-[#EC4899]/60 shadow-[0_16px_40px_rgba(0,0,0,0.35)]">
               <div className="flex items-center gap-2 px-3 pt-2 pb-1 text-caption font-black tracking-[0.25em] text-pink">
                 <Flower2 size={13} /> SAKURA MENU
               </div>

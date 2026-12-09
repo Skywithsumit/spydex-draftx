@@ -31,9 +31,17 @@ export type SoundCue =
   | "critical" // layered on special (delta >= 8) rounds
   | "damage" // damage-number impact thud
   | "round" // round-transition sting
-  | "defeat"; // your team lost the battle
+  | "defeat" // your team lost the battle
+  | "welcome" // room lobby opens — soft welcome chime
+  | "join" // a player joined the room — bright join chime
+  | "leave" // a player left / Leave Room — soft down-tone
+  | "copied" // copy invite link / room code — click-pop + ping
+  | "invite" // Invite Friends / Show QR opens — soft whoosh-pop
+  | "start-draft" // START DRAFT — dramatic drum/whoosh build
+  | "error" // gentle error tone
+  | "hover"; // subtle hover tick (very quiet)
 
-export const SOUND_CUES: SoundCue[] = ["pop", "bid", "outbid", "win", "lost", "tick", "click", "clash", "battle-win", "whoosh", "vs-impact", "punch", "slash", "charge", "explosion", "critical", "damage", "round", "defeat"];
+export const SOUND_CUES: SoundCue[] = ["pop", "bid", "outbid", "win", "lost", "tick", "click", "clash", "battle-win", "whoosh", "vs-impact", "punch", "slash", "charge", "explosion", "critical", "damage", "round", "defeat", "welcome", "join", "leave", "copied", "invite", "start-draft", "error", "hover"];
 
 /** Long cues (victory/defeat fanfares) may run up to 2s; every other cue
  * stays ≤ 1.1s total — see the logic tests. */
@@ -97,6 +105,22 @@ export function cueNotes(cue: SoundCue): CueNote[] {
       return [T(392, 0, 0.12, "triangle", 0.6), T(523, 0.11, 0.18, "triangle", 0.6)];
     case "defeat": // sombre descent — your team lost (≤ 2s)
       return [T(330, 0, 0.3, "triangle", 0.6), T(262, 0.3, 0.3, "triangle", 0.6), T(196, 0.6, 0.45, "triangle", 0.6), T(131, 1.05, 0.6, "sine", 0.5)];
+    case "welcome": // soft lobby welcome chime — gentle C–E–G rise
+      return [T(523, 0, 0.16, "sine", 0.5), T(659, 0.12, 0.16, "sine", 0.5), T(784, 0.24, 0.28, "sine", 0.5)];
+    case "join": // bright join chime — a player just arrived
+      return [T(880, 0, 0.09, "triangle", 0.6), T(1175, 0.08, 0.16, "triangle", 0.6), T(1568, 0.16, 0.14, "sine", 0.4)];
+    case "leave": // soft down-tone — a player left
+      return [T(392, 0, 0.14, "sine", 0.5), T(311, 0.13, 0.22, "sine", 0.5)];
+    case "copied": // click-pop + confirmation ping
+      return [T(1200, 0, 0.04, "square", 0.3), T(1600, 0.05, 0.1, "sine", 0.45)];
+    case "invite": // soft whoosh-pop — the invite modal opens
+      return [{ freq: 0, delay: 0, dur: 0.18, type: "sine", vol: 0.35, noise: true }, T(660, 0.05, 0.12, "sine", 0.4), T(880, 0.14, 0.14, "sine", 0.4)];
+    case "start-draft": // dramatic build: rising tones + noise swell + drum thud
+      return [T(220, 0, 0.18, "sawtooth", 0.25), T(330, 0.16, 0.18, "sawtooth", 0.25), T(440, 0.32, 0.18, "sawtooth", 0.3), { freq: 0, delay: 0.45, dur: 0.3, type: "sine", vol: 0.5, noise: true }, T(110, 0.5, 0.3, "sine", 0.9), T(55, 0.55, 0.35, "sine", 0.7)];
+    case "error": // gentle error tone — soft, never harsh
+      return [T(220, 0, 0.14, "sine", 0.45), T(185, 0.13, 0.2, "sine", 0.45)];
+    case "hover": // barely-there hover tick — very quiet on purpose
+      return [T(1500, 0, 0.025, "sine", 0.15)];
   }
 }
 
@@ -247,6 +271,10 @@ export function playCue(cue: SoundCue): void {
     lastPlayedAt.set(cue, now);
     const c = ensureCtx();
     if (!c || !master) return;
+    // Test hook for the E2E suite: counts cues that actually played (past
+    // the sound + unlock gates), so mute compliance is observable headless.
+    (window as unknown as { __sdxCuesPlayed?: number }).__sdxCuesPlayed =
+      (((window as unknown as { __sdxCuesPlayed?: number }).__sdxCuesPlayed) || 0) + 1;
     applySoundVolumes();
     for (const n of cueNotes(cue)) playTone(c, n);
   } catch {

@@ -752,7 +752,7 @@ for (const themeId of ["dads", "moms"]) {
 // Sound cues (pure mapping — no AudioContext in Node)
 import { cueNotes, cueForLotResult, shouldTick, SOUND_CUES } from "../src/lib/sound";
 {
-  check("sound: all 19 cues have notes", SOUND_CUES.length === 19 && SOUND_CUES.every((c) => cueNotes(c).length > 0));
+  check("sound: all 27 cues have notes", SOUND_CUES.length === 27 && SOUND_CUES.every((c) => cueNotes(c).length > 0));
   check("sound: every cue note is short (<= 1.1s total, battle-win/defeat <= 2s)", SOUND_CUES.every((c) => {
     const bound = c === "battle-win" || c === "defeat" ? 2.0 : 1.1;
     return Math.max(...cueNotes(c).map((n) => n.delay + n.dur)) <= bound;
@@ -779,6 +779,26 @@ import { cueNotes, cueForLotResult, shouldTick, SOUND_CUES } from "../src/lib/so
   check("sound: unsold lot (no winner) is silent", cueForLotResult(null, "u1") === null);
   check("sound: no local player (guest view) is silent", cueForLotResult("u1", null) === null);
   check("sound: ticks only in the last 5s", shouldTick(5) && shouldTick(1) && !shouldTick(6) && !shouldTick(0) && !shouldTick(20));
+  // Lobby cues (room page): welcome rises gently, join is bright and
+  // higher than leave, leave descends, start-draft builds then thuds,
+  // hover is a single very quiet tick, copied/error stay short.
+  check("sound: lobby welcome rises, join outshines leave", (() => {
+    const w = cueNotes("welcome").filter((n) => !n.noise);
+    const j = cueNotes("join").filter((n) => !n.noise);
+    const l = cueNotes("leave").filter((n) => !n.noise);
+    return w[0].freq < w[w.length - 1].freq && j[j.length - 1].freq > l[0].freq && l[0].freq > l[l.length - 1].freq;
+  })());
+  check("sound: start-draft builds (rising tones + noise swell + low thud)", (() => {
+    const s = cueNotes("start-draft");
+    const tones = s.filter((n) => !n.noise);
+    return Math.max(...tones.map((n) => n.freq)) > tones[0].freq && s.some((n) => n.noise && n.dur >= 0.25) && s.some((n) => !n.noise && n.freq <= 110);
+  })());
+  check("sound: hover is one quiet tick, copied + error are short", cueNotes("hover").length === 1 && cueNotes("hover")[0].vol <= 0.2 && Math.max(...cueNotes("copied").map((n) => n.delay + n.dur)) <= 0.3 && Math.max(...cueNotes("error").map((n) => n.delay + n.dur)) <= 0.5);
+  check("sound: invite has a soft noise whoosh + rising tones", (() => {
+    const iv = cueNotes("invite");
+    const tones = iv.filter((n) => !n.noise);
+    return iv.some((n) => n.noise) && tones[0].freq < tones[tones.length - 1].freq;
+  })());
 }
 
 // Battle presentation helpers (pure — read simulator output, never recompute it)

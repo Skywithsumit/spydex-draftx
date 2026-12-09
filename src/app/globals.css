@@ -141,10 +141,11 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #8b5cf6; outline-
 .hero-drift { animation: hero-drift 18s ease-in-out infinite; }
 .hero-drift-slow { animation: hero-drift 26s ease-in-out infinite reverse; }
 
-/* Sakura branch sway: a breath of wind on the corner branches. Collapsed
+/* Sakura branch sway: a slow breeze on the corner branches — Sumit's
+   spec (2026-12-09): 4s infinite ease-in-out, ±1.5deg rotation. Collapsed
    by the reduced-motion / reduce-effects rules, like all other motion. */
-@keyframes sakura-branch-sway { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(0.7deg); } }
-.sakura-branch-sway { animation: sakura-branch-sway 9s ease-in-out infinite; }
+@keyframes sakura-branch-sway { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }
+.sakura-branch-sway { animation: sakura-branch-sway 4s ease-in-out infinite; }
 /* Homepage sage-background branches: the breeze sway from Sumit's spec —
    rotate -1.5deg <-> 1.5deg, slow, infinite ease-in-out. Collapsed by the
    reduced-motion / reduce-effects rules above, like all other motion. */

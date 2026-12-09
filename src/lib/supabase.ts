@@ -289,6 +289,30 @@ export async function rpcCompleteBattle(battleId: string, winner: "A" | "B", aPo
   return { ok: true };
 }
 
+// ---------- Daily Missions (Supabase mode, migration 0023 — LIVE) ----------
+
+/** Claim one completed daily mission. The server RPC recomputes progress
+ * from the DB and pays XP exactly once (mission_claims PK is the token);
+ * the client only names the mission and the local date key. XP is never
+ * awarded from the browser. Returns the XP paid on success. */
+export async function rpcClaimMission(missionId: string, dateKey: string): Promise<RpcResult<{ xp?: number }>> {
+  const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
+  const { data, error } = await sb.rpc("claim_mission", { p_mission_id: missionId, p_date: dateKey });
+  if (error) return { ok: false, error: rpcError(error) };
+  const d = data as { ok?: boolean; error?: string; xp?: number } | null;
+  if (!d || d.ok !== true) return { ok: false, error: d?.error || "rpc-failed" };
+  return { ok: true, data: d };
+}
+
+/** Mission ids already claimed by the caller on one date (own rows only,
+ * per the mission_claims read-own policy). Empty when nothing claimed. */
+export async function fetchClaimedMissions(dateKey: string): Promise<string[]> {
+  const sb = getSupabase(); if (!sb) return [];
+  const { data, error } = await sb.from("mission_claims").select("mission_id").eq("claim_date", dateKey);
+  if (error || !data) return [];
+  return (data as { mission_id: string }[]).map((r) => r.mission_id);
+}
+
 // ---------- Character Auction (Supabase mode, migration 0009) ----------
 
 /** Fetch the auction state row for a room (null = no auction started).

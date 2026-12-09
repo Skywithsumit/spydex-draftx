@@ -1,9 +1,10 @@
-// E2E for the sakura branch + falling-leaves work — drives the real
+// E2E for the sakura branch + falling-petals work — drives the real
 // production build on port 3103 in a headless browser (fresh profile):
-//   branches in both corners (homepage + another route), leaves falling
-//   (canvas animates, branch-origin petals), CTAs still clickable,
-//   petals/reduce-effects toggles hide branches + leaves, reduced motion
-//   keeps branches as a still frame, 0 overflow, 0 console errors.
+//   branches in both corners (homepage + another route), 15 soft petals
+//   drifting slowly down-left (canvas animates, 12–16s falls), CTAs still
+//   clickable, petals/reduce-effects toggles hide branches + petals,
+//   reduced motion keeps branches as a still frame, 0 overflow,
+//   0 console errors.
 //   Records an 8 s homepage video + desktop/mobile screenshots.
 // Run: npm run build && npm start -- -p 3103, then: node scripts/e2e-branch.mjs
 import { chromium } from "playwright-core";
@@ -53,31 +54,43 @@ check("bottom-left branch hugs bottom-left corner", corners[1] && corners[1].x <
 const pe = await page.evaluate(() => [...document.querySelectorAll('[data-testid="sakura-branch"]')].every((el) => getComputedStyle(el).pointerEvents === "none"));
 check("branches are pointer-events none", pe);
 // Hero CTA still clickable: element at the Play Online card centre is the link itself.
+// NOTE: select the tile by data-mode-tile, NOT a[href="/create"] — the
+// navbar's "Draft" link is also /create and comes first in DOM order, and
+// it is hidden (0x0 rect) below the xl breakpoint, so the bare selector
+// samples a dead point on mobile. (Latent since the landing removal put
+// the Navbar on "/"; the petal redesign only exposed it by re-running
+// this suite.) Scroll the tile into view first — on desktop it can sit
+// below the fold, and elementFromPoint returns null off-viewport — and
+// wait out the hero entrance so the rect is final.
+await page.locator('[data-mode-tile="play-online"]').scrollIntoViewIfNeeded();
+await page.waitForTimeout(1200);
 const ctaOk = await page.evaluate(() => {
-  const link = document.querySelector('a[href="/create"]');
+  const link = document.querySelector('[data-mode-tile="play-online"]');
   if (!link) return false;
   const r = link.getBoundingClientRect();
   const el = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
   return !!el && (el === link || link.contains(el));
 });
 check("hero Play Online card clickable (not covered)", ctaOk);
-// Leaves/petals visibly falling: canvas pixels change over 1.2 s.
+// Petals visibly drifting: canvas pixels change over 1.2 s.
 const shot1 = await canvasShot(page);
 await sleep(1200);
 const shot2 = await canvasShot(page);
-check("canvas animates (leaves falling)", shot1 !== "" && shot1 !== shot2);
-// Branch-origin petals: some petals spawn inside the corner branch zones.
-const zoneInfo = await page.evaluate(() => {
+check("canvas animates (petals drifting)", shot1 !== "" && shot1 !== shot2);
+// New spec (2026-12-09): exactly 15 soft pastel petals, 12–16s slow
+// falls, opacity 0.5–0.85 — read off the live canvas attributes.
+const petalSpec = await page.evaluate(() => {
   const c = document.querySelector("canvas");
   if (!c) return null;
-  // Sample the top-right corner region: count non-transparent pixels there.
-  const ctx = c.getContext("2d");
-  const d = ctx.getImageData(c.width - 200, 0, 200, 140).data;
-  let n = 0;
-  for (let i = 3; i < d.length; i += 4) if (d[i] > 20) n++;
-  return n;
+  return {
+    count: c.getAttribute("data-petal-count"),
+    durations: JSON.parse(c.getAttribute("data-petal-durations") || "[]"),
+    opacities: JSON.parse(c.getAttribute("data-petal-opacities") || "[]"),
+  };
 });
-check("pixels present in top-right branch zone", (zoneInfo || 0) > 0, `opaque px=${zoneInfo}`);
+check("petals: exactly 15 soft petals", petalSpec?.count === "15", `count=${petalSpec?.count}`);
+check("petals: fall durations 12–16s", Array.isArray(petalSpec?.durations) && petalSpec.durations.length === 15 && petalSpec.durations.every((d) => d >= 12 && d <= 16), JSON.stringify(petalSpec?.durations));
+check("petals: opacity 0.5–0.85", Array.isArray(petalSpec?.opacities) && petalSpec.opacities.length === 15 && petalSpec.opacities.every((o) => o >= 0.5 && o <= 0.85), JSON.stringify(petalSpec?.opacities));
 await page.screenshot({ path: `${SHOTS}/01-desktop.png` });
 
 // --- Branch on another route (collection): persists across screens ---
@@ -98,8 +111,10 @@ const mshot1 = await canvasShot(mp);
 await sleep(1200);
 const mshot2 = await canvasShot(mp);
 check("mobile: canvas animates", mshot1 !== "" && mshot1 !== mshot2);
+await mp.locator('[data-mode-tile="play-online"]').scrollIntoViewIfNeeded();
+await mp.waitForTimeout(1200);
 const mCtaOk = await mp.evaluate(() => {
-  const link = document.querySelector('a[href="/create"]');
+  const link = document.querySelector('[data-mode-tile="play-online"]');
   if (!link) return false;
   const r = link.getBoundingClientRect();
   const el = document.elementFromPoint(r.x + r.width / 2, r.y + Math.min(r.height - 4, 40));
@@ -108,19 +123,26 @@ const mCtaOk = await mp.evaluate(() => {
 check("mobile: hero Play Online clickable", mCtaOk);
 await mp.screenshot({ path: `${SHOTS}/02-mobile.png` });
 
-// --- Toggles: petals off hides branches + leaves ---
+// --- Toggles: petals off hides branches + petals ---
 await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
 await page.evaluate(() => localStorage.setItem("sdx-petals", "false"));
 await page.reload({ waitUntil: "networkidle" });
+// Hydration gate: the SSR shell renders branches + canvas (server
+// snapshot says petals on); only after hydration does the client pref
+// remove them. Counting immediately after reload races hydration (and
+// loses under CPU contention), so wait for the removal to land.
+await page.waitForFunction(() => document.querySelectorAll('[data-testid="sakura-branch"]').length === 0, null, { timeout: 20000 });
 check("petals off: branches gone", (await page.locator('[data-testid="sakura-branch"]').count()) === 0);
 check("petals off: canvas gone", (await page.locator("canvas").count()) === 0);
 await page.evaluate(() => localStorage.setItem("sdx-petals", "true"));
 await page.reload({ waitUntil: "networkidle" });
+await page.waitForFunction(() => document.querySelectorAll('[data-testid="sakura-branch"]').length === 2, null, { timeout: 20000 });
 check("petals back on: branches return", (await page.locator('[data-testid="sakura-branch"]').count()) === 2);
 
-// --- Reduce effects hides branches + leaves ---
+// --- Reduce effects hides branches + petals ---
 await page.evaluate(() => localStorage.setItem("sdx-reduce-effects", "true"));
 await page.reload({ waitUntil: "networkidle" });
+await page.waitForFunction(() => document.querySelectorAll('[data-testid="sakura-branch"]').length === 0, null, { timeout: 20000 });
 check("reduce-effects: branches gone", (await page.locator('[data-testid="sakura-branch"]').count()) === 0);
 check("reduce-effects: canvas gone", (await page.locator("canvas").count()) === 0);
 await page.evaluate(() => localStorage.removeItem("sdx-reduce-effects"));

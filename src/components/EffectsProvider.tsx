@@ -2,8 +2,9 @@
 // attributes on <html>, framer-motion reduced-motion, and the sakura petals.
 //
 // ONE global sakura layer lives here, on every route including "/" —
-// SakuraRain (falling petals + sparkles, ~1.5x fall speed) + SakuraBranch
-// (corner branches, top-right + bottom-left), both pointer-events-none at
+// SakuraRain (15 soft pastel pink petals, 12–16s slow falls with sine
+// wobble + 3D tumble, per Sumit's 2026-12-09 spec) + SakuraBranch
+// (corner branches swaying 4s, ±1.5deg), both pointer-events-none at
 // z-[1]: above page backgrounds and hero art, below the navbar (z-50),
 // menus (z-60/70) and modals (z-90/100). The theme is visible the moment
 // you enter the site, on every page.

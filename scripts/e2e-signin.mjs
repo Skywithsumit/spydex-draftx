@@ -3,11 +3,14 @@
 //   node scripts/e2e-signin.mjs                                              (another)
 //   mv .env.local.keep .env.local && npm run build   (restore Supabase mode)
 // Verifies, in a real browser: navbar "Log in" opens the SIGN IN OR SIGN UP
-// modal with all four methods; Google/Apple in local mode show the honest
-// "needs Supabase" error (no fake success); the modal's email form expands
-// and logs in; /login shows the email form open by default; /terms,
-// /privacy and /auth/callback load; the footer shows "Made by Spydex" and
-// the spydexdraftx@gmail.com mailto link.
+// modal with all four methods; the modal backdrop is transparent (home
+// visible behind it) and its Back button closes it smoothly back to home;
+// Google/Apple in local mode show the honest "needs Supabase" error (no
+// fake success); the modal's email form expands and logs in; /login shows
+// the email form open by default; /login and /signup both have a
+// "Back to home" link that returns to /; /terms, /privacy and
+// /auth/callback load; the footer shows "Made by Spydex" and the
+// spydexdraftx@gmail.com mailto link.
 //
 // NOTE (landing removal 2026-12-09): "/" is the homepage directly — the
 // navbar + full footer live on every route now. The footer checks below
@@ -95,6 +98,19 @@ check("login page shows LOG IN button", await page.isVisible('main form button:h
 check("login page has Google + Apple buttons", (await page.textContent("body"))?.includes("Continue with Google") && (await page.textContent("body"))?.includes("Continue with Apple"));
 await page.screenshot({ path: path.join(OUT, "12-login-page.png") });
 
+// 6b. /login + /signup "Back to home" returns to the homepage.
+check("login page has Back to home", (await page.getByRole("link", { name: "Back to home" }).count()) === 1);
+await page.getByRole("link", { name: "Back to home" }).click();
+await page.waitForURL(`${BASE}/`, { timeout: 8000 });
+check("login Back to home -> /", page.url() === BASE + "/");
+check("home after login Back shows FullHome", (await page.getByRole("heading", { name: "Choose Your Battle" }).count()) === 1);
+await page.goto(`${BASE}/signup`, { waitUntil: "networkidle" });
+check("signup page has Back to home", (await page.getByRole("link", { name: "Back to home" }).count()) === 1);
+await page.getByRole("link", { name: "Back to home" }).click();
+await page.waitForURL(`${BASE}/`, { timeout: 8000 });
+check("signup Back to home -> /", page.url() === BASE + "/");
+await page.screenshot({ path: path.join(OUT, "12b-home-after-signup-back.png") });
+
 // 7. Terms / Privacy / callback pages load
 for (const [p, needle] of [["/terms", "Terms of Use"], ["/privacy", "Privacy Policy"], ["/auth/callback", "Signing you in"]]) {
   const res = await page.goto(`${BASE}${p}`, { waitUntil: "networkidle" });
@@ -109,6 +125,32 @@ check("no horizontal overflow (desktop)", overflow === 0, overflow + "px");
 // Play Online tile and verify it renders without overflow.
 const mob = await browser.newPage({ viewport: { width: 390, height: 844 } });
 await mob.goto(BASE, { waitUntil: "networkidle" });
+await mob.locator('[data-mode-tile="play-online"]').click();
+await mob.waitForSelector('[role="dialog"]', { timeout: 10000 });
+// Back button: present, and closes the modal smoothly back to home.
+check("mobile modal: Back button present", (await mob.getByRole("button", { name: "Back to home", exact: true }).count()) === 1);
+const mobAlpha = await mob.evaluate(() => {
+  const el = document.querySelector('[aria-label="Close sign-in"]');
+  if (!el) return null;
+  const bg = getComputedStyle(el).backgroundColor;
+  // Chrome resolves Tailwind v4's color-mix to oklab slash-alpha
+  // ("oklab(0 0 0 / 0.2)") — parse that first, then a color-mix
+  // percentage, then rgba (see backdropAlpha in e2e-login-on-play).
+  const slash = bg.match(/\/\s*([\d.]+)\s*\)/);
+  if (slash) return parseFloat(slash[1]);
+  const pct = bg.match(/([\d.]+)%/);
+  if (pct) return parseFloat(pct[1]) / 100;
+  const m = bg.match(/rgba?\(([^)]+)\)/);
+  if (!m) return null;
+  const parts = m[1].split(",").map((s) => parseFloat(s));
+  return parts.length === 4 ? parts[3] : 1;
+});
+check("mobile modal: backdrop is transparent (home visible behind it)", mobAlpha !== null && mobAlpha <= 0.3, `alpha ${mobAlpha}`);
+await mob.getByRole("button", { name: "Back to home", exact: true }).click();
+await mob.waitForTimeout(500);
+check("mobile modal: Back closes it smoothly", (await mob.getByRole("dialog", { name: "Sign in or sign up" }).count()) === 0);
+check("mobile: home visible again after Back", (await mob.getByRole("heading", { name: "Choose Your Battle" }).count()) === 1);
+// Reopen for the overflow + screenshot checks below.
 await mob.locator('[data-mode-tile="play-online"]').click();
 await mob.waitForSelector('[role="dialog"]', { timeout: 10000 });
 const mobOverflow = await mob.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

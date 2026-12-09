@@ -157,8 +157,8 @@ for (const vp of [{ width: 1440, height: 900, tag: "desktop" }, { width: 390, he
   await page.goto(`${BASE}/room/JOIN01`, { waitUntil: "networkidle" });
   await page.getByText("Players (2/2)").waitFor({ timeout: 10000 });
   const body = (await page.textContent("body")) || "";
-  check(`${vp.tag}: presence count matches listed players (2 online, 2/2)`, body.includes("2 online") && !body.includes("1 online"), body.match(/\d online/)?.[0] || "no online count");
-  check(`${vp.tag}: both players carry the online chip`, body.includes("DemoDrafter (Host) · online") && body.includes("FriendPlayer · online"));
+  check(`${vp.tag}: presence count matches listed players (2 online, 2/2)`, body.includes("2 Online") && !body.includes("1 Online"), body.match(/\d Online/)?.[0] || "no online count");
+  check(`${vp.tag}: both players carry the online chip`, body.includes("DemoDrafter") && body.includes("(Host)") && body.includes("FriendPlayer") && (body.match(/Online/g) || []).length >= 3); // live bar + one ● Online per player card
   await page.screenshot({ path: path.join(OUT, `room-presence-${vp.tag}.png`), fullPage: true });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   check(`${vp.tag}: no horizontal overflow on the room page`, overflow === 0, `${overflow}px`);

@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { z } from "zod";
 import { getUsers, saveUsers, setSession, uid, AVATAR_COLORS, clearGuestSession } from "@/lib/store";
 import { getBackendMode, signUpWithSupabase, friendlyAuthError } from "@/lib/supabase";
@@ -65,6 +66,9 @@ export default function SignupPage() {
   }
   return (
     <div className="mx-auto max-w-2xl px-4 py-16">
+      <Link href="/" aria-label="Back to home" className="mb-6 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-bold text-muted transition hover:bg-white/10 hover:text-white">
+        <ArrowLeft size={16} /> Back to home
+      </Link>
       <h1 className="text-3xl font-black">Create your <span className="gradient-text">account</span></h1>
       <p className="text-muted mt-2 text-sm">
         {mode === "supabase"

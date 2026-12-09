@@ -4,9 +4,9 @@ import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { Copy, Check, Play, Pause, Swords, Bot, Search, Users, Gavel, Timer, Crown, Coins, Star, Radio, Sparkles, Sword, Zap, Shield, Flame, Volume2, VolumeX, Share2 } from "lucide-react";
-import { AnimatePresence, motion } from "framer-motion";
-import { getRoom, getSession, upsertRoom, saveBattles, getBattles, statsForUser, detectLevelUp, allCharacters, useBrowserValue, refreshStore, type Room, type User } from "@/lib/store";
+import { Copy, Check, Play, Pause, Swords, Bot, Search, Users, Gavel, Timer, Crown, Coins, Star, Radio, Sparkles, Sword, Zap, Shield, Flame, Volume2, VolumeX, Share2, ArrowLeft, Layers, LogOut, Plus, QrCode, Settings, Info, X } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion, type Variants } from "framer-motion";
+import { getRoom, getRooms, saveRooms, getSession, upsertRoom, saveBattles, getBattles, statsForUser, detectLevelUp, allCharacters, useBrowserValue, refreshStore, AVATAR_COLORS, initials, type Room, type User } from "@/lib/store";
 import { useAuth, playAsGuest } from "@/lib/auth";
 import { fetchRoomByCode, dbRoomToRoom, updateRoomInDb, getSupabase, rpcMakeDraftPick, rpcCreateBattle, rpcRecordBattleRounds, rpcCompleteBattle, fetchAuctionState, rpcStartAuction, rpcPlaceAuctionBid, rpcCloseAuctionLot, fetchServerNowMs, fetchPlayerXp, type DbRoomRow, type DbRoomPlayerRow, type DbPickRow } from "@/lib/supabase";
 import { subscribeToRoom, trackRoomPresence } from "@/lib/realtime";
@@ -21,6 +21,9 @@ import LevelUpModal from "@/components/LevelUpModal";
 import YouGotModal from "@/components/YouGotModal";
 import SoldStamp from "@/components/SoldStamp";
 import InviteFriendsModal from "@/components/qr/InviteFriendsModal";
+import LobbyFooter from "./LobbyFooter";
+import UserAvatar from "@/components/UserAvatar";
+import Logo from "@/components/Logo";
 import AnimatedNumber from "@/components/AnimatedNumber";
 import { usePreferences, setSound } from "@/lib/preferences";
 import { playCue, unlockAudio, cueForLotResult, shouldTick } from "@/lib/sound";
@@ -72,6 +75,12 @@ function abilityIcon(a: string) {
   return <Sparkles size={11} />;
 }
 
+/** Lobby entrance stagger — hero, title, pills, live bar, players, actions
+ * cascade in. Every motion.div that uses these checks `reduce` first, so
+ * reduced-motion renders the final frame with no animation. */
+const lobbyContainer: Variants = { hidden: {}, show: { transition: { staggerChildren: 0.09, delayChildren: 0.05 } } };
+const lobbyItem: Variants = { hidden: { opacity: 0, y: 18 }, show: { opacity: 1, y: 0, transition: { duration: 0.5, ease: "easeOut" } } };
+
 export default function RoomPage() {
   const params = useParams(); const code = String(params.code || "");
   const router = useRouter();
@@ -87,7 +96,13 @@ export default function RoomPage() {
   const [sbAuction, setSbAuction] = useState<AuctionState | null>(null);
   const sbPlayerIdsRef = useRef<string[]>([]);
   const [copied, setCopied] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
+  // Supplied-lobby modals: read-only room settings, and the Leave Room
+  // confirm (the supplied demo left immediately; the app confirms first).
+  const [showSettings, setShowSettings] = useState(false);
+  const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
   const [search, setSearch] = useState("");
   const [universe, setUniverse] = useState("all");
   const [error, setError] = useState("");
@@ -119,6 +134,9 @@ export default function RoomPage() {
   const auctionClosingRef = useRef(false);
   // Auction animation + sound state (presentation only — rules untouched).
   const prefs = usePreferences();
+  // Reduced motion: OS preference or the Settings "Reduce effects" toggle.
+  const reduceMotion = useReducedMotion();
+  const reduce = reduceMotion || prefs.reduce;
   const [celebration, setCelebration] = useState<{ kind: "you-got" | "sold"; characterId: string; amount: number; winnerName?: string; lotIndex: number } | null>(null);
   // Defect 8: SoldStamp / YouGotModal auto-dismiss on a timer keyed by
   // their onClose prop — an inline arrow is a new function every render,
@@ -430,6 +448,39 @@ export default function RoomPage() {
   // START AUCTION / BID clicks are gestures, so sound is live by the time
   // the first lot pops. Nothing auto-plays on page load.
   useEffect(() => { unlockAudio(); }, []);
+  // ---------- Lobby sounds (all via playCue — gated by the sound setting
+  // and the gesture unlock, so nothing ever plays before interaction or
+  // while muted; playCue no-ops silently in both cases) ----------
+  // Welcome chime the first time the lobby renders (once per mount).
+  const welcomedRef = useRef(false);
+  useEffect(() => {
+    if (welcomedRef.current || !room) return;
+    const isLobbyNow = room.mode === "auction" ? !auction : (!room.draft || room.draft.status === "lobby");
+    if (!isLobbyNow) return;
+    welcomedRef.current = true;
+    playCue("welcome");
+  }, [room, auction]);
+  // Join / leave chimes: the player list gains or loses an id after the
+  // first sighting (the first sighting is the baseline — the host already
+  // there must not chime). The poll re-reads the room every 1.5s, but ids
+  // only change on a real join/leave, so this never re-fires spuriously.
+  const prevPlayerIdsRef = useRef<string[] | null>(null);
+  useEffect(() => {
+    const ids = (room?.players || []).map((p) => p.id);
+    const prev = prevPlayerIdsRef.current;
+    if (prev === null || prev.length === 0) { prevPlayerIdsRef.current = ids; return; }
+    const joined = ids.filter((id) => !prev.includes(id));
+    const left = prev.filter((id) => !ids.includes(id));
+    prevPlayerIdsRef.current = ids;
+    if (joined.length > 0) playCue("join");
+    else if (left.length > 0) playCue("leave");
+  }, [room?.players]);
+  // Gentle error tone whenever a new error message appears.
+  const prevErrorRef = useRef("");
+  useEffect(() => {
+    if (error && error !== prevErrorRef.current) playCue("error");
+    prevErrorRef.current = error;
+  }, [error]);
   // Lot reveal pop: a new lot starts (keyed on the lot, not the auction object).
   useEffect(() => {
     if (auction?.status === "running" && auction.current) playCue("pop");
@@ -528,9 +579,25 @@ export default function RoomPage() {
     const words = room.name.split(" ");
     const last = words[words.length - 1];
     if (last !== "Battle" || words.length < 2) return room.name;
-    return <>{words.slice(0, -1).join(" ")} <span className="gradient-text">{last}</span></>;
+    return <>{words.slice(0, -1).join(" ")} <span className="gradient-text-pink">{last}</span></>;
+  })();
+  // Same title for the supplied lobby h1, but with the last word in the
+  // supplied design's Georgia-serif <em> (the .sdx-h1 em rule styles it).
+  const roomTitleSdx = (() => {
+    if (!room) return null;
+    const words = room.name.split(" ");
+    const last = words[words.length - 1];
+    if (last !== "Battle" || words.length < 2) return room.name;
+    return <>{words.slice(0, -1).join(" ")} <em>{last}</em></>;
   })();
   const myAuctionWins = user && auction ? winsOf(auction, user.id) : [];
+  /** Mode pill label for the lobby hero (same labels as the old header). */
+  const modeLabel = room.mode === "draft" ? "Anime Power Draft" : room.mode === "budget" ? "$20 Draft Challenge" : room.mode === "1v1" ? "1v1 Character Battle" : room.mode === "team" ? "Team vs Team" : "Character Auction";
+  /** Universe chips for the bottom action row: a representative set (up to
+   * 6) for Multiverse rooms, the single universe's chip otherwise. The
+   * app's universes carry only id/name/color/tagline, so chips use the
+   * real color + initials — never the reference's copyrighted emblems. */
+  const universeChips = room.universe === "all" ? UNIVERSES.slice(0, 6) : UNIVERSES.filter((u) => u.id === room.universe);
   const myAuctionBalance = user && auction ? balanceOf(auction, user.id) : 0;
   const auctionMin = auction ? minBid(auction) : 0;
   const auctionOpponent = room?.players.find((p) => p.id !== user?.id);
@@ -806,9 +873,54 @@ export default function RoomPage() {
     return { chars, avg: teamAverage(chars.map((c) => c.stats)), power: Math.round(chars.reduce((a, c) => a + overallRating(c.stats), 0) * 10) / 10, synergy: teamSynergy(chars.map((c) => c.universe), chars.map((c) => c.abilities)), cost: chars.reduce((a, c) => a + (c.price || 0), 0) };
   };
 
-  const copyLink = async () => { try { await navigator.clipboard.writeText(`${window.location.origin}/room/${room.code}`); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { setCopied(false); } };
+  const copyLink = async () => { try { await navigator.clipboard.writeText(`${window.location.origin}/room/${room.code}`); setCopied(true); playCue("copied"); setTimeout(() => setCopied(false), 2000); } catch { setCopied(false); } };
+  /** Copy just the room code (the hero pill's copy button). */
+  const copyCode = async () => { try { await navigator.clipboard.writeText(room.code); setCopiedCode(true); playCue("copied"); setTimeout(() => setCopiedCode(false), 2000); } catch { setCopiedCode(false); } };
+  /** Open the invite modal (QR + Copy Link + Download QR) with its sound. */
+  const openInvite = () => { playCue("invite"); setShowInvite(true); };
+  /** Barely-there hover tick for the lobby's primary buttons. */
+  const hoverTick = () => playCue("hover");
+  /** Deterministic avatar colour for a player id (initials avatars). */
+  const avatarColorFor = (id: string) => {
+    let h = 0;
+    for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+    return AVATAR_COLORS[h % AVATAR_COLORS.length];
+  };
+  /** Leave Room — real in both modes, then home. Never silently nothing.
+   * Local: remove the leaver from the room's player list (host transfers
+   * to the next remaining player); the last player out deletes the room.
+   * Supabase: delete the caller's own room_players row — RLS policy
+   * "leave room" (0001) permits `delete ... using (auth.uid() = user_id)`,
+   * so this works for signed-in and anonymous (guest) users. There is no
+   * server-side host transfer (no leave_room RPC): if the host leaves,
+   * the rooms row keeps the departed host_id, so the remaining players
+   * cannot start until a host-transfer RPC exists — rejoining by code
+   * still works, like the Role Draft rooms. A failed delete still goes
+   * home (the member row stays and rejoin works). */
+  const leaveRoom = async () => {
+    if (leaving) return;
+    setLeaving(true);
+    playCue("leave");
+    if (!user) { router.push("/"); return; }
+    if (mode === "supabase") {
+      const sb = getSupabase();
+      if (sb) {
+        try { await sb.from("room_players").delete().eq("room_code", room.code).eq("user_id", user.id); } catch { /* still go home — rejoin by code keeps working */ }
+      }
+      router.push("/");
+      return;
+    }
+    const r = getRoom(code);
+    if (r) {
+      const remaining = r.players.filter((p) => p.id !== user.id);
+      if (remaining.length === 0) saveRooms(getRooms().filter((x) => x.code !== r.code));
+      else upsertRoom({ ...r, players: remaining, hostId: r.hostId === user.id ? remaining[0].id : r.hostId });
+    }
+    router.push("/");
+  };
 
   return (
+    <>
     <div className="relative mx-auto max-w-7xl px-4 py-10">
       {/* Ambient pink/purple grading, like the reference: soft glows behind the content. */}
       <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -820,7 +932,7 @@ export default function RoomPage() {
       {/* Auction rooms: the current lot character's artwork is the page hero
           (dashboard banner art while in the lobby) — title on the left, the
           character large on the right, like the reference design. */}
-      {room.mode === "auction" ? (
+      {room.mode === "auction" && !inLobby ? (
         <div className="relative rounded-3xl overflow-hidden border border-white/10 bg-[#151522]">
           {/* Atmospheric sparkles over the hero art. */}
           <div aria-hidden className="pointer-events-none absolute inset-0 z-10">
@@ -833,7 +945,7 @@ export default function RoomPage() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <h1 className="gaming-title text-3xl sm:text-4xl">{roomTitle}</h1>
                 <button onClick={copyLink} className="glass rounded-lg px-4 py-2.5 text-sm font-bold flex items-center gap-2 shrink-0">{copied ? <Check size={16} className="text-green-400" /> : <Copy size={16} />} {copied ? "Copied!" : "Copy invite link"}</button>
-                <button onClick={() => setShowInvite(true)} className="glass rounded-lg px-4 py-2.5 text-sm font-bold flex items-center gap-2 shrink-0"><Share2 size={16} /> Invite Friends</button>
+                <button onClick={openInvite} className="glass rounded-lg px-4 py-2.5 text-sm font-bold flex items-center gap-2 shrink-0"><Share2 size={16} /> Invite Friends</button>
               </div>
               <p className="text-muted text-sm mt-2">Room code <span className="font-mono font-bold text-white tracking-widest">{room.code}</span> · Character Auction · {room.universe === "all" ? "Multiverse" : universeName(room.universe)} · Team size {room.teamSize} · {room.timerSec}s turns</p>
               <p className="text-xs text-gold mt-1 flex items-center gap-1"><Coins size={12} /> Starting balance ${auctionStartBalance} per player</p>
@@ -848,47 +960,294 @@ export default function RoomPage() {
             </div>
           </div>
         </div>
+      ) : inLobby ? (
+        /* Battle Lobby UI — the supplied vanilla design, ported and scoped
+           under .sdx-lobby (spydex-lobby.css): its own topbar (the global
+           Navbar is hidden on /room/*, so this is the sole header), the
+           red-moon hero with flanking roster portraits, the Players panel
+           with invite slots, and the bottom action row. Every control is
+           wired to the real room/backend — no sample data, no demo note.
+           The draft board / auction lot / battle sections below are
+           untouched. */
+        <div className="sdx-lobby">
+          <motion.div variants={lobbyContainer} initial={reduce ? false : "hidden"} animate="show" className="lobby-shell">
+            {/* Topbar: back home, brand, share, settings, leave. Back
+                goes home (the app's behaviour — the supplied demo maps
+                back to leave). */}
+            <motion.div variants={lobbyItem} className="topbar">
+              <div className="brand-group">
+                <button type="button" className="icon-button" onClick={() => { playCue("click"); router.push("/"); }} aria-label="Back to home"><ArrowLeft className="sdx-ic" /></button>
+                <div className="brand"><Logo compact /></div>
+              </div>
+              <div className="header-actions">
+                <button type="button" className="icon-button" onClick={() => void copyLink()} aria-label="Share invite link" title="Copy invite link">{copied ? <Check className="sdx-ic" /> : <Share2 className="sdx-ic" />}</button>
+                <button type="button" className="icon-button" onClick={() => { playCue("click"); setShowSettings(true); }} aria-label="Room settings" title="Room settings"><Settings className="sdx-ic" /></button>
+                <button type="button" className="leave-button button" onClick={() => { playCue("click"); setShowLeaveConfirm(true); }} disabled={leaving} onMouseEnter={hoverTick}><LogOut className="sdx-ic" /> Leave Room</button>
+              </div>
+            </motion.div>
+            {/* Hero: the original red-moon + pagoda art is the .hero
+                background (the supplied moon-castle strip is not copied
+                — the moon is in this crop); flanking roster portraits in
+                the supplied band-crop composition, masked at the inner
+                edge by the scoped CSS. */}
+            <div className="hero">
+              <motion.div aria-hidden animate={reduce ? undefined : { y: [0, -8, 0] }} transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }} className="hero-art hero-left">
+                <Image src="/characters/sasuke-rinnegan.jpg" alt="" fill className="object-cover object-top" sizes="400px" />
+              </motion.div>
+              <motion.div aria-hidden animate={reduce ? undefined : { y: [0, -8, 0] }} transition={{ duration: 6, repeat: Infinity, ease: "easeInOut", delay: 0.8 }} className="hero-art hero-right">
+                <Image src="/characters/naruto-kcm.jpg" alt="" fill className="object-cover object-top" sizes="400px" />
+              </motion.div>
+              <motion.div variants={lobbyItem} className="hero-content">
+                <div className="crown-mark"><span /><Crown className="sdx-ic" fill="currentColor" /><span /></div>
+                <h1 className="sdx-h1">{roomTitleSdx}</h1>
+                <div className="code-row">
+                  <span className="flourish" aria-hidden>✦</span>
+                  <button type="button" className="room-code" onClick={() => void copyCode()} aria-label="Copy room code" title="Copy room code"><span>Room Code:</span> <strong>{room.code}</strong>{copiedCode ? <Check className="sdx-ic" /> : <Copy className="sdx-ic" />}</button>
+                  <span className="flourish" aria-hidden>✦</span>
+                </div>
+                <div className="match-meta">
+                  <span><Zap className="sdx-ic" /> {modeLabel}</span>
+                  <span><Layers className="sdx-ic" /> {room.universe === "all" ? "Multiverse" : universeName(room.universe)}</span>
+                  <span><Users className="sdx-ic" /> Team Size: <b>{room.teamSize}</b></span>
+                  <span><Timer className="sdx-ic" /> Turn: <b>{room.timerSec}s</b></span>
+                </div>
+                {room.mode === "auction" && <p className="text-xs text-gold mt-1 flex items-center justify-center gap-1"><Coins size={12} /> Starting balance ${auctionStartBalance} per player</p>}
+                <div className="live-line">
+                  <svg aria-hidden viewBox="0 0 42 14" className="pulse" fill="none" stroke="currentColor"><polyline points="1,7 9,7 13,2 17,12 21,7 28,7 32,4 36,7 41,7" /></svg>
+                  <span className="live-status">
+                    <span className="status-dot" />
+                    <strong>{mode === "supabase" ? "Live Room" : "Local demo room"}</strong>
+                    <span className="status-detail"> — {mode === "supabase" ? "Picks and turns sync in real-time via Supabase" : "visible only in this browser"}</span>{" "}
+                    <span className="status-sep">·</span> {onlineUsers.length} Online
+                  </span>
+                  <svg aria-hidden viewBox="0 0 42 14" className="pulse" fill="none" stroke="currentColor"><polyline points="1,7 9,7 13,2 17,12 21,7 28,7 32,4 36,7 41,7" /></svg>
+                </div>
+              </motion.div>
+            </div>
+            {/* Players panel — the supplied design: head, roster with a
+                pagoda/mountains crop of the same original hero art on the
+                right, invite slots, bottom action row. */}
+            <motion.div variants={lobbyItem} className="lobby-panel">
+              <div className="panel-head">
+                <h2><Users className="sdx-ic" /> Players ({room.players.length}/{room.playerLimit})</h2>
+                {isHost && mode === "local" && <button type="button" className="button" onClick={() => { playCue("click"); addBot(); }} style={{ padding: "6px 12px", fontSize: 12 }}><Bot className="sdx-ic" /> Add AI opponent</button>}
+                {isHost && mode === "supabase" && <p><Info className="sdx-ic" /> AI opponents are local-mode only — invite real players with the code above.</p>}
+              </div>
+              <div className="roster-body">
+                <div className="roster">
+                  <AnimatePresence>
+                    {room.players.map((p) => {
+                      const isHostCard = p.id === room.hostId;
+                      const isOnline = onlineUsers.some((o) => o.userId === p.id);
+                      const avUrl = p.id === user?.id ? user.avatarUrl ?? null : null;
+                      return (
+                        <motion.div key={p.id} layout initial={reduce ? false : { opacity: 0, scale: 0.92, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={reduce ? undefined : { opacity: 0, scale: 0.9 }} transition={{ type: "spring", stiffness: 260, damping: 22 }} whileHover={reduce ? undefined : { y: -2 }} className="player-card">
+                          <UserAvatar name={p.name} color={p.id === user?.id ? user.avatarColor : avatarColorFor(p.id)} avatarUrl={avUrl} size={56} className={avUrl ? "player-avatar" : "player-avatar initial-avatar"} />
+                          <div className="player-info">
+                            <div className="player-name">
+                              {isHostCard && <Crown className="sdx-ic" />}
+                              <span>{p.name}</span>
+                              {isHostCard && <span className="host-label">(Host)</span>}
+                            </div>
+                            <div className={`player-online ${isOnline ? "" : "offline"}`}>
+                              <span className="status-dot" />
+                              {isOnline ? "Online" : p.isBot ? "AI" : "Offline"}
+                              {activeId === p.id && " · drafting…"}
+                            </div>
+                          </div>
+                        </motion.div>
+                      );
+                    })}
+                  </AnimatePresence>
+                  {Array.from({ length: Math.max(0, room.playerLimit - room.players.length) }, (_, i) => (
+                    /* Entrance is one-shot; the glow pulse lives on a decorative
+                       overlay span (an infinite framer animate on the button itself
+                       re-runs the entrance scale forever and never settles). */
+                    <motion.button key={`invite-seat-${i}`} type="button" onClick={openInvite} onMouseEnter={hoverTick} initial={reduce ? false : { opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.4, delay: i * 0.08 }} whileHover={reduce ? undefined : { y: -2 }} className="empty-card">
+                      {!reduce && <span aria-hidden className="pointer-events-none absolute inset-0 rounded-2xl animate-pulse" style={{ boxShadow: "0 0 22px rgba(139,92,246,0.35)" }} />}
+                      <span className="empty-icon"><Plus className="sdx-ic" /></span>
+                      <span><strong>Invite a Player</strong><small>Share the room code to join</small></span>
+                    </motion.button>
+                  ))}
+                </div>
+                <div className="roster-art" aria-hidden />
+              </div>
+              <div className="panel-actions">
+                <div className="invite-actions">
+                  <button type="button" className="button" onClick={() => void copyLink()} onMouseEnter={hoverTick}>{copied ? <Check className="sdx-ic" /> : <Copy className="sdx-ic" />} {copied ? "Copied!" : "Copy Invite Link"}</button>
+                  <button type="button" className="button" onClick={openInvite} onMouseEnter={hoverTick}><Share2 className="sdx-ic" /> Invite Friends</button>
+                  <button type="button" className="button" onClick={openInvite} onMouseEnter={hoverTick}><QrCode className="sdx-ic" /> Show QR Code</button>
+                </div>
+                <div className="universe-art" title={room.universe === "all" ? "Multiverse" : universeName(room.universe)}>
+                  {universeChips.map((u) => (
+                    <span key={u.id} title={u.name} aria-label={u.name} className="flex items-center justify-center w-9 h-9 rounded-full text-[11px] font-black text-white ring-1 ring-white/25 shrink-0" style={{ background: u.color }}>{initials(u.name)}</span>
+                  ))}
+                  {room.universe !== "all" && <span className="text-xs font-bold text-muted ml-1">{universeName(room.universe)}</span>}
+                </div>
+                {authLoading ? <p className="text-sm text-muted" style={{ flex: 1.04, textAlign: "center" }}>Loading…</p> : isHost ? (
+                  /* START is host-only; the ≥2-player rule lives in start()
+                     (clicking with 1 player shows the error below). The glow
+                     pulse is a decorative overlay span, never the button's
+                     own animate — that blocked clicks before. */
+                  <motion.button onClick={() => { playCue("start-draft"); void start(); }} disabled={busy} onMouseEnter={hoverTick} whileHover={reduce ? undefined : { y: -2 }} whileTap={{ scale: 0.97 }} className="start-button" title={room.players.length < 2 ? "Need at least 2 players — add an AI opponent or invite a friend." : undefined}>
+                    {!reduce && !busy && <span aria-hidden className="pointer-events-none absolute inset-0 animate-pulse" style={{ boxShadow: "0 0 44px rgba(168,85,247,0.6)", borderRadius: "1.2cqw 0.55cqw 1.2cqw 0.55cqw" }} />}
+                    <Play className="sdx-ic" /> <span>{room.mode === "auction" ? "START AUCTION" : "START DRAFT"}</span> <span aria-hidden>»</span>
+                  </motion.button>
+                ) : !isMember ? (
+                  user ? (
+                    <button type="button" className="start-button" onClick={() => { playCue("click"); void joinRoom(); }} disabled={busy} onMouseEnter={hoverTick}><Users className="sdx-ic" /> {busy ? "JOINING…" : "JOIN THIS ROOM"}</button>
+                  ) : (
+                    <div style={{ flex: 1.04, display: "flex", flexDirection: "column", gap: 8 }}>
+                      <Link href="/login" className="button" style={{ padding: "10px 14px", fontSize: 14, textDecoration: "none" }}>Log in to join this room</Link>
+                      <button type="button" className="button" onClick={() => { playCue("click"); void joinAsGuest(); }} disabled={guestJoining} onMouseEnter={hoverTick} style={{ padding: "10px 14px", fontSize: 14 }}><Users className="sdx-ic" /> {guestJoining ? "JOINING AS GUEST…" : "Play as Guest"}</button>
+                    </div>
+                  )
+                ) : <p className="text-sm text-muted" style={{ flex: 1.04, textAlign: "center" }}>Waiting for the host to start the {room.mode === "auction" ? "auction" : "draft"}…</p>}
+              </div>
+              {error && <p className="text-sm text-red-400 w-full">{error}</p>}
+            </motion.div>
+          </motion.div>
+          {/* Room settings — read-only, real values (the supplied demo's
+              settings dialog showed sample data; this one shows the room). */}
+          {showSettings && (
+            <>
+              <div className="sdx-modal-overlay" onClick={() => setShowSettings(false)} aria-hidden />
+              <div className="sdx-modal" role="dialog" aria-modal="true" aria-label="Room settings">
+                <div className="sdx-modal-head">
+                  <h2>Room Settings</h2>
+                  <button type="button" className="icon-button" onClick={() => setShowSettings(false)} aria-label="Close settings"><X className="sdx-ic" /></button>
+                </div>
+                <div className="sdx-modal-body">
+                  <dl className="sdx-settings-list">
+                    <div><dt>Game mode</dt><dd>{modeLabel}</dd></div>
+                    <div><dt>Anime universe</dt><dd>{room.universe === "all" ? "Multiverse" : universeName(room.universe)}</dd></div>
+                    <div><dt>Team size</dt><dd>{room.teamSize}</dd></div>
+                    <div><dt>Player limit</dt><dd>{room.playerLimit}</dd></div>
+                    <div><dt>Turn timer</dt><dd>{room.timerSec}s</dd></div>
+                    <div><dt>Visibility</dt><dd>{room.isPublic ? "Public — Listed on Join" : "Private"}</dd></div>
+                  </dl>
+                  <p>Room settings are set when the room is created and can’t be changed from the lobby.</p>
+                </div>
+              </div>
+            </>
+          )}
+          {/* Leave Room — confirm first (the supplied demo left
+              immediately; the app confirms, then runs the real leave). */}
+          {showLeaveConfirm && (
+            <>
+              <div className="sdx-modal-overlay" onClick={() => setShowLeaveConfirm(false)} aria-hidden />
+              <div className="sdx-modal" role="dialog" aria-modal="true" aria-label="Leave room?">
+                <div className="sdx-modal-head">
+                  <h2>Leave Room?</h2>
+                  <button type="button" className="icon-button" onClick={() => setShowLeaveConfirm(false)} aria-label="Close"><X className="sdx-ic" /></button>
+                </div>
+                <div className="sdx-modal-body">
+                  <p>You’ll leave this room and go back home. You can rejoin anytime with the room code.</p>
+                  <button type="button" className="button" data-testid="confirm-leave" onClick={() => { setShowLeaveConfirm(false); void leaveRoom(); }} disabled={leaving}>Leave Room</button>
+                  <button type="button" className="button" onClick={() => setShowLeaveConfirm(false)}>Stay</button>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
       ) : (
+        /* Compact header once the draft/auction is running or done — the
+           lobby hero belongs to the lobby state only. */
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="gaming-title text-3xl sm:text-4xl">{roomTitle}</h1>
-            <p className="text-muted text-sm mt-1">Room code <span className="font-mono font-bold text-white tracking-widest">{room.code}</span> · {room.mode === "draft" ? "Anime Power Draft" : room.mode === "budget" ? "$20 Draft Challenge" : room.mode === "1v1" ? "1v1 Character Battle" : "Team vs Team"} · {room.universe === "all" ? "Multiverse" : universeName(room.universe)} · Team size {room.teamSize} · {room.timerSec}s turns</p>
+            <p className="text-muted text-sm mt-1">Room code <span className="font-mono font-bold text-white tracking-widest">{room.code}</span> · {modeLabel} · {room.universe === "all" ? "Multiverse" : universeName(room.universe)} · Team size {room.teamSize} · {room.timerSec}s turns</p>
             {mode === "supabase" && <p className="text-xs text-green-300 mt-1">● Live room — picks and turns sync in realtime via Supabase{onlineUsers.length > 0 ? ` · ${onlineUsers.length} online` : ""}</p>}
             {mode === "local" && <p className="text-xs text-amber-300 mt-1">Local demo room — visible only in this browser.{onlineUsers.length > 0 ? ` · ${onlineUsers.length} online` : ""}</p>}
           </div>
           <button onClick={copyLink} className="glass rounded-lg px-4 py-2.5 text-sm font-bold flex items-center gap-2">{copied ? <Check size={16} className="text-green-400" /> : <Copy size={16} />} {copied ? "Copied!" : "Copy invite link"}</button>
-          <button onClick={() => setShowInvite(true)} className="glass rounded-lg px-4 py-2.5 text-sm font-bold flex items-center gap-2"><Share2 size={16} /> Invite Friends</button>
+          <button onClick={openInvite} className="glass rounded-lg px-4 py-2.5 text-sm font-bold flex items-center gap-2"><Share2 size={16} /> Invite Friends</button>
         </div>
       )}
 
-      {/* Players */}
-      <div className="glass rounded-2xl p-5 mt-6">
+      {/* Players — glass panel, only once the draft/battle is running.
+          In the lobby the supplied .lobby-panel above shows the roster
+          instead. Same cards as before: real avatar, crown + (Host),
+          Online / AI / drafting… states, dashed invite seats. */}
+      {!inLobby && (
+      <motion.div variants={lobbyContainer} initial={reduce ? false : "hidden"} animate="show" className="glass rounded-2xl p-5 mt-6" style={{ borderColor: "rgba(139,92,246,0.45)", boxShadow: "0 0 40px rgba(139,92,246,0.15)" }}>
         <div className="flex flex-wrap justify-between gap-3 items-center">
           <h2 className="font-black flex items-center gap-2"><Users size={18} className="text-accent" /> Players ({room.players.length}/{room.playerLimit})</h2>
-          {room.status === "lobby" && inLobby && isHost && mode === "local" && <button onClick={addBot} className="text-sm font-bold bg-white/10 rounded-lg px-3 py-2 flex items-center gap-1.5"><Bot size={16} /> Add AI opponent</button>}
+          {room.status === "lobby" && inLobby && isHost && mode === "local" && <button onClick={() => { playCue("click"); addBot(); }} className="text-sm font-bold bg-white/10 rounded-lg px-3 py-2 flex items-center gap-1.5"><Bot size={16} /> Add AI opponent</button>}
           {room.status === "lobby" && inLobby && isHost && mode === "supabase" && <p className="text-xs text-muted">AI opponents are local-mode only — invite real players with the code above.</p>}
         </div>
-        <div className="flex flex-wrap gap-2 mt-3">
-          {room.players.map((p) => (
-            <span key={p.id} className={`rounded-full px-3 py-1.5 text-sm font-bold inline-flex items-center gap-1.5 ${activeId === p.id ? "gradient-bg" : p.id === room.hostId ? "bg-[#8B5CF6]/30 border border-[#8B5CF6]/50" : "bg-white/10"}`}>{p.isBot ? <Bot size={14} /> : p.id === room.hostId ? <Crown size={14} className="text-gold" /> : null}{p.name}{p.id === room.hostId ? " (Host)" : ""}{p.isBot ? " · AI" : ""}{activeId === p.id ? " · drafting…" : ""}{onlineUsers.some((o) => o.userId === p.id) ? " · online" : ""}</span>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-4">
+          <AnimatePresence>
+            {room.players.map((p) => {
+              const isHostCard = p.id === room.hostId;
+              const isOnline = onlineUsers.some((o) => o.userId === p.id);
+              return (
+                <motion.div key={p.id} layout initial={reduce ? false : { opacity: 0, scale: 0.92, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={reduce ? undefined : { opacity: 0, scale: 0.9 }} transition={{ type: "spring", stiffness: 260, damping: 22 }} whileHover={reduce ? undefined : { y: -2 }} className={`relative overflow-hidden rounded-2xl border p-4 flex items-center gap-3 ${isHostCard ? "border-[#8B5CF6]/60 bg-gradient-to-r from-[#8B5CF6]/25 via-[#151522] to-[#151522] shadow-[0_0_28px_rgba(139,92,246,0.3)]" : activeId === p.id ? "border-[#38BDF8]/50 bg-white/5" : "border-white/10 bg-white/5"}`}>
+                  {isHostCard && <Crown aria-hidden size={64} className="absolute -right-2 top-1/2 -translate-y-1/2 text-gold opacity-10 pointer-events-none" />}
+                  <UserAvatar name={p.name} color={p.id === user?.id ? user.avatarColor : avatarColorFor(p.id)} avatarUrl={p.id === user?.id ? user.avatarUrl ?? null : null} size={56} className="ring-2 ring-white/10" />
+                  <div className="min-w-0 flex-1 relative">
+                    <div className="font-black flex items-center gap-1.5 truncate">
+                      {isHostCard && <Crown size={15} className="text-gold shrink-0" />}
+                      <span className="truncate">{p.name}</span>
+                      {isHostCard && <span className="text-accent shrink-0">(Host)</span>}
+                    </div>
+                    <div className="text-sm mt-0.5">
+                      {isOnline ? <span className="text-green-400 font-bold">● Online</span> : !p.isBot ? <span className="text-muted font-bold">○ Offline</span> : null}
+                      {p.isBot && <span className="text-muted font-bold"> · AI</span>}
+                      {activeId === p.id && <span className="text-accent font-bold"> · drafting…</span>}
+                    </div>
+                  </div>
+                </motion.div>
+              );
+            })}
+          </AnimatePresence>
+          {inLobby && Array.from({ length: Math.max(0, room.playerLimit - room.players.length) }, (_, i) => (
+            /* Entrance is one-shot; the glow pulse lives on a decorative
+               overlay span (an infinite framer animate on the button itself
+               re-runs the entrance scale forever and never settles). */
+            <motion.button key={`invite-seat-${i}`} type="button" onClick={openInvite} onMouseEnter={hoverTick} initial={reduce ? false : { opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.4, delay: i * 0.08 }} whileHover={reduce ? undefined : { y: -2 }} className="relative rounded-2xl border-2 border-dashed border-[#8B5CF6]/50 bg-[#8B5CF6]/[0.06] p-4 flex items-center gap-3 text-left hover:border-[#8B5CF6]/80 hover:bg-[#8B5CF6]/[0.12]">
+              {!reduce && <span aria-hidden className="pointer-events-none absolute inset-0 rounded-2xl animate-pulse" style={{ boxShadow: "0 0 22px rgba(139,92,246,0.35)" }} />}
+              <span className="relative flex items-center justify-center w-14 h-14 shrink-0 rounded-full border-2 border-[#C084FC]/70 bg-[#8B5CF6]/15 text-[#E9D5FF]"><Plus size={26} /></span>
+              <span className="relative min-w-0">
+                <span className="block font-black text-base">Invite a Player</span>
+                <span className="block text-sm text-muted mt-0.5">Share the room code to join</span>
+              </span>
+            </motion.button>
           ))}
         </div>
         {room.status === "lobby" && inLobby && (
-          <div className="mt-4 flex flex-wrap gap-3 items-center">
-            {authLoading ? <p className="text-sm text-muted">Loading…</p> : isHost ? <button onClick={() => { playCue("click"); void start(); }} disabled={busy} className="gradient-bg rounded-lg px-6 py-2.5 font-black flex items-center gap-2 disabled:opacity-50"><Play size={16} /> {room.mode === "auction" ? "START AUCTION" : "START DRAFT"}</button> : !isMember ? (
-              <div className="flex flex-wrap gap-3 items-center">
-                {user ? <button onClick={() => void joinRoom()} disabled={busy} className="gradient-bg rounded-lg px-6 py-2.5 font-black flex items-center gap-2 disabled:opacity-50"><Users size={16} /> {busy ? "JOINING…" : "JOIN THIS ROOM"}</button> : (
-                  <>
-                    <Link href="/login" className="gradient-bg rounded-lg px-6 py-2.5 font-black">Log in to join this room</Link>
-                    <button onClick={() => void joinAsGuest()} disabled={guestJoining} className="bg-white/10 rounded-lg px-6 py-2.5 font-black flex items-center gap-2 disabled:opacity-50"><Users size={16} /> {guestJoining ? "JOINING AS GUEST…" : "Play as Guest"}</button>
-                  </>
-                )}
-              </div>
-            ) : <p className="text-sm text-muted">Waiting for the host to start the {room.mode === "auction" ? "auction" : "draft"}…</p>}
+          <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-white/10 pt-5">
+            <button onClick={() => void copyLink()} onMouseEnter={hoverTick} className="glass rounded-lg px-4 py-2.5 text-sm font-bold flex items-center gap-2 hover:bg-white/15 transition w-full sm:w-auto justify-center">{copied ? <Check size={16} className="text-green-400" /> : <Copy size={16} />} {copied ? "Copied!" : "Copy Invite Link"}</button>
+            <button onClick={openInvite} onMouseEnter={hoverTick} className="glass rounded-lg px-4 py-2.5 text-sm font-bold flex items-center gap-2 hover:bg-white/15 transition w-full sm:w-auto justify-center"><Share2 size={16} /> Invite Friends</button>
+            <button onClick={openInvite} onMouseEnter={hoverTick} className="glass rounded-lg px-4 py-2.5 text-sm font-bold flex items-center gap-2 hover:bg-white/15 transition w-full sm:w-auto justify-center"><QrCode size={16} /> Show QR Code</button>
+            <div className="flex items-center gap-1.5" title={room.universe === "all" ? "Multiverse" : universeName(room.universe)}>
+              {universeChips.map((u) => (
+                <span key={u.id} title={u.name} aria-label={u.name} className="flex items-center justify-center w-9 h-9 rounded-full text-[11px] font-black text-white ring-1 ring-white/25" style={{ background: u.color }}>{initials(u.name)}</span>
+              ))}
+              {room.universe !== "all" && <span className="text-xs font-bold text-muted ml-1">{universeName(room.universe)}</span>}
+            </div>
+            <div className="flex flex-wrap gap-3 items-center w-full sm:w-auto sm:ms-auto">
+              {authLoading ? <p className="text-sm text-muted">Loading…</p> : isHost ? (
+                <motion.button onClick={() => { playCue("start-draft"); void start(); }} disabled={busy} onMouseEnter={hoverTick} whileHover={reduce ? undefined : { y: -2 }} whileTap={{ scale: 0.97 }} className="relative gradient-bg rounded-xl px-6 sm:px-8 py-3.5 font-black flex items-center gap-2 disabled:opacity-50 w-full sm:w-auto justify-center text-base shadow-[0_0_30px_rgba(168,85,247,0.45)]">
+                  {!reduce && !busy && <span aria-hidden className="pointer-events-none absolute inset-0 rounded-xl animate-pulse" style={{ boxShadow: "0 0 44px rgba(168,85,247,0.6)" }} />}
+                  <Play size={18} className="relative" /> <span className="relative">{room.mode === "auction" ? "START AUCTION" : "START DRAFT"}</span> <span aria-hidden className="relative">»</span>
+                </motion.button>
+              ) : !isMember ? (
+                <div className="flex flex-wrap gap-3 items-center">
+                  {user ? <button onClick={() => { playCue("click"); void joinRoom(); }} disabled={busy} className="gradient-bg rounded-lg px-6 py-2.5 font-black flex items-center gap-2 disabled:opacity-50"><Users size={16} /> {busy ? "JOINING…" : "JOIN THIS ROOM"}</button> : (
+                    <>
+                      <Link href="/login" className="gradient-bg rounded-lg px-6 py-2.5 font-black">Log in to join this room</Link>
+                      <button onClick={() => { playCue("click"); void joinAsGuest(); }} disabled={guestJoining} className="bg-white/10 rounded-lg px-6 py-2.5 font-black flex items-center gap-2 disabled:opacity-50"><Users size={16} /> {guestJoining ? "JOINING AS GUEST…" : "Play as Guest"}</button>
+                    </>
+                  )}
+                </div>
+              ) : <p className="text-sm text-muted">Waiting for the host to start the {room.mode === "auction" ? "auction" : "draft"}…</p>}
+            </div>
             {error && <p className="text-sm text-red-400 w-full">{error}</p>}
           </div>
         )}
-      </div>
+      </motion.div>
+      )}
       <InviteFriendsModal open={showInvite} onClose={() => setShowInvite(false)} inviteUrl={`${typeof window !== "undefined" ? window.location.origin : ""}/room/${room.code}`} roomCode={room.code} />
 
       {/* Draft */}
@@ -924,7 +1283,7 @@ export default function RoomPage() {
                 the turn timer stay visible while browsing the grid. Sticks
                 just under the fixed 66px header. aria-live announces the
                 Remaining value when a pick changes it. */}
-            <div className="sticky top-[76px] z-30 glass-strong rounded-2xl px-4 py-2.5 mt-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="sticky top-[10px] z-30 glass-strong rounded-2xl px-4 py-2.5 mt-4 flex flex-wrap items-center justify-between gap-3">
               <span className="text-sm font-bold">Remaining <b aria-live="polite" className="text-accent">${remainingBudgetFor(draft, user.id)}</b></span>
               <span className="text-sm font-bold">Picks {myPicks.length}/{room.teamSize}</span>
               <span className="text-sm font-bold">Spent ${spentFor(draft, user.id)} / ${BUDGET_AMOUNT}</span>
@@ -1156,5 +1515,12 @@ export default function RoomPage() {
       {celebration?.kind === "sold" && celebration.lotIndex === auction?.index && (() => { const c = allCharacters().find((x) => x.id === celebration.characterId); return <SoldStamp characterName={c?.name || celebration.characterId} amount={celebration.amount} winnerName={celebration.winnerName || "Opponent"} onClose={dismissCelebration} />; })()}
     </div>
     </div>
+    {/* Supplied anime footer (exact mode) — normal document flow after
+        all page content, full-width outside the max-w-7xl container, so
+        it appears only when the user scrolls to the end. The global
+        Footer is hidden on /room/* (AppChrome), so there is no
+        duplication. Everything above this line is untouched. */}
+    <LobbyFooter />
+  </>
   );
 }

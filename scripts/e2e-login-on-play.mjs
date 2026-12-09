@@ -11,18 +11,19 @@
 //  Part 1 (desktop 1440): (a) homepage loads directly with NO modal
 //    (FullHome, Navbar, Footer, 16 tiles, no PLAY NOW, no landing
 //    elements); (b) the Play Online tile opens the modal (Google /
-//    Email / Continue as Guest); (d) dismiss via Escape, X and backdrop
-//    each returns to the homepage; (e) header Log in opens the modal;
-//    (f) header Sign up -> /signup; (c) Continue as Guest enters ->
-//    FullHome on /; reload shows FullHome, no modal.
+//    Email / Continue as Guest); (d) dismiss via Escape, X, backdrop and
+//    Back each returns to the homepage; the backdrop is transparent so
+//    the home shows through behind the login; (e) header Log in opens
+//    the modal; (f) header Sign up -> /signup; (c) Continue as Guest
+//    enters -> FullHome on /; reload shows FullHome, no modal.
 //  Part 2 (signed-in guest, same context, fresh tab): (g) no modal on
 //    load and Play Online goes straight to /create, no modal; (h) the
 //    Navbar (desktop + mobile menu) + footer show NO Log in / Sign up /
 //    Continue as Guest after login — only the guest identity + the
 //    "Log in to save progress" upgrade path.
 //  Part 3 (mobile 390): homepage direct on load, Play Online tile opens
-//    the modal, X dismiss, menu Log in opens the modal, backdrop dismiss,
-//    guest entry -> FullHome on /.
+//    the modal (transparent backdrop, Back + X dismiss), menu Log in
+//    opens the modal, backdrop dismiss, guest entry -> FullHome on /.
 //  Part 4 (video): records the desktop homepage -> Play Online tile ->
 //    modal -> Escape -> menu Log in -> modal -> guest-entry flow to
 //    login-on-play.webm (+ .mp4 when ffmpeg exists).
@@ -75,6 +76,33 @@ async function dismissModalBackdrop(page, dialog) {
   await page.waitForTimeout(400);
   return (await dialog.count()) === 0;
 }
+async function dismissModalBack(page, dialog) {
+  // The explicit Back button at the top of the card — closes with the
+  // smooth exit animation, so wait a little longer than its 0.25s exit.
+  await page.getByRole("button", { name: "Back to home", exact: true }).click();
+  await page.waitForTimeout(500);
+  return (await dialog.count()) === 0;
+}
+// The backdrop must be a light tint so the home page shows through
+// behind the login — return its background alpha (0 = fully clear).
+// Chrome resolves Tailwind v4's color-mix to oklab: the computed value
+// is "oklab(0 0 0 / 0.2)" — slash-alpha, no % and no rgba. Parse the
+// slash-alpha first, then a color-mix percentage, then rgba.
+async function backdropAlpha(page) {
+  return page.evaluate(() => {
+    const el = document.querySelector('[aria-label="Close sign-in"]');
+    if (!el) return null;
+    const bg = getComputedStyle(el).backgroundColor;
+    const slash = bg.match(/\/\s*([\d.]+)\s*\)/);
+    if (slash) return parseFloat(slash[1]);
+    const pct = bg.match(/([\d.]+)%/);
+    if (pct) return parseFloat(pct[1]) / 100;
+    const m = bg.match(/rgba?\(([^)]+)\)/);
+    if (!m) return null;
+    const parts = m[1].split(",").map((s) => parseFloat(s));
+    return parts.length === 4 ? parts[3] : 1;
+  });
+}
 // The Play Online tile is the PLAY entry now that the landing is gone:
 // a button opening the auth modal while signed out, a link to /create
 // once signed in.
@@ -115,6 +143,10 @@ const browser = await chromium.launch({ executablePath: exe });
   check("modal: Google button present", (await page.getByRole("button", { name: "Continue with Google" }).count()) === 1);
   check("modal: Email button present", (await page.getByRole("button", { name: "Continue with email" }).count()) === 1);
   check("modal: Continue as Guest present", (await page.getByRole("button", { name: "Continue as Guest", exact: true }).count()) === 1);
+  const alpha = await backdropAlpha(page);
+  check("modal: backdrop is transparent (home visible behind it)", alpha !== null && alpha <= 0.3, `alpha ${alpha}`);
+  check("modal: Back button present at the top of the card", (await page.getByRole("button", { name: "Back to home", exact: true }).count()) === 1);
+  check("modal: home heading still rendered behind the login", (await page.getByRole("heading", { name: "Choose Your Battle" }).count()) === 1);
   await page.screenshot({ path: path.join(OUT, "02-modal-desktop.png") });
 
   // (d) Dismiss via Escape -> homepage, no modal.
@@ -132,6 +164,12 @@ const browser = await chromium.launch({ executablePath: exe });
   check("modal: Play Online tile opens it a third time", true);
   check("modal: backdrop dismisses it", await dismissModalBackdrop(page, dialog));
   check("home: clean again after backdrop", (await dialog.count()) === 0);
+
+  // (d) Dismiss via Back -> homepage, no modal (smooth exit).
+  await openModalViaPlayTile(page, dialog);
+  check("modal: Play Online tile opens it a fourth time", true);
+  check("modal: Back button closes it smoothly", await dismissModalBack(page, dialog));
+  check("home: clean again after Back (FullHome still visible)", (await dialog.count()) === 0 && (await page.getByRole("heading", { name: "Choose Your Battle" }).count()) === 1);
 
   // (e) Header Log in opens the modal; Escape dismisses.
   await page.getByTestId("nav-login").click();
@@ -225,6 +263,12 @@ const browser = await chromium.launch({ executablePath: exe });
   await openModalViaPlayTile(page, dialog);
   check("mobile: Play Online tile opens the auth modal", true);
   check("mobile modal: Google / Email / Guest present", (await page.getByRole("button", { name: "Continue with Google" }).count()) === 1 && (await page.getByRole("button", { name: "Continue with email" }).count()) === 1 && (await page.getByRole("button", { name: "Continue as Guest", exact: true }).count()) === 1);
+  const mobAlpha = await backdropAlpha(page);
+  check("mobile modal: backdrop is transparent (home visible behind it)", mobAlpha !== null && mobAlpha <= 0.3, `alpha ${mobAlpha}`);
+  await page.screenshot({ path: path.join(OUT, "06b-modal-transparent-mobile.png") });
+  check("mobile modal: Back button closes it smoothly", await dismissModalBack(page, dialog));
+  // Reopen for the X dismiss check (Back already closed it).
+  await openModalViaPlayTile(page, dialog);
   check("mobile modal: X dismisses it", await dismissModalX(page, dialog));
 
   // Menu Log in opens the modal; Escape dismisses.

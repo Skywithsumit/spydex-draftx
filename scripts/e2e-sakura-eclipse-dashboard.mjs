@@ -12,10 +12,12 @@
 //    /daily + Rewards panel with real XP rules; rank panel shows Bronze
 //    (225/300 XP) and Gold locked; featured carousel starts on Guts (real
 //    roster, Striker, Berserk) and cycles; recent battles list 3 real rows;
-//    missions 3/4 with locked claim buttons; achievements with real
-//    progress (Explorer 5/5, Collector 7/10, Multiverse Master 2/3); live
-//    activity lists the real seeded battles; every button navigates;
-//    0 overflow, 0 console errors.
+//    missions 3/4 with locked claim buttons (local mode has no server —
+//    the live claim RPC 0023 is only wired in Supabase mode);
+//    achievements with real progress (Explorer 5/5, Collector 7/10,
+//    Multiverse Master 2/3); live activity lists the real seeded battles;
+//    every button navigates; the supplied demo marking / sample names /
+//    "Sign up free" never appear; 0 overflow, 0 console errors.
 //  Part 2 (desktop 1440, guest, empty storage): guest banner, all-zero
 //    stats, Unranked, missions 0/4, achievements 0/7, "No battles yet"
 //    empty state, "No live activity yet" empty state.
@@ -158,12 +160,22 @@ const browser = await chromium.launch({ executablePath: exe });
   check("recent: WIN 4–2 shown", (await recent.getByText("WIN 4–2").count()) === 1);
   check("recent: LOSS 2–5 shown", (await recent.getByText("LOSS 2–5").count()) === 1);
 
-  // Missions: 3/4 done (explore needs Daily), claims locked.
+  // Missions: 3/4 done (explore needs Daily), claims locked in local mode
+  // (no server — the live claim RPC 0023 only runs in Supabase mode).
   const missions = page.locator("[aria-label='Daily missions']");
   check("missions: 3/4 done", (await missions.getByText("Missions (3/4)").count()) === 1);
   check("missions: explore-universe 0/1 (no Daily attempt)", (await missions.getByText("0/1").count()) === 1);
   check("missions: completed claims show locked state", (await missions.getByRole("button", { name: /Claim · Locked/ }).count()) === 3);
+  check("missions: no enabled Claim button in local mode", (await missions.getByRole("button", { name: /^Claim \+/ }).count()) === 0);
   check("missions: locked footnote mentions migration 0023", (await missions.getByText(/migration 0023/).count()) === 1);
+
+  // Supplied-demo hygiene: no Demo marking, no sample names, no signup
+  // upsell (the guest banner keeps only "Log in to save progress").
+  check("demo: no Demo marking anywhere", (await page.getByText("Demo", { exact: true }).count()) === 0 && (await page.getByText(/UI preview/).count()) === 0);
+  check("demo: no sample character Rikuto / Celestial Blades", (await page.getByText(/Rikuto|Celestial Blades/).count()) === 0);
+  check("demo: no Sign up free upsell", (await page.getByText("Sign up free").count()) === 0);
+  check("event: SEASONAL EVENT label present", (await event.getByText("SEASONAL EVENT").count()) === 1);
+  check("featured: 1 / 5 counter present", (await featured.getByText("1 / 5").count()) === 1);
 
   // Achievements: real progress counters.
   const ach = page.locator("[aria-label='Achievements']");

@@ -8,9 +8,14 @@
 // Verifies, in a real browser:
 //  - fixed sage field #435146 covers the viewport on the homepage
 //  - exactly two corner branches from the GLOBAL layer (SakuraBranch,
-//    top-right + bottom-left), swaying (sakura-branch-sway, running)
-//  - one petal canvas (the global SakuraRain), 28–90 petals, ~1.5x fall
-//    speed, provably moving diagonally down-left, plus sparkles
+//    top-right + bottom-left), swaying 4s infinite ease-in-out, ±1.5deg
+//    (sakura-branch-sway, running) per Sumit's 2026-12-09 spec
+//  - one petal canvas (the global SakuraRain), exactly 15 soft pastel
+//    pink petals, 12–16s slow falls drifting diagonally down-left with
+//    a sine-wave wobble and gentle 3D tumble, opacity 0.5–0.85, plus
+//    faint rain streaks (thinned vs the old rain: 24–60 streaks,
+//    alpha 0.08–0.18, falling 5–11 px/frame — light background rain,
+//    petals + rain + branches, no leaves/sparkles) — provably moving
 //  - NO double system: exactly one canvas, no old sakura-bg-branch testids
 //  - centre clean: branch boxes stay in the corners (never the middle third)
 //  - all homepage CTAs still clickable, 0 overflow + 0 console/page errors
@@ -64,6 +69,20 @@ async function canvasSnapshot(page) {
     return c ? c.toDataURL() : null;
   });
 }
+// Reduced-motion still frame: a 15-petal canvas is small when PNG-encoded,
+// so "dataURL length > 5000" is not a reliable non-blank test — sample
+// actual non-transparent pixels instead.
+async function canvasHasPixels(page) {
+  return page.evaluate(() => {
+    const c = document.querySelector('[data-testid="sakura-rain-canvas"]');
+    if (!c || !c.hasAttribute("data-petal-count")) return false;
+    const ctx = c.getContext("2d");
+    const d = ctx.getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 3; i < d.length; i += 401) if (d[i] > 10) n++;
+    return n > 0;
+  });
+}
 // The landing is gone (2026-12-09): "/" renders FullHome directly, so
 // there is nothing to "enter" — just wait for the homepage heading.
 async function enterApp(page) {
@@ -114,9 +133,19 @@ const browser = await chromium.launch({ executablePath: exe });
     if (!svg) return null;
     const anims = svg.getAnimations();
     const a = anims.find((x) => x instanceof CSSAnimation);
-    return { name: getComputedStyle(svg).animationName, running: !!a && a.playState === "running", duration: a ? a.effect?.getComputedTiming().duration : null };
+    // Read the keyframes rule itself so the ±1.5deg range is asserted,
+    // not just that "some" sway runs.
+    let keyText = "";
+    for (const sheet of document.styleSheets) {
+      let rules;
+      try { rules = sheet.cssRules; } catch { continue; }
+      for (const r of rules) {
+        if (r.type === CSSRule.KEYFRAMES_RULE && r.name === "sakura-branch-sway") keyText = r.cssText;
+      }
+    }
+    return { name: getComputedStyle(svg).animationName, running: !!a && a.playState === "running", duration: a ? a.effect?.getComputedTiming().duration : null, keyText };
   });
-  check("branches: branch sway is a running CSS animation (sakura-branch-sway)", sway?.name === "sakura-branch-sway" && sway?.running === true, JSON.stringify(sway));
+  check("branches: sway is 4s infinite ease-in-out, ±1.5deg (new spec)", sway?.name === "sakura-branch-sway" && sway?.running === true && sway?.duration === 4000 && sway?.keyText.includes("rotate(1.5deg)") && sway?.keyText.includes("rotate(-1.5deg)"), JSON.stringify(sway));
   const swayMoves = await page.evaluate(async () => {
     const svg = document.querySelector('[data-testid="sakura-branch"] svg');
     if (!svg) return null;
@@ -126,7 +155,33 @@ const browser = await chromium.launch({ executablePath: exe });
   });
   check("branches: sway transform actually changes over 1.2s", swayMoves?.changed === true, JSON.stringify(swayMoves));
   const petalCount = await page.evaluate(() => document.querySelector('[data-testid="sakura-rain-canvas"]')?.getAttribute("data-petal-count"));
-  check("petals: canvas renders 28–90 petals (global layer)", petalCount !== null && +petalCount >= 28 && +petalCount <= 90, `count=${petalCount}`);
+  check("petals: canvas renders exactly 15 petals (new spec)", petalCount !== null && +petalCount === 15, `count=${petalCount}`);
+  const petalSpec = await page.evaluate(() => {
+    const c = document.querySelector('[data-testid="sakura-rain-canvas"]');
+    if (!c) return null;
+    return {
+      durations: JSON.parse(c.getAttribute("data-petal-durations") || "[]"),
+      opacities: JSON.parse(c.getAttribute("data-petal-opacities") || "[]"),
+    };
+  });
+  check("petals: fall durations 12–16s (slow, per spec)", Array.isArray(petalSpec?.durations) && petalSpec.durations.length === 15 && petalSpec.durations.every((d) => d >= 12 && d <= 16), JSON.stringify(petalSpec?.durations));
+  check("petals: opacity 0.5–0.85 (soft pastel, per spec)", Array.isArray(petalSpec?.opacities) && petalSpec.opacities.length === 15 && petalSpec.opacities.every((o) => o >= 0.5 && o <= 0.85), JSON.stringify(petalSpec?.opacities));
+  // Rain is back (Sumit 2026-12-09 19:45) — thinned vs the old rain so
+  // the slow petals stay the focus: 24–60 streaks (was 45–110),
+  // alpha 0.08–0.18 (was 0.10–0.22), falling 5–11 px/frame (rain is
+  // naturally much faster than the ~1 px/frame petals).
+  const rainSpec = await page.evaluate(() => {
+    const c = document.querySelector('[data-testid="sakura-rain-canvas"]');
+    if (!c) return null;
+    return {
+      count: +(c.getAttribute("data-rain-count") || "0"),
+      alphas: JSON.parse(c.getAttribute("data-rain-alphas") || "[]"),
+      speeds: JSON.parse(c.getAttribute("data-rain-speeds") || "[]"),
+    };
+  });
+  check("rain: streaks present, thinned count 24–60 (was 45–110)", rainSpec !== null && rainSpec.count >= 24 && rainSpec.count <= 60, `count=${rainSpec?.count}`);
+  check("rain: streak alphas 0.08–0.18 (faint, per tuning)", Array.isArray(rainSpec?.alphas) && rainSpec.alphas.length === rainSpec.count && rainSpec.alphas.every((a) => a >= 0.08 && a <= 0.18), JSON.stringify(rainSpec?.alphas?.slice(0, 6)));
+  check("rain: streaks fall 5–11 px/frame (faster than the slow petals)", Array.isArray(rainSpec?.speeds) && rainSpec.speeds.length === rainSpec.count && rainSpec.speeds.every((s) => s >= 5 && s <= 11), JSON.stringify(rainSpec?.speeds?.slice(0, 6)));
   const snap0 = await canvasSnapshot(page);
   await page.waitForTimeout(1500);
   const snap1 = await canvasSnapshot(page);
@@ -188,7 +243,9 @@ const browser = await chromium.launch({ executablePath: exe });
   check("mobile: sage field #435146", bg === "rgb(67, 81, 70)", bg);
   check("mobile: two branches + one canvas", (await page.locator('[data-testid="sakura-branch"]').count()) === 2 && (await page.locator("canvas").count()) === 1);
   const petalCount = await page.evaluate(() => document.querySelector('[data-testid="sakura-rain-canvas"]')?.getAttribute("data-petal-count"));
-  check("mobile: canvas renders 28–90 petals (global layer)", petalCount !== null && +petalCount >= 28 && +petalCount <= 90, `count=${petalCount}`);
+  check("mobile: canvas renders exactly 15 petals (new spec)", petalCount !== null && +petalCount === 15, `count=${petalCount}`);
+  const rainCount = await page.evaluate(() => document.querySelector('[data-testid="sakura-rain-canvas"]')?.getAttribute("data-rain-count"));
+  check("mobile: rain streaks present, thinned count 24–60", rainCount !== null && +rainCount >= 24 && +rainCount <= 60, `count=${rainCount}`);
   const fps = await measureFps(page, 2000);
   console.log(`FPS (mobile 390, headless software rendering): ${fps}`);
   check("mobile: fps measured", typeof fps === "number" && fps > 0, `${fps} fps`);
@@ -238,11 +295,17 @@ const browser = await chromium.launch({ executablePath: exe });
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await enterApp(page);
   await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
-  // Hydration gate: wait until the still frame is actually drawn (a blank
-  // canvas is ~2KB; a drawn one is ~49KB).
+  // Hydration gate: wait until the still frame is actually drawn (petals
+  // on the canvas — sampled pixels, not PNG size, which is unreliable
+  // for a sparse 15-petal frame).
   await page.waitForFunction(() => {
     const c = document.querySelector('[data-testid="sakura-rain-canvas"]');
-    return c && c.toDataURL().length > 5000;
+    if (!c || !c.hasAttribute("data-petal-count")) return false;
+    const ctx = c.getContext("2d");
+    const d = ctx.getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 3; i < d.length; i += 401) if (d[i] > 10) n++;
+    return n > 0;
   }, null, { timeout: 20000 });
   const dur = await page.evaluate(() => {
     const el = document.querySelector(".sakura-branch-sway");
@@ -253,7 +316,7 @@ const browser = await chromium.launch({ executablePath: exe });
   await page.waitForTimeout(800);
   const snap1 = await canvasSnapshot(page);
   check("reduced-motion: petals are a still frame (canvas identical after 0.8s)", snap0 !== null && snap0 === snap1);
-  check("reduced-motion: petals still visible (canvas non-blank)", snap0 !== null && snap0.length > 5000, `dataURL length=${snap0?.length ?? 0}`);
+  check("reduced-motion: petals still visible (canvas non-blank)", await canvasHasPixels(page));
   await ctx.close();
 }
 
@@ -267,13 +330,13 @@ const browser = await chromium.launch({ executablePath: exe });
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await enterApp(page);
   await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(2000);
   await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight * 0.45, behavior: "smooth" }));
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(2500);
   await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" }));
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(2500);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "smooth" }));
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(2000);
   await ctx.close();
   const webm = fs.readdirSync(videoDir).find((f) => f.endsWith(".webm"));
   if (webm) {

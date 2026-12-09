@@ -1,6 +1,8 @@
 "use client";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import SignInCard from "@/components/SignInCard";
 import { useAuth } from "@/lib/auth";
 
@@ -26,6 +28,9 @@ export default function LoginPage() {
   }
   return (
     <div className="mx-auto max-w-md px-4 py-16">
+      <Link href="/" aria-label="Back to home" className="mb-6 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-bold text-muted transition hover:bg-white/10 hover:text-white">
+        <ArrowLeft size={16} /> Back to home
+      </Link>
       <SignInCard defaultEmailOpen />
       <p className="text-xs text-muted text-center mt-4">Guests can play the full game, including rooms with friends. Log in to save XP, level up and keep win stats on the leaderboard.</p>
     </div>

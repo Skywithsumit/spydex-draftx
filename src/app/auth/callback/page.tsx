@@ -3,7 +3,6 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { getSupabase } from "@/lib/supabase";
-import { markEntered } from "@/lib/entered";
 
 /** OAuth return page: Supabase redirects here after Google / Apple sign-in.
  *
@@ -34,9 +33,8 @@ function CallbackInner() {
       if (done) return;
       done = true;
       window.dispatchEvent(new Event("sdx-session"));
-      // OAuth sign-in lands on the homepage (entered FullHome) with all
+      // OAuth sign-in lands on the homepage (FullHome) with all
       // options + PLAY — not the dashboard (Sumit 2026-12-09).
-      markEntered();
       router.push("/");
     };
     // Triggers the automatic code exchange (if a code is in the URL) and

@@ -1,12 +1,18 @@
 // Applies the stored display preferences site-wide: theme + reduce-effects
 // attributes on <html>, framer-motion reduced-motion, and the sakura petals.
-// The petals canvas lives here on every route except "/" — the homepage
-// renders its own <SakuraBackground/> (sage field + branches + petal
-// canvas), so this provider renders neither SakuraRain nor SakuraBranch
-// there: one petal system per page, never two.
+//
+// ONE global sakura layer lives here, on every route including "/" —
+// SakuraRain (falling petals + sparkles, ~1.5x fall speed) + SakuraBranch
+// (corner branches, top-right + bottom-left), both pointer-events-none at
+// z-[1]: above page backgrounds and hero art, below the navbar (z-50),
+// menus (z-60/70) and modals (z-90/100). The theme is visible the moment
+// you enter the site, on every page.
+//
+// There is exactly one petal system: the homepage no longer has its own
+// branches/petals (SakuraBackground is only the sage field now) and
+// /collection no longer renders its own SakuraRain.
 "use client";
 import { useEffect } from "react";
-import { usePathname } from "next/navigation";
 import { MotionConfig } from "framer-motion";
 import SakuraRain from "./SakuraRain";
 import SakuraBranch from "./SakuraBranch";
@@ -14,8 +20,6 @@ import { usePreferences, applyPreferencesToDocument } from "@/lib/preferences";
 
 export default function EffectsProvider({ children }: { children: React.ReactNode }) {
   const prefs = usePreferences();
-  const pathname = usePathname();
-  const isHome = pathname === "/";
 
   useEffect(() => {
     applyPreferencesToDocument(prefs);
@@ -23,11 +27,8 @@ export default function EffectsProvider({ children }: { children: React.ReactNod
 
   return (
     <MotionConfig reducedMotion={prefs.reduce ? "always" : "user"}>
-      {!isHome && <SakuraRain className="pointer-events-none fixed inset-0 -z-10" />}
-      {/* Corner sakura branches on every route except the homepage, where
-          SakuraBackground draws its own pair. Leaves fall from them via
-          SakuraRain. */}
-      {!isHome && <SakuraBranch className="-z-10" />}
+      <SakuraRain />
+      <SakuraBranch />
       {children}
     </MotionConfig>
   );

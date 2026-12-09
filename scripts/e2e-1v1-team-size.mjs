@@ -28,7 +28,7 @@ async function runDesktop() {
   await page.fill('input[type="password"]', "secret123");
   await page.click('button:has-text("SIGN UP")');
   await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
-  check("desktop: signup -> homepage (entered FullHome)", page.url() === BASE + "/");
+  check("desktop: signup -> homepage (FullHome)", page.url() === BASE + "/");
 
   // Create page, pick 1v1 mode
   await page.goto(`${BASE}/create`, { waitUntil: "networkidle" });

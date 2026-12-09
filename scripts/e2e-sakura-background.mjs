@@ -1,18 +1,17 @@
-// E2E for the sage-green sakura homepage background — run against the
-// LOCAL-mode production build:
+// E2E for the sage-green sakura homepage background + the global sakura
+// layer — run against the LOCAL-mode production build:
 //   mv .env.local .env.local.keep && npm run build && npm start -- -p 3104   (one shell)
 //   node scripts/e2e-sakura-background.mjs                                     (another)
 //   mv .env.local.keep .env.local && npm run build   (restore Supabase mode)
-// NOTE (minimalist overhaul): the full homepage lives behind Play — every
-// part enters the app first (signed-in seed: PLAY -> /dashboard -> back
-// home). Once entered, the tab stays in the app view, so later goto("/")
-// calls land on FullHome.
+// NOTE (landing removal 2026-12-09): "/" renders FullHome directly for
+// every visitor — there is no landing step and nothing to "enter" first.
 // Verifies, in a real browser:
 //  - fixed sage field #435146 covers the viewport on the homepage
-//  - exactly two minimalist branch SVGs, top-right + bottom-left corners,
-//    swaying (sakura-breeze-sway, rotate -1.5deg <-> 1.5deg, running)
-//  - one petal canvas, 15–20 petals (#f3b8c2), provably moving diagonally
-//  - NO old system on the homepage: no SakuraRain canvas, no SakuraBranch
+//  - exactly two corner branches from the GLOBAL layer (SakuraBranch,
+//    top-right + bottom-left), swaying (sakura-branch-sway, running)
+//  - one petal canvas (the global SakuraRain), 28–90 petals, ~1.5x fall
+//    speed, provably moving diagonally down-left, plus sparkles
+//  - NO double system: exactly one canvas, no old sakura-bg-branch testids
 //  - centre clean: branch boxes stay in the corners (never the middle third)
 //  - all homepage CTAs still clickable, 0 overflow + 0 console/page errors
 //  - FPS measured honestly with an rAF counter (headless software rendering
@@ -61,18 +60,14 @@ async function measureFps(page, ms = 2000) {
 }
 async function canvasSnapshot(page) {
   return page.evaluate(() => {
-    const c = document.querySelector('[data-testid="sakura-bg-canvas"]');
+    const c = document.querySelector('[data-testid="sakura-rain-canvas"]');
     return c ? c.toDataURL() : null;
   });
 }
-// Enter the app from the minimalist landing (signed-in seed): PLAY NOW
-// enters the homepage (entered FullHome) directly. No-op if already in.
+// The landing is gone (2026-12-09): "/" renders FullHome directly, so
+// there is nothing to "enter" — just wait for the homepage heading.
 async function enterApp(page) {
-  const play = page.getByRole("button", { name: "PLAY NOW", exact: true });
-  if ((await play.count()) === 0) return;
-  await play.click();
   await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
-  await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
 }
 
 const browser = await chromium.launch({ executablePath: exe });
@@ -91,7 +86,7 @@ const browser = await chromium.launch({ executablePath: exe });
   // set by the client effect, so it only exists once React has hydrated;
   // without this, checks read the SSR shell). On a production build this
   // resolves almost immediately.
-  await page.waitForFunction(() => document.querySelector('[data-testid="sakura-bg-canvas"]')?.hasAttribute("data-petal-count"), null, { timeout: 20000 });
+  await page.waitForFunction(() => document.querySelector('[data-testid="sakura-rain-canvas"]')?.hasAttribute("data-petal-count"), null, { timeout: 20000 });
   await page.waitForTimeout(800);
 
   const bg = await page.evaluate(() => {
@@ -103,8 +98,8 @@ const browser = await chromium.launch({ executablePath: exe });
   });
   check("bg: fixed sage field #435146 covers the viewport", bg?.bg === "rgb(67, 81, 70)" && bg?.position === "fixed" && bg?.pointerEvents === "none" && bg?.zIndex === "-10" && bg?.w === 1440 && bg?.h === 900, JSON.stringify(bg));
   check("bg: exactly one background layer", (await page.locator('[data-testid="sakura-background"]').count()) === 1);
-  check("branches: exactly two corner branches", (await page.locator('[data-testid="sakura-bg-branch"]').count()) === 2);
-  const branchBoxes = await page.evaluate(() => [...document.querySelectorAll('[data-testid="sakura-bg-branch"]')].map((el) => {
+  check("branches: exactly two corner branches", (await page.locator('[data-testid="sakura-branch"]').count()) === 2);
+  const branchBoxes = await page.evaluate(() => [...document.querySelectorAll('[data-testid="sakura-branch"]')].map((el) => {
     const r = el.getBoundingClientRect();
     return { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom) };
   }));
@@ -115,29 +110,30 @@ const browser = await chromium.launch({ executablePath: exe });
   check("branches: bottom-left anchored at the bottom-left corner", !!bl, JSON.stringify(branchBoxes));
   check("branches: boxes stay out of the middle third (centre clean)", branchBoxes.every((b) => b.bottom <= vh * 0.42 || b.top >= vh * 0.58), JSON.stringify(branchBoxes));
   const sway = await page.evaluate(() => {
-    const svg = document.querySelector('[data-testid="sakura-bg-branch"] svg');
+    const svg = document.querySelector('[data-testid="sakura-branch"] svg');
     if (!svg) return null;
     const anims = svg.getAnimations();
     const a = anims.find((x) => x instanceof CSSAnimation);
     return { name: getComputedStyle(svg).animationName, running: !!a && a.playState === "running", duration: a ? a.effect?.getComputedTiming().duration : null };
   });
-  check("branches: breeze sway is a running CSS animation (sakura-breeze-sway)", sway?.name === "sakura-breeze-sway" && sway?.running === true, JSON.stringify(sway));
+  check("branches: branch sway is a running CSS animation (sakura-branch-sway)", sway?.name === "sakura-branch-sway" && sway?.running === true, JSON.stringify(sway));
   const swayMoves = await page.evaluate(async () => {
-    const svg = document.querySelector('[data-testid="sakura-bg-branch"] svg');
+    const svg = document.querySelector('[data-testid="sakura-branch"] svg');
     if (!svg) return null;
     const t0 = getComputedStyle(svg).transform;
     await new Promise((r) => setTimeout(r, 1200));
     return { t0, t1: getComputedStyle(svg).transform, changed: t0 !== getComputedStyle(svg).transform };
   });
   check("branches: sway transform actually changes over 1.2s", swayMoves?.changed === true, JSON.stringify(swayMoves));
-  const petalCount = await page.evaluate(() => document.querySelector('[data-testid="sakura-bg-canvas"]')?.getAttribute("data-petal-count"));
-  check("petals: canvas renders 15–20 petals", petalCount !== null && +petalCount >= 15 && +petalCount <= 20, `count=${petalCount}`);
+  const petalCount = await page.evaluate(() => document.querySelector('[data-testid="sakura-rain-canvas"]')?.getAttribute("data-petal-count"));
+  check("petals: canvas renders 28–90 petals (global layer)", petalCount !== null && +petalCount >= 28 && +petalCount <= 90, `count=${petalCount}`);
   const snap0 = await canvasSnapshot(page);
   await page.waitForTimeout(1500);
   const snap1 = await canvasSnapshot(page);
   check("petals: canvas pixels change over 1.5s (petals provably move)", snap0 !== null && snap1 !== null && snap0 !== snap1);
   check("no double system: exactly one canvas on the homepage", (await page.locator("canvas").count()) === 1, `${await page.locator("canvas").count()} canvas(es)`);
-  check("no double system: old SakuraBranch testids are gone", (await page.locator('[data-testid="sakura-branch"]').count()) === 0);
+  check("no double system: old sakura-bg-branch testids are gone", (await page.locator('[data-testid="sakura-bg-branch"]').count()) === 0);
+  check("unified layer: global sakura-branch present (2)", (await page.locator('[data-testid="sakura-branch"]').count()) === 2);
   const fps = await measureFps(page, 2000);
   console.log(`FPS (desktop 1440, headless software rendering): ${fps}`);
   check("fps: measured and reported (headless number, see log)", typeof fps === "number" && fps > 0, `${fps} fps`);
@@ -184,15 +180,15 @@ const browser = await chromium.launch({ executablePath: exe });
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await enterApp(page);
   await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
-  await page.waitForFunction(() => document.querySelector('[data-testid="sakura-bg-canvas"]')?.hasAttribute("data-petal-count"), null, { timeout: 20000 });
+  await page.waitForFunction(() => document.querySelector('[data-testid="sakura-rain-canvas"]')?.hasAttribute("data-petal-count"), null, { timeout: 20000 });
   const bg = await page.evaluate(() => {
     const el = document.querySelector('[data-testid="sakura-background"]');
     return el ? getComputedStyle(el).backgroundColor : null;
   });
   check("mobile: sage field #435146", bg === "rgb(67, 81, 70)", bg);
-  check("mobile: two branches + one canvas", (await page.locator('[data-testid="sakura-bg-branch"]').count()) === 2 && (await page.locator("canvas").count()) === 1);
-  const petalCount = await page.evaluate(() => document.querySelector('[data-testid="sakura-bg-canvas"]')?.getAttribute("data-petal-count"));
-  check("mobile: canvas renders 15–20 petals", petalCount !== null && +petalCount >= 15 && +petalCount <= 20, `count=${petalCount}`);
+  check("mobile: two branches + one canvas", (await page.locator('[data-testid="sakura-branch"]').count()) === 2 && (await page.locator("canvas").count()) === 1);
+  const petalCount = await page.evaluate(() => document.querySelector('[data-testid="sakura-rain-canvas"]')?.getAttribute("data-petal-count"));
+  check("mobile: canvas renders 28–90 petals (global layer)", petalCount !== null && +petalCount >= 28 && +petalCount <= 90, `count=${petalCount}`);
   const fps = await measureFps(page, 2000);
   console.log(`FPS (mobile 390, headless software rendering): ${fps}`);
   check("mobile: fps measured", typeof fps === "number" && fps > 0, `${fps} fps`);
@@ -220,16 +216,17 @@ const browser = await chromium.launch({ executablePath: exe });
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await enterApp(page);
   await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
-  // Hydration gate: the SSR shell renders the canvas (server snapshot says
-  // petals on); only after hydration does the client pref remove it.
-  await page.waitForFunction(() => document.querySelector('[data-testid="sakura-background"]')?.children.length === 0, null, { timeout: 20000 });
+  // Hydration gate: the SSR shell renders the canvas + branches (server
+  // snapshot says petals on); only after hydration does the client pref
+  // remove them.
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="sakura-branch"]').length === 0, null, { timeout: 20000 });
   const bg = await page.evaluate(() => {
     const el = document.querySelector('[data-testid="sakura-background"]');
     return el ? getComputedStyle(el).backgroundColor : null;
   });
   check("petals off: sage field still shows", bg === "rgb(67, 81, 70)", bg);
-  check("petals off: canvas hidden", (await page.locator('[data-testid="sakura-bg-canvas"]').count()) === 0);
-  check("petals off: branches hidden", (await page.locator('[data-testid="sakura-bg-branch"]').count()) === 0);
+  check("petals off: canvas hidden", (await page.locator('[data-testid="sakura-rain-canvas"]').count()) === 0);
+  check("petals off: branches hidden", (await page.locator('[data-testid="sakura-branch"]').count()) === 0);
   await ctx.close();
 }
 
@@ -244,11 +241,11 @@ const browser = await chromium.launch({ executablePath: exe });
   // Hydration gate: wait until the still frame is actually drawn (a blank
   // canvas is ~2KB; a drawn one is ~49KB).
   await page.waitForFunction(() => {
-    const c = document.querySelector('[data-testid="sakura-bg-canvas"]');
+    const c = document.querySelector('[data-testid="sakura-rain-canvas"]');
     return c && c.toDataURL().length > 5000;
   }, null, { timeout: 20000 });
   const dur = await page.evaluate(() => {
-    const el = document.querySelector(".sakura-breeze-sway");
+    const el = document.querySelector(".sakura-branch-sway");
     return el ? parseFloat(getComputedStyle(el).animationDuration) : null;
   });
   check("reduced-motion: branch sway collapses (<=0.01ms)", dur !== null && dur <= 0.0001, `duration=${dur}s`);

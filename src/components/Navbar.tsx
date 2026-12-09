@@ -12,8 +12,7 @@ import SignInModal from "@/components/SignInModal";
 // Sakura Eclipse navbar (2026-12-09 dashboard redesign): the app chrome
 // carries the five main sections — Dashboard, Draft, Characters, Universes,
 // Leaderboard — with the active tab in a purple gradient + glowing bottom
-// border, matching the dashboard reference. (The landing page itself still
-// has no navbar — AppChrome hides it there.)
+// border, matching the dashboard reference.
 const LINKS = [
   { href: "/dashboard", label: "Dashboard", icon: Home, tint: "#B04CFF" },
   { href: "/games", label: "Games", icon: Gamepad2, tint: "#A855F7" },
@@ -81,13 +80,14 @@ export default function Navbar() {
             </>
           ) : (
             <>
-              <button onClick={() => setSignInOpen(true)} className="px-4 py-2 text-sm font-semibold hover:text-white text-muted">Log in</button>
+              <button data-testid="nav-login" onClick={() => setSignInOpen(true)} className="px-4 py-2 text-sm font-semibold hover:text-white text-muted">Log in</button>
               <Link href="/signup" className="gradient-bg sakura-glow rounded-lg px-4 py-2 text-sm font-bold">Sign up</Link>
               <Link href="/settings" className="p-2 rounded-lg hover:bg-white/10" title="Settings" aria-label="Settings"><Settings size={18} /></Link>
             </>
           )}
         </div>
         <button
+          data-testid="nav-menu-button"
           className={`menu-btn xl:hidden ${open ? "open" : ""}`}
           onClick={() => setOpen(!open)}
           aria-label={open ? "Close menu" : "Open menu"}
@@ -104,6 +104,7 @@ export default function Navbar() {
             animate={{ opacity: 1, y: 0, height: "auto" }}
             exit={{ opacity: 0, y: -10, height: 0 }}
             transition={{ duration: 0.22, ease: "easeOut" }}
+            data-testid="nav-menu-panel"
             className="xl:hidden overflow-hidden"
           >
             <div className="mx-4 mb-4 rounded-2xl glass p-2 border-t-2 border-t-[#EC4899]/60">
@@ -147,7 +148,7 @@ export default function Navbar() {
                   </>
                 ) : (
                   <div className="flex gap-2">
-                    <button onClick={() => { setOpen(false); setSignInOpen(true); }} className="flex-1 text-center py-2.5 rounded-xl bg-white/10 font-semibold text-sm">Log in</button>
+                    <button data-testid="nav-menu-login" onClick={() => { setOpen(false); setSignInOpen(true); }} className="flex-1 text-center py-2.5 rounded-xl bg-white/10 font-semibold text-sm">Log in</button>
                     <Link href="/signup" onClick={() => setOpen(false)} className="flex-1 text-center py-2.5 rounded-xl gradient-bg sakura-glow font-bold text-sm">Sign up</Link>
                   </div>
                 )}

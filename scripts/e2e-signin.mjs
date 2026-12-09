@@ -9,11 +9,10 @@
 // /privacy and /auth/callback load; the footer shows "Made by Spydex" and
 // the spydexdraftx@gmail.com mailto link.
 //
-// NOTE (minimalist overhaul): "/" is the clean landing (no navbar, minimal
-// link-free footer) — the navbar + full footer live on non-landing routes
-// and in the app view after Play. The footer/modal checks below therefore
-// run from /characters, and the mobile modal is the landing's auto-opened
-// one.
+// NOTE (landing removal 2026-12-09): "/" is the homepage directly — the
+// navbar + full footer live on every route now. The footer checks below
+// run from /characters as before; the mobile modal opens via the
+// Play Online tile (login only on play).
 import { chromium } from "playwright-core";
 import fs from "node:fs";
 import path from "node:path";
@@ -40,7 +39,7 @@ await page.addInitScript(seedUser);
 page.on("pageerror", (e) => { failures++; console.log("PAGE ERROR:", e.message); });
 page.on("console", (m) => { if (m.type() === "error") { failures++; console.log("CONSOLE ERROR:", m.text()); } });
 
-// 1. Full footer (on a non-landing route): Made by Spydex + email link
+// 1. Full footer: Made by Spydex + email link
 await page.goto(BASE + "/characters", { waitUntil: "networkidle" });
 const bodyText = await page.textContent("body");
 check("footer shows Made by Spydex", bodyText?.includes("Made by") && bodyText?.includes("Spydex"));
@@ -80,7 +79,7 @@ await page.fill('[role="dialog"] input[type="email"]', "demo@sdx.gg");
 await page.fill('[role="dialog"] input[type="password"]', "demo123");
 await page.click('[role="dialog"] button:has-text("LOG IN")');
 await page.waitForURL(`${BASE}/`, { timeout: 8000 });
-check("modal email login -> homepage (entered FullHome)", page.url() === BASE + "/");
+check("modal email login -> homepage (FullHome)", page.url() === BASE + "/");
 check("modal closed after login", (await page.getByRole("dialog", { name: "Sign in or sign up" }).count()) === 0);
 check("homepage shows username", (await page.textContent("body"))?.includes("DemoDrafter"));
 check("after login: header has no Log in / Sign up", (await page.locator("header").getByRole("button", { name: "Log in", exact: true }).count()) === 0 && (await page.locator('header a[href="/signup"]').count()) === 0);
@@ -106,12 +105,11 @@ for (const [p, needle] of [["/terms", "Terms of Use"], ["/privacy", "Privacy Pol
 const overflow = await noOverflow(page);
 check("no horizontal overflow (desktop)", overflow === 0, overflow + "px");
 
-// Mobile modal: login-on-play (2026-12-09) — the landing no longer
-// auto-opens the modal, so open it via PLAY NOW and verify it renders
-// without overflow.
+// Mobile modal: login-on-play — no modal auto-opens, so open it via the
+// Play Online tile and verify it renders without overflow.
 const mob = await browser.newPage({ viewport: { width: 390, height: 844 } });
 await mob.goto(BASE, { waitUntil: "networkidle" });
-await mob.getByRole("button", { name: "PLAY NOW", exact: true }).click();
+await mob.locator('[data-mode-tile="play-online"]').click();
 await mob.waitForSelector('[role="dialog"]', { timeout: 10000 });
 const mobOverflow = await mob.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 check("no horizontal overflow (mobile modal)", mobOverflow === 0, mobOverflow + "px");

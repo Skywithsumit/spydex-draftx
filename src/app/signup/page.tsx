@@ -5,7 +5,6 @@ import Link from "next/link";
 import { z } from "zod";
 import { getUsers, saveUsers, setSession, uid, AVATAR_COLORS, clearGuestSession } from "@/lib/store";
 import { getBackendMode, signUpWithSupabase, friendlyAuthError } from "@/lib/supabase";
-import { markEntered } from "@/lib/entered";
 import { useAuth } from "@/lib/auth";
 
 const schema = z.object({
@@ -41,9 +40,8 @@ export default function SignupPage() {
       if (res.needsConfirmation) { setMsg("Account created — check your email to confirm it, then log in."); return; }
       clearGuestSession();
       window.dispatchEvent(new Event("sdx-session"));
-      // New account: land on the homepage (entered FullHome) with all
+      // New account: land on the homepage (FullHome) with all
       // options + PLAY — not the dashboard (Sumit 2026-12-09).
-      markEntered();
       router.push("/");
       return;
     }
@@ -54,9 +52,8 @@ export default function SignupPage() {
     users.push(user); saveUsers(users); setSession(user);
     setBusy(false);
     window.dispatchEvent(new Event("sdx-session"));
-    // New account: land on the homepage (entered FullHome) — not the
+    // New account: land on the homepage (FullHome) — not the
     // dashboard (Sumit 2026-12-09).
-    markEntered();
     router.push("/");
   };
   if (loading || user) {

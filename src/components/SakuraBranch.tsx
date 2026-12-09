@@ -11,16 +11,17 @@ import { usePreferences } from "@/lib/preferences";
 // corner, a few twigs, and clusters of small 5-petal blossoms (SPYDEX pink
 // palette + white, gold centres) placed at the twig tips. The same drawing
 // is mirrored for the bottom-left corner. Decorative only: pointer-events
-// none, aria-hidden, fixed to the viewport corners behind the content
-// (z-index comes from the `className` prop — z-[1] on the homepage, -z-10
-// everywhere else, matching the SakuraRain canvas). A very gentle sway
-// (`.sakura-branch-sway` in globals.css) is collapsed by the global
-// reduced-motion / reduce-effects rules, like all other motion.
+// none, aria-hidden, fixed to the viewport corners at z-[1] (above page
+// backgrounds and hero art, below the navbar/menus/modals), matching the
+// SakuraRain canvas. A very gentle sway (`.sakura-branch-sway` in
+// globals.css) is collapsed by the global reduced-motion / reduce-effects
+// rules, like all other motion.
 //
-// Gated by the same stored preferences as SakuraRain: petals off or
-// reduce-effects on hides the branches entirely. Under
-// prefers-reduced-motion the branches stay as a still frame (SVG is static;
-// the falling leaves just don't move — see SakuraRain).
+// Gated by the same stored preferences as SakuraRain: petals off or an
+// explicit "Reduce effects" ON hides the branches entirely. Under an
+// OS-level prefers-reduced-motion (no explicit setting) the branches stay
+// as a still frame (SVG is static; the sway collapses via the global
+// data-reduce-effects CSS rule) — the theme stays visible without moving.
 function BranchArt({ defId, flip = false }: { defId: string; flip?: boolean }) {
   const art = (
     <>
@@ -80,7 +81,13 @@ function BranchArt({ defId, flip = false }: { defId: string; flip?: boolean }) {
 
 export default function SakuraBranch({ className = "z-[1]" }: { className?: string } = {}) {
   const prefs = usePreferences();
-  const enabled = prefs.petals && !prefs.reduce;
+  // Petals setting OFF hides the branches; an explicit "Reduce
+  // effects" ON hides them too. Snapshot-driven gate (same as
+  // SakuraRain): a direct localStorage read at render breaks
+  // hydration, leaving the SSR branches in the DOM. An OS-level
+  // prefers-reduced-motion (no explicit setting) keeps the branches
+  // visible but still — the sway animation collapses via CSS.
+  const enabled = prefs.petals && !prefs.reduceExplicit;
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
   const defId = `sdx-blossom-${id}`;
 

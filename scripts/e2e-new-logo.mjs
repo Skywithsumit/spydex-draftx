@@ -4,13 +4,14 @@
 //   node scripts/e2e-new-logo.mjs            (another)
 //   mv .env.local.keep .env.local && npm run build   (restore Supabase mode)
 // Verifies, in a real browser: the red emblem renders in the navbar and the
-// footer (with the SVG fallback intact in the DOM path), the purple banner
-// renders in the hero, /favicon.svg serves HTTP 200, no broken images, and
-// 0 horizontal overflow on desktop 1440 + mobile 390.
+// footer (with the SVG fallback intact in the DOM path), the logo banner is
+// NOT on the homepage (removed 2026-12-09 per Sumit), /favicon.svg serves
+// HTTP 200, no broken images, and 0 horizontal overflow on desktop 1440 +
+// mobile 390.
 //
-// NOTE (minimalist overhaul): the full homepage lives behind Play — enter
-// the app first (landing auto-opens the auth modal; Continue as Guest),
-// then "/" shows the full homepage with navbar + hero + footer.
+// NOTE (landing removal 2026-12-09): "/" renders FullHome directly —
+// enter as a guest via the Play Online tile -> auth modal -> Continue
+// as Guest; "/" then shows the full homepage with navbar + hero + footer.
 import { chromium } from "playwright-core";
 import fs from "node:fs";
 import path from "node:path";
@@ -31,18 +32,17 @@ async function overflow(page) {
 async function imgOk(page, locator) {
   return await locator.evaluate((el) => el.complete && el.naturalWidth > 0).catch(() => false);
 }
-// Enter the app from the minimalist landing (signed-out): PLAY NOW opens
-// the auth modal (no auto-open on load), then Continue as Guest enters.
-// No-op once the tab is entered (no PLAY NOW button on the homepage).
+// Enter as a guest from the homepage (signed-out): the Play Online tile
+// opens the auth modal (no auto-open on load), then Continue as Guest
+// enters. No-op once signed in (the tile is a link to /create then).
 async function enterApp(page) {
-  const play = page.getByRole("button", { name: "PLAY NOW", exact: true });
-  if ((await play.count()) === 0) return;
-  const dialog = page.getByRole("dialog", { name: "Sign in or sign up" });
-  await play.click();
-  await dialog.waitFor({ timeout: 5000 });
+  const tile = page.locator('[data-mode-tile="play-online"]');
+  if ((await tile.count()) === 0) return;
+  if ((await tile.getAttribute("href")) !== null) return; // already signed in
+  await tile.click();
+  await page.getByRole("dialog", { name: "Sign in or sign up" }).waitFor({ timeout: 5000 });
   await page.getByRole("button", { name: "Continue as Guest", exact: true }).click();
-  // Guest entry lands on the homepage (entered FullHome) with all
-  // options + PLAY — not the dashboard.
+  // Guest entry stays on the homepage (FullHome) with all options + PLAY.
   await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
   await page.goto(BASE + "/", { waitUntil: "networkidle" });
 }
@@ -65,11 +65,10 @@ try {
   const navbarSrc = await logos.first().getAttribute("src").catch(() => "");
   check("navbar emblem is logo-emblem", (navbarSrc || "").includes("logo-emblem"));
 
-  const banner = page.locator('img[alt*="logo banner"]');
-  check("hero banner img present", (await banner.count()) === 1);
-  check("hero banner loaded", await imgOk(page, banner));
-  const bannerSrc = await banner.getAttribute("src").catch(() => "");
-  check("hero banner is logo-banner", (bannerSrc || "").includes("logo-banner"));
+  // Logo banner removed 2026-12-09 (Sumit: "yeh wla remove kardo") — the
+  // hero keeps the pill + "DRAFT. BATTLE. DOMINATE." headline, no banner.
+  const banner = page.locator('img[src*="logo-banner"], img[alt*="logo banner"]');
+  check("no logo-banner image on homepage", (await banner.count()) === 0);
 
   const fav = await page.request.get(BASE + "/favicon.svg");
   check("favicon.svg HTTP 200", fav.status() === 200, `status ${fav.status()}`);
@@ -108,8 +107,8 @@ try {
   await enterApp(m);
   const mLogos = m.locator('a[aria-label="SPYDEX DRAFTX — home"] img');
   check("mobile navbar emblem loaded", await imgOk(m, mLogos.first()));
-  const mBanner = m.locator('img[alt*="logo banner"]');
-  check("mobile hero banner loaded", await imgOk(m, mBanner));
+  const mBanner = m.locator('img[src*="logo-banner"], img[alt*="logo banner"]');
+  check("no logo-banner image (mobile)", (await mBanner.count()) === 0);
   check("no horizontal overflow (mobile)", (await overflow(m)) <= 0, `overflow ${(await overflow(m))}px`);
   check("no console/page errors (mobile)", mErrors.length === 0, mErrors.slice(0, 3).join(" | "));
   await m.screenshot({ path: path.join(OUT, "04-hero-mobile.png") });

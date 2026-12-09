@@ -25,7 +25,7 @@ await page.fill('input[type="email"]', "e2e@sdx.gg");
 await page.fill('input[type="password"]', "secret123");
 await page.click('button:has-text("SIGN UP")');
 await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
-check("signup -> homepage (entered FullHome)", page.url() === BASE + "/");
+check("signup -> homepage (FullHome)", page.url() === BASE + "/");
 check("homepage shows username", (await page.textContent("body"))?.includes("E2ETester"));
 
 // 2. Logout + login (round trip)

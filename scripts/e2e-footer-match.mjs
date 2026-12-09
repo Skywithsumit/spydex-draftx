@@ -10,11 +10,13 @@
 //    the same transparent background (no darker strip); all 13 footer
 //    links present with real hrefs and every route returns 200; "Made by
 //    Spydex" + disclaimer text verbatim; 0 overflow, 0 console errors.
-//  Part 2 (desktop 1440, entered /): the Footer sits on the sage
+//  Part 2 (desktop 1440, homepage /): the Footer sits on the sage
 //    #435146 SakuraBackground field (transparent footer, sage layer
 //    present and viewport-covering) — same colour as the website.
-//  Part 3 (desktop 1440, un-entered /): MinimalFooter is transparent
-//    over the landing hero, reference text, zero links.
+//  Part 3 (desktop 1440, signed-out /): the full app Footer on the
+//    homepage (landing + MinimalFooter removed 2026-12-09) —
+//    transparent on sage, all 14 links (12 route links + logo home
+//    link + mailto; Log in / Sign up shown).
 //  Part 4 (mobile 390): app-view + entered-home footers, 0 overflow.
 //  Part 5 (video): records the desktop footer tour to footer-match.webm
 //    (+ .mp4 when ffmpeg exists).
@@ -121,19 +123,18 @@ const EXPECTED_LINKS = [
   await ctx.close();
 }
 
-// ---------- Part 2: desktop 1440 — entered homepage, footer on sage ----------
+// ---------- Part 2: desktop 1440 — homepage, footer on sage ----------
 {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  await ctx.addInitScript(() => window.sessionStorage.setItem("sdx-entered", "1"));
   const page = await ctx.newPage();
   attachLog(page, "desktop-home");
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
   await page.waitForTimeout(800);
   const footer = page.locator("footer").first();
-  check("entered home: footer visible", (await footer.count()) === 1);
+  check("home: footer visible", (await footer.count()) === 1);
   const bg = await footer.evaluate((el) => getComputedStyle(el).backgroundColor);
-  check("entered home: footer transparent (sage shows through)", bg === "rgba(0, 0, 0, 0)", bg);
+  check("home: footer transparent (sage shows through)", bg === "rgba(0, 0, 0, 0)", bg);
   const sage = await page.evaluate(() => {
     const els = [...document.querySelectorAll("body *")].filter((el) => {
       const cs = getComputedStyle(el);
@@ -143,31 +144,36 @@ const EXPECTED_LINKS = [
     });
     return els.length;
   });
-  check("entered home: sage #435146 layer present and viewport-covering", sage >= 1, `found ${sage}`);
+  check("home: sage #435146 layer present and viewport-covering", sage >= 1, `found ${sage}`);
   const barBg = await page.locator("footer div", { hasText: "Fictional fan-made game stats" }).last()
     .evaluate((el) => getComputedStyle(el).backgroundColor);
-  check("entered home: bottom bar same transparent background", barBg === "rgba(0, 0, 0, 0)", barBg);
-  check("entered home: no horizontal overflow", (await overflow(page)) === 0, `${await overflow(page)}px`);
-  await footerClip(page, "03-entered-home-footer-desktop.png");
+  check("home: bottom bar same transparent background", barBg === "rgba(0, 0, 0, 0)", barBg);
+  check("home: no horizontal overflow", (await overflow(page)) === 0, `${await overflow(page)}px`);
+  await footerClip(page, "03-home-footer-desktop.png");
   await ctx.close();
 }
 
-// ---------- Part 3: desktop 1440 — un-entered landing, MinimalFooter ----------
+// ---------- Part 3: desktop 1440 — signed-out homepage, full app footer ----------
+// The landing (and its MinimalFooter) is gone: "/" renders FullHome
+// directly with the full app Footer — transparent over the sage field,
+// all 14 links (12 route links + logo home link + mailto; signed-out
+// shows Log in / Sign up).
 {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
-  attachLog(page, "desktop-landing");
+  attachLog(page, "desktop-home-signed-out");
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
-  await page.waitForTimeout(1200);
+  await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
+  await page.waitForTimeout(800);
   await dismissModalIfAny(page);
   const footer = page.locator("footer").first();
-  check("landing: minimal footer visible", (await footer.count()) === 1);
+  check("signed-out home: footer visible", (await footer.count()) === 1);
   const bg = await footer.evaluate((el) => getComputedStyle(el).backgroundColor);
-  check("landing: minimal footer transparent (hero shows through)", bg === "rgba(0, 0, 0, 0)", bg);
-  check("landing: minimal footer text present", (await footer.getByText("© 2026 SPYDEX DRAFTX. Made for Anime Fans.").count()) === 1);
-  check("landing: minimal footer has zero links (no dead links)", (await footer.locator("a").count()) === 0);
-  check("landing: no horizontal overflow", (await overflow(page)) === 0, `${await overflow(page)}px`);
-  await footerClip(page, "04-landing-footer-desktop.png");
+  check("signed-out home: footer transparent (sage shows through)", bg === "rgba(0, 0, 0, 0)", bg);
+  check("signed-out home: all 14 footer links present", (await footer.locator("a").count()) === 14, `${await footer.locator("a").count()} links`);
+  check("signed-out home: Log in / Sign up links shown", (await footer.locator('a[href="/login"]').count()) === 1 && (await footer.locator('a[href="/signup"]').count()) === 1);
+  check("signed-out home: no horizontal overflow", (await overflow(page)) === 0, `${await overflow(page)}px`);
+  await footerClip(page, "04-home-footer-desktop.png");
   await ctx.close();
 }
 
@@ -189,7 +195,6 @@ const EXPECTED_LINKS = [
 }
 {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
-  await ctx.addInitScript(() => window.sessionStorage.setItem("sdx-entered", "1"));
   const page = await ctx.newPage();
   attachLog(page, "mobile-home");
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
@@ -197,11 +202,11 @@ const EXPECTED_LINKS = [
   await page.waitForTimeout(800);
   const footer = page.locator("footer").first();
   const bg = await footer.evaluate((el) => getComputedStyle(el).backgroundColor);
-  check("mobile: entered-home footer transparent on sage", bg === "rgba(0, 0, 0, 0)", bg);
-  check("mobile: no horizontal overflow (entered home)", (await overflow(page)) === 0, `${await overflow(page)}px`);
+  check("mobile: home footer transparent on sage", bg === "rgba(0, 0, 0, 0)", bg);
+  check("mobile: no horizontal overflow (home)", (await overflow(page)) === 0, `${await overflow(page)}px`);
   await footer.scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);
-  await page.screenshot({ path: path.join(OUT, "06-entered-home-footer-mobile.png") });
+  await page.screenshot({ path: path.join(OUT, "06-home-footer-mobile.png") });
   await ctx.close();
 }
 
@@ -223,7 +228,7 @@ const EXPECTED_LINKS = [
   await dismissModalIfAny(page);
   await page.locator("footer").first().scrollIntoViewIfNeeded();
   await page.waitForTimeout(1200);
-  check("video: landing footer in view", true);
+  check("video: homepage footer in view", true);
   const videoPath = await page.video().path();
   await ctx.close();
   const target = path.join(OUT, "footer-match.webm");

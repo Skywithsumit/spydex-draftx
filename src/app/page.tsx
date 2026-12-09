@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion, type Variants } from "framer-motion";
@@ -10,8 +10,6 @@ import { ratingTier } from "@/lib/rating";
 import { computeStats, useBrowserValue } from "@/lib/store";
 import { dailyInfo, dailyTierLetter, DAILY_TIER_COLORS, type DailyInfo } from "@/lib/daily";
 import { playAsGuest } from "@/lib/auth";
-import { isEntered } from "@/lib/entered";
-import LandingView from "@/components/LandingView";
 import CharacterCard from "@/components/CharacterCard";
 import ModeButtons from "@/components/ModeButtons";
 import SakuraBackground from "@/components/SakuraBackground";
@@ -140,9 +138,11 @@ function DailyDraftCard({ info }: { info: DailyInfo }) {
   );
 }
 
-// Main-app home: the full existing homepage (hero, ModeButtons grid,
+// Main-app home: the full homepage (hero, ModeButtons grid,
 // Daily, Featured Battle, banners, marquee, characters, universes,
-// How It Works, leaderboard, FAQ). Shown on "/" only after Play.
+// How It Works, leaderboard, FAQ). Shown on "/" directly — the landing
+// step was removed 2026-12-09 (Sumit: the site opens straight on the
+// home page with all options + PLAY).
 function FullHome() {
   const router = useRouter();
   const reduceMotion = useReducedMotion();
@@ -175,11 +175,6 @@ function FullHome() {
         <div className="relative z-[2] mx-auto max-w-7xl px-4 py-14 md:py-20">
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
             <motion.div className="min-w-0 lg:col-span-7" variants={heroContainer} initial={reduceMotion ? false : "hidden"} animate="show">
-              {/* New brand banner: original purple logo art (swordsman, full moon,
-                  sakura, "SPYDEX DRAFTX" wordmark). Headline below is untouched. */}
-              <motion.div variants={heroItem} className="relative mb-5 w-full max-w-[560px] overflow-hidden rounded-2xl ring-1 ring-white/15 shadow-[0_0_36px_rgba(139,92,246,0.35)]">
-                <Image src="/images/logo-banner.png" alt="SPYDEX DRAFTX — original logo banner" width={2352} height={1008} loading="eager" sizes="(max-width: 1024px) 100vw, 560px" className="h-auto w-full" />
-              </motion.div>
               <motion.span variants={heroItem} className="inline-flex items-center gap-2 text-caption font-black tracking-[0.18em] text-pink-light bg-[#EC4899]/15 border border-[#EC4899]/40 rounded-full px-4 py-1.5 sm:text-xs sm:tracking-[0.25em]"><Flower2 size={14} className="sakura-float" /> SAKURA SEASON IN THE MULTIVERSE</motion.span>
               <motion.h1 variants={heroContainer} className="mt-5 text-[clamp(2.75rem,12.5vw,7.25rem)] font-black uppercase leading-[0.88] tracking-tight">
                 <motion.span variants={heroLine} custom={0} className="block text-cream">Draft.</motion.span>
@@ -214,7 +209,7 @@ function FullHome() {
                 </div>
               </motion.form>
               <motion.div variants={heroItem}>
-                <button onClick={async () => { setGuestErr(""); const res = await playAsGuest(); if (!res.ok) setGuestErr("Guest play is unavailable right now — please log in or try again."); /* Already on the homepage (entered) — stay here with all options + PLAY. */ }} className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-pink hover:text-white"><UserRound size={16} /> Play as Guest — no account needed</button>
+                <button onClick={async () => { setGuestErr(""); const res = await playAsGuest(); if (!res.ok) setGuestErr("Guest play is unavailable right now — please log in or try again."); /* Already on the homepage — stay here with all options + PLAY. */ }} className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-pink hover:text-white"><UserRound size={16} /> Play as Guest — no account needed</button>
                 {guestErr && <p className="text-sm text-red-400 mt-2">{guestErr}</p>}
                 <div className="mt-8 flex flex-wrap gap-8 text-sm text-sage-light">
                   <span><b className="text-cream text-xl block">{CHARACTERS.length}+</b>Characters</span>
@@ -381,27 +376,9 @@ function FullHome() {
   );
 }
 
-// "/" gate (minimalist overhaul): the clean landing until Play, the full
-// homepage after. `entered` lives in sessionStorage (`sdx-entered`), so a
-// fresh tab shows the landing again while in-tab navigation keeps the
-// main app.
+// "/" renders the full homepage directly — no landing step on entry
+// (Sumit 2026-12-09: the landing/intro page is removed; the site opens
+// straight on the home page with all options + PLAY).
 export default function Home() {
-  // Start un-entered (matching the server render) and sync from
-  // sessionStorage in the effect below — reading it in the initialiser
-  // would hydrate-mismatch for an entered tab (server always renders
-  // the landing). An entered tab briefly shows the landing, then the
-  // effect swaps in the full homepage.
-  const [entered, setEntered] = useState<boolean>(false);
-  useEffect(() => {
-    const sync = () => setEntered(isEntered());
-    sync();
-    window.addEventListener("sdx-entered-change", sync);
-    window.addEventListener("storage", sync);
-    return () => {
-      window.removeEventListener("sdx-entered-change", sync);
-      window.removeEventListener("storage", sync);
-    };
-  }, []);
-  if (!entered) return <LandingView onEntered={() => setEntered(true)} />;
   return <FullHome />;
 }

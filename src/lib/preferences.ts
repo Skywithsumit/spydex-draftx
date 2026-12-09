@@ -46,6 +46,18 @@ export interface Preferences {
   theme: ThemeId;
   petals: boolean;
   reduce: boolean;
+  /**
+   * True only when the user explicitly turned "Reduce effects" ON in
+   * Settings (stored value). Distinct from `reduce`, which also follows
+   * the OS prefers-reduced-motion default: the global sakura layer hides
+   * entirely only on the explicit setting ("no petals"), while an
+   * OS-level reduced-motion preference renders a still frame (branches +
+   * frozen petals) so the theme stays visible without animating.
+   * Lives in the snapshot (not a direct localStorage read at render)
+   * so the gate is hydration-safe: SSR renders the layer, hydration
+   * matches, and the post-hydration snapshot re-render hides it.
+   */
+  reduceExplicit: boolean;
   /** Sound effects (Web Audio synth, src/lib/sound.ts). Default ON. */
   sound: boolean;
   /** Battle animation quality. Default "high". */
@@ -80,6 +92,15 @@ function readReduce(): boolean {
     const v = localStorage.getItem(K.reduce);
     if (v !== null) return v === "true";
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch { /* storage unavailable */ }
+  return false;
+}
+
+/** Stored "Reduce effects" only — no OS fallback (see Preferences.reduceExplicit). */
+function readReduceExplicit(): boolean {
+  try {
+    if (typeof window === "undefined") return false;
+    return localStorage.getItem(K.reduce) === "true";
   } catch { /* storage unavailable */ }
   return false;
 }
@@ -120,8 +141,8 @@ function readMusic(): boolean {
 }
 
 export function readPreferences(): Preferences {
-  if (typeof window === "undefined") return { theme: "sakura", petals: true, reduce: false, sound: true, quality: "high", sfxVol: 100, musicVol: 60, music: false };
-  return { theme: readTheme(), petals: readPetals(), reduce: readReduce(), sound: readSound(), quality: readQuality(), sfxVol: readVol(K.sfxVol, 100), musicVol: readVol(K.musicVol, 60), music: readMusic() };
+  if (typeof window === "undefined") return { theme: "sakura", petals: true, reduce: false, reduceExplicit: false, sound: true, quality: "high", sfxVol: 100, musicVol: 60, music: false };
+  return { theme: readTheme(), petals: readPetals(), reduce: readReduce(), reduceExplicit: readReduceExplicit(), sound: readSound(), quality: readQuality(), sfxVol: readVol(K.sfxVol, 100), musicVol: readVol(K.musicVol, 60), music: readMusic() };
 }
 
 /** Apply the current preferences to <html> so CSS (globals.css) can react:
@@ -191,6 +212,6 @@ export function usePreferences(): Preferences {
     if (!snapshotCache.has("prefs")) snapshotCache.set("prefs", readPreferences());
     return snapshotCache.get("prefs") as Preferences;
   }, []);
-  const getServerSnapshot = useCallback((): Preferences => ({ theme: "sakura", petals: true, reduce: false, sound: true, quality: "high", sfxVol: 100, musicVol: 60, music: false }), []);
+  const getServerSnapshot = useCallback((): Preferences => ({ theme: "sakura", petals: true, reduce: false, reduceExplicit: false, sound: true, quality: "high", sfxVol: 100, musicVol: 60, music: false }), []);
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }

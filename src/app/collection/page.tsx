@@ -14,7 +14,6 @@ import {
 } from "@/lib/collection";
 import { getBattles, useBrowserValue, type BattleRecord } from "@/lib/store";
 import { fetchBattlesForUser } from "@/lib/supabase";
-import SakuraRain from "@/components/SakuraRain";
 
 const FALLBACK_DURATION_SEC = 40;
 
@@ -124,7 +123,8 @@ function CollectionInner() {
 
   return (
     <div className="relative">
-      <SakuraRain />
+      {/* No local SakuraRain here — the global layer in EffectsProvider
+          covers every route (one petal system, never two). */}
       <div className="relative z-[2] mx-auto max-w-7xl px-4 pb-12 pt-8">
         <Link href="/" className="inline-flex items-center gap-1 text-sm font-bold text-pink hover:text-white"><ArrowLeft size={16} /> Back home</Link>
 

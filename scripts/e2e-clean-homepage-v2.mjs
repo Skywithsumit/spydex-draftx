@@ -16,10 +16,8 @@
 //  - animations provably run, reduced-motion collapses, 0 overflow +
 //    0 console/page errors on desktop 1440 + mobile 390.
 //
-// NOTE (minimalist overhaul): the full homepage lives behind Play — every
-// part enters the app first (signed-in seed: PLAY -> /dashboard -> back
-// home). Once entered, the tab stays in the app view, so later goto("/")
-// calls land on FullHome.
+// NOTE (landing removal 2026-12-09): "/" renders FullHome directly for
+// every visitor — there is no landing step and nothing to "enter" first.
 import { chromium } from "playwright-core";
 import fs from "node:fs";
 import path from "node:path";
@@ -49,14 +47,10 @@ async function overflow(page) {
   return page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 }
 const tile = (page, id) => page.locator(`[data-mode-tile="${id}"]`);
-// Enter the app from the minimalist landing (signed-in seed): PLAY NOW
-// enters the homepage (entered FullHome) directly. No-op if already in.
+// The landing is gone (2026-12-09): "/" renders FullHome directly, so
+// there is nothing to "enter" — just wait for the homepage heading.
 async function enterApp(page) {
-  const play = page.getByRole("button", { name: "PLAY NOW", exact: true });
-  if ((await play.count()) === 0) return;
-  await play.click();
   await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
-  await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
 }
 
 const EXPECTED = [

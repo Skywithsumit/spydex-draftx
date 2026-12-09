@@ -11,10 +11,8 @@
 // collapses the animations, and 0 overflow + 0 console/page errors on
 // desktop 1440 + mobile 390.
 //
-// NOTE (minimalist overhaul): the full homepage lives behind Play — every
-// part enters the app first (signed-in: PLAY -> /dashboard -> back home;
-// signed-out: auth modal -> Continue as Guest). Once entered, the tab
-// stays in the app view, so later goto("/") calls land on FullHome.
+// NOTE (landing removal 2026-12-09): "/" renders FullHome directly for
+// every visitor — there is no landing step and nothing to "enter" first.
 import { chromium } from "playwright-core";
 import fs from "node:fs";
 import path from "node:path";
@@ -44,14 +42,10 @@ async function overflow(page) {
   return page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 }
 const tile = (page, id) => page.locator(`[data-mode-tile="${id}"]`);
-// Enter the app from the minimalist landing (signed-in seed): PLAY NOW
-// enters the homepage (entered FullHome) directly. No-op if already in.
+// The landing is gone (2026-12-09): "/" renders FullHome directly, so
+// there is nothing to "enter" — just wait for the homepage heading.
 async function enterApp(page) {
-  const play = page.getByRole("button", { name: "PLAY NOW", exact: true });
-  if ((await play.count()) === 0) return;
-  await play.click();
   await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
-  await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
 }
 
 // Every tile + where it must land. Room modes have no direct route, so they
@@ -144,14 +138,14 @@ const browser = await chromium.launch({ executablePath: exe });
   const page = await ctx.newPage();
   page.on("pageerror", (e) => log.push(`guest pageerror: ${e.message}`));
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
-  // Signed-out: the landing shows clean (no auto-opened modal); PLAY NOW
-  // opens the auth modal, then enter as a guest. After login (even as a
-  // guest) no auth entry shows: no Play as Guest tile, no Log in /
-  // Sign up in the header or footer — only the GUEST badge + the upgrade
-  // path ("Log in to save progress").
+  // Signed-out: the homepage shows directly (no landing, no auto-opened
+  // modal); the Play Online tile opens the auth modal, then enter as a
+  // guest. After login (even as a guest) no auth entry shows: no Play as
+  // Guest tile, no Log in / Sign up in the header or footer — only the
+  // GUEST badge + the upgrade path ("Log in to save progress").
   const dialog = page.getByRole("dialog", { name: "Sign in or sign up" });
   check("guest: no auth modal auto-opens on load", (await dialog.count()) === 0);
-  await page.getByRole("button", { name: "PLAY NOW", exact: true }).click();
+  await page.locator('[data-mode-tile="play-online"]').click();
   await dialog.waitFor({ timeout: 5000 });
   await dialog.getByRole("button", { name: "Continue as Guest" }).click();
   await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });

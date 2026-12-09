@@ -6,7 +6,7 @@
 // Verifies: hub hero + featured card render; all 14 mode tiles present;
 // the 5 live modes are real links that load their routes; the 9 Phase 2
 // modes are "Coming soon" NON-links (no <a> / <button> inside the tile);
-// navbar + landing menu carry a real Games entry; 0 horizontal overflow
+// the navbar carries a real Games entry (desktop nav + mobile menu); 0 horizontal overflow
 // and 0 console/page errors on desktop 1440 + mobile 390.
 // The pre-existing `getServerSnapshot should be cached` warning from
 // src/lib/preferences.ts:194 is a dev-mode warning and is filtered out.

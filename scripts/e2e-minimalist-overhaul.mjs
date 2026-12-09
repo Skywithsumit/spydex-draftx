@@ -1,27 +1,25 @@
-// E2E for the minimalist overhaul — run against the LOCAL-mode production
-// build:
+// E2E for the minimalist overhaul + landing removal — run against the
+// LOCAL-mode production build:
 //   mv .env.local .env.local.keep && npm run build && npm start -- -p 3104   (one shell)
 //   node scripts/e2e-minimalist-overhaul.mjs                                     (another)
 //   mv .env.local.keep .env.local && npm run build   (restore Supabase mode)
-// Verifies, in a real browser:
-//  Part 1 (desktop 1440): landing (no navbar, zero-link minimal footer,
-//    one big PLAY NOW, Menu button), login-on-play (2026-12-09: NO modal
-//    on load — PLAY NOW opens it: Google/Apple/Email + PROMINENT
-//    Continue as Guest), dismiss + PLAY NOW reopen, the expanded
-//    Menu panel (decision 6: FULL nav — Characters, Universes,
-//    Leaderboard, Daily Draft, Solo Role Draft, Collection, How to Play,
-//    Settings — plus PLAY / Log in / Continue as Guest), nav links land
-//    on real pages, menu Log in reopens the modal, menu Guest enters the
-//    app -> /dashboard with full chrome.
+// Verifies, in a real browser (landing removed 2026-12-09 — "/" IS the
+// homepage now, no landing step):
+//  Part 1 (desktop 1440): "/" renders FullHome directly (full Navbar,
+//    full Footer with links, 16 tiles signed-out, no PLAY NOW, no
+//    landing menu testids), login-on-play (NO modal on load — the Play
+//    Online tile opens it: Google/Apple/Email + PROMINENT Continue as
+//    Guest), dismiss + tile reopen, desktop nav links land on real
+//    pages, guest entry via the modal -> FullHome on /.
 //  Part 2 (signed-in, same context, fresh tab): a logged-in (guest)
-//    session sees NO modal on load; PLAY NOW goes straight
-//    to /dashboard.
-//  Part 3 (entered-tab hydration): reloading an entered tab swaps the
-//    server-rendered landing for the full homepage with NO hydration
+//    session sees NO modal on load; Play Online goes straight to /create.
+//  Part 3 (reload hydration): reloading keeps FullHome with NO hydration
 //    warnings and no console/page errors.
-//  Part 4 (mobile 390): landing, modal, full menu, guest entry, entered home.
+//  Part 4 (mobile 390): FullHome direct, modal, Navbar SAKURA MENU
+//    (7 rows: Dashboard, Games, Draft, Characters, Universes,
+//    Leaderboard, Settings), menu Log in opens the modal, guest entry.
 //  Part 5 (reduced-motion): the same flow works with reduced motion.
-//  Part 6 (video): records the desktop landing -> menu -> modal ->
+//  Part 6 (video): records the desktop homepage -> menu -> modal ->
 //    guest-entry flow to minimalist-overhaul.webm.
 // 0 horizontal overflow + 0 console/page errors throughout.
 import { chromium } from "playwright-core";
@@ -47,9 +45,17 @@ function attachLog(page, tag) {
   page.on("console", (m) => { if (m.type() === "error") log.push(`${tag} console error: ${m.text()}`); });
   page.on("pageerror", (e) => log.push(`${tag} pageerror: ${e.message}`));
 }
+// The Play Online tile is the PLAY entry now that the landing is gone:
+// a button opening the auth modal while signed out, a link to /create
+// once signed in.
+const playTile = (page) => page.locator('[data-mode-tile="play-online"]');
+async function openPlayModal(page) {
+  await playTile(page).click();
+  await page.getByRole("dialog", { name: "Sign in or sign up" }).waitFor({ timeout: 5000 });
+}
 async function openMenu(page) {
-  await page.getByTestId("landing-menu-button").click();
-  await page.getByTestId("landing-menu-panel").waitFor({ timeout: 5000 });
+  await page.getByTestId("nav-menu-button").click();
+  await page.getByTestId("nav-menu-panel").waitFor({ timeout: 5000 });
 }
 async function closeMenu(page) {
   await page.keyboard.press("Escape");
@@ -58,7 +64,7 @@ async function closeMenu(page) {
 
 const browser = await chromium.launch({ executablePath: exe });
 
-// ---------- Part 1: desktop 1440 — landing, modal, full menu, guest entry ----------
+// ---------- Part 1: desktop 1440 — FullHome direct, modal, nav, guest entry ----------
 {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
@@ -66,24 +72,24 @@ const browser = await chromium.launch({ executablePath: exe });
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page.waitForTimeout(1200);
 
-  // Landing: no navbar, minimal footer with zero links.
-  check("landing: no navbar (header absent)", (await page.locator("header").count()) === 0);
-  check("landing: footer has NO links at all", (await page.locator("footer a").count()) === 0, `${await page.locator("footer a").count()} links`);
-  check("landing: minimal footer shows copyright + Made for Anime Fans", /© 2026 SPYDEX DRAFTX/.test(await page.locator("footer").innerText()) && /Made for Anime Fans/.test(await page.locator("footer").innerText()));
-  check("landing: no ModeButtons grid / sections", (await page.locator("[data-mode-tile]").count()) === 0 && (await page.getByRole("heading", { name: "Choose Your Battle" }).count()) === 0);
-  check("landing: one big PLAY NOW button", (await page.getByRole("button", { name: "PLAY NOW", exact: true }).count()) === 1);
-  check("landing: Menu button present (data-testid)", (await page.getByTestId("landing-menu-button").count()) === 1);
-  check("landing: sage background canvas present", (await page.locator("canvas").count()) >= 1, `${await page.locator("canvas").count()} canvas`);
-  await page.screenshot({ path: path.join(OUT, "01-landing-desktop.png") });
+  // FullHome directly on "/": full Navbar, full Footer with links.
+  check("home: FullHome heading renders directly on /", (await page.getByRole("heading", { name: "Choose Your Battle" }).count()) === 1);
+  check("home: full Navbar present (header)", (await page.locator("header").count()) === 1);
+  check("home: full Footer with links present", (await page.locator("footer a").count()) > 0, `${await page.locator("footer a").count()} links`);
+  check("home: 16 tiles for a signed-out visitor (guest tile shown)", (await page.locator("[data-mode-tile]").count()) === 16, `${await page.locator("[data-mode-tile]").count()} tiles`);
+  check("home: no PLAY NOW button (landing removed)", (await page.getByRole("button", { name: "PLAY NOW", exact: true }).count()) === 0);
+  check("home: no landing menu testids", (await page.getByTestId("landing-menu-button").count()) === 0 && (await page.getByTestId("landing-menu-panel").count()) === 0);
+  check("home: sage background canvas present", (await page.locator("canvas").count()) >= 1, `${await page.locator("canvas").count()} canvas`);
+  check("home: no sdx-entered flag in sessionStorage", (await page.evaluate(() => sessionStorage.getItem("sdx-entered"))) === null);
+  await page.screenshot({ path: path.join(OUT, "01-home-desktop.png") });
 
-  // Login-on-play (2026-12-09): NO modal on first landing load.
+  // Login-on-play: NO modal on first load.
   const dialog = page.getByRole("dialog", { name: "Sign in or sign up" });
-  check("landing: NO auth modal on first load (login only on play)", (await dialog.count()) === 0);
+  check("home: NO auth modal on first load (login only on play)", (await dialog.count()) === 0);
 
-  // PLAY NOW opens the auth modal.
-  await page.getByRole("button", { name: "PLAY NOW", exact: true }).click();
-  await dialog.waitFor({ timeout: 5000 });
-  check("modal: PLAY NOW opens it", true);
+  // Play Online tile opens the auth modal.
+  await openPlayModal(page);
+  check("modal: Play Online tile opens it", true);
   check("modal: Google button present", (await page.getByRole("button", { name: "Continue with Google" }).count()) === 1);
   check("modal: Email button present", (await page.getByRole("button", { name: "Continue with email" }).count()) === 1);
   check("modal: Apple button present", (await page.getByRole("button", { name: "Continue with Apple" }).count()) === 1);
@@ -91,116 +97,105 @@ const browser = await chromium.launch({ executablePath: exe });
   check("modal: small KEEP PLAYING AS A GUEST link is NOT shown here", (await page.getByRole("button", { name: "KEEP PLAYING AS A GUEST" }).count()) === 0);
   await page.screenshot({ path: path.join(OUT, "02-modal-desktop.png") });
 
-  // Dismiss with Escape; PLAY NOW reopens the modal.
+  // Dismiss with Escape; Play Online tile reopens the modal.
   await page.keyboard.press("Escape");
   await page.waitForTimeout(400);
   check("modal: Escape dismisses it", (await dialog.count()) === 0);
-  await page.getByRole("button", { name: "PLAY NOW", exact: true }).click();
-  await dialog.waitFor({ timeout: 5000 });
-  check("modal: PLAY NOW reopens it after dismiss", true);
+  await openPlayModal(page);
+  check("modal: Play Online tile reopens it after dismiss", true);
   await page.keyboard.press("Escape");
   await page.waitForTimeout(400);
 
-  // Expanded menu (decision 6): full nav + PLAY + Log in + Guest.
-  await openMenu(page);
-  const panel = page.getByTestId("landing-menu-panel");
-  const panelText = await panel.innerText();
-  const NAV = ["Play Games", "Characters", "Universes", "Leaderboard", "Daily Draft", "Solo Role Draft", "Collection", "How to Play", "Settings"];
-  for (const item of NAV) check(`menu: nav item "${item}" present`, panelText.includes(item));
-  check("menu: all 9 nav links present with real hrefs", NAV.length === (await panel.locator("a[href]").count()), `${await panel.locator("a[href]").count()} links`);
-  check("menu: PLAY action present (menu-play)", (await page.getByTestId("menu-play").count()) === 1);
-  check("menu: Log in action present (menu-login)", (await page.getByTestId("menu-login").count()) === 1);
-  check("menu: Continue as Guest action present (menu-guest)", (await page.getByTestId("menu-guest").count()) === 1);
-  await page.screenshot({ path: path.join(OUT, "03-menu-desktop.png") });
-
-  // Menu nav links land on real pages (full Navbar there).
-  await panel.locator("a[href='/characters']").click();
-  try { await page.waitForURL("**/characters", { timeout: 8000 }); check("menu: Characters -> /characters", true); }
-  catch { check("menu: Characters -> /characters", false, `landed on ${page.url()}`); }
-  check("menu: /characters (non-landing route) shows full Navbar", (await page.locator("header").count()) === 1);
+  // Desktop nav (decision 6: FULL nav): 6 section links + Settings.
+  const navLinks = await page.locator("header nav a").allTextContents();
+  check("nav: desktop nav has the 6 section links", navLinks.length === 6 && ["Dashboard", "Games", "Draft", "Characters", "Universes", "Leaderboard"].every((l) => navLinks.join(" ").includes(l)), JSON.stringify(navLinks));
+  check("nav: Settings icon button present", (await page.locator('header a[aria-label="Settings"]').count()) === 1);
+  // Nav links land on real pages.
+  await page.locator('header nav a[href="/characters"]').click();
+  try { await page.waitForURL("**/characters", { timeout: 8000 }); check("nav: Characters -> /characters", true); }
+  catch { check("nav: Characters -> /characters", false, `landed on ${page.url()}`); }
+  check("nav: /characters shows full Navbar", (await page.locator("header").count()) === 1);
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page.waitForTimeout(800);
-  check("landing: returning to / in the same tab still shows landing (no modal on load)", (await dialog.count()) === 0 && (await page.locator("header").count()) === 0);
-  await openMenu(page);
-  await page.getByTestId("landing-menu-panel").locator("a[href='/daily']").click();
-  try { await page.waitForURL("**/daily", { timeout: 8000 }); check("menu: Daily Draft -> /daily", true); }
-  catch { check("menu: Daily Draft -> /daily", false, `landed on ${page.url()}`); }
-  await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
-  await page.waitForTimeout(800);
-  await openMenu(page);
-  await page.getByTestId("landing-menu-panel").locator("a[href='/collection']").click();
-  try { await page.waitForURL("**/collection", { timeout: 8000 }); check("menu: Collection -> /collection", true); }
-  catch { check("menu: Collection -> /collection", false, `landed on ${page.url()}`); }
+  check("home: returning to / still shows FullHome (no modal on load)", (await dialog.count()) === 0 && (await page.getByRole("heading", { name: "Choose Your Battle" }).count()) === 1);
+  // (The desktop nav carries the 6 sections only — no Daily Draft row;
+  // Daily Draft is a homepage tile. Leaderboard is the second nav hop.)
+  await page.locator('header nav a[href="/leaderboard"]').click();
+  try { await page.waitForURL("**/leaderboard", { timeout: 8000 }); check("nav: Leaderboard -> /leaderboard", true); }
+  catch { check("nav: Leaderboard -> /leaderboard", false, `landed on ${page.url()}`); }
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page.waitForTimeout(800);
 
-  // Menu Log in reopens the auth modal.
-  await openMenu(page);
-  await page.getByTestId("menu-login").click();
+  // Header Log in opens the auth modal.
+  await page.getByTestId("nav-login").click();
   await dialog.waitFor({ timeout: 5000 });
-  check("menu: Log in opens the auth modal", true);
+  check("nav: Log in opens the auth modal", true);
   await page.keyboard.press("Escape");
   await page.waitForTimeout(400);
-  check("menu: modal dismissed after Log in", (await dialog.count()) === 0);
+  check("nav: modal dismissed after Log in", (await dialog.count()) === 0);
 
-  // Menu Guest enters the app directly -> the homepage (entered FullHome).
-  await openMenu(page);
-  await page.getByTestId("menu-guest").click();
+  // Guest entry via the modal lands on FullHome.
+  await openPlayModal(page);
+  await page.getByRole("button", { name: "Continue as Guest", exact: true }).click();
   await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
-  check("menu: Continue as Guest -> homepage (entered FullHome)", page.url() === BASE + "/");
+  check("guest: Continue as Guest -> FullHome on /", page.url() === BASE + "/");
   await page.waitForTimeout(800);
   check("guest: homepage shows full Navbar", (await page.locator("header").count()) === 1);
   check("guest: homepage shows full Footer with links", (await page.locator("footer a").count()) > 0, `${await page.locator("footer a").count()} links`);
-  check("guest: entered flag set in sessionStorage", (await page.evaluate(() => sessionStorage.getItem("sdx-entered"))) === "1");
+  check("guest: no sdx-entered flag after entry", (await page.evaluate(() => sessionStorage.getItem("sdx-entered"))) === null);
+  check("guest: 15 tiles after entry (guest tile hidden)", (await page.locator("[data-mode-tile]").count()) === 15, `${await page.locator("[data-mode-tile]").count()} tiles`);
   await page.screenshot({ path: path.join(OUT, "04-homepage-after-guest.png") });
 
-  // Entered "/": full homepage + full chrome.
+  // Reload "/": still the full homepage + full chrome.
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
-  check("entered: / shows full homepage (Choose Your Battle)", true);
-  check("entered: ModeButtons grid present (15 tiles — guest tile hidden after login)", (await page.locator("[data-mode-tile]").count()) === 15, `${await page.locator("[data-mode-tile]").count()} tiles`);
-  check("entered: full Navbar present", (await page.locator("header").count()) === 1);
-  check("entered: full Footer with links present", (await page.locator("footer a").count()) > 0, `${await page.locator("footer a").count()} links`);
-  check("entered: no auth modal on load", (await dialog.count()) === 0);
-  await page.screenshot({ path: path.join(OUT, "05-entered-homepage-desktop.png") });
+  check("reload: / shows full homepage (Choose Your Battle)", true);
+  check("reload: ModeButtons grid present (15 tiles — guest tile hidden after login)", (await page.locator("[data-mode-tile]").count()) === 15, `${await page.locator("[data-mode-tile]").count()} tiles`);
+  check("reload: full Navbar present", (await page.locator("header").count()) === 1);
+  check("reload: full Footer with links present", (await page.locator("footer a").count()) > 0, `${await page.locator("footer a").count()} links`);
+  check("reload: no auth modal on load", (await dialog.count()) === 0);
+  await page.screenshot({ path: path.join(OUT, "05-homepage-desktop.png") });
   check("desktop: no horizontal overflow", (await overflow(page)) === 0, `${await overflow(page)}px`);
 
   // ---------- Part 2: signed-in, fresh tab in the same context ----------
-  // sessionStorage is per-tab (fresh), localStorage guest session persists,
-  // so the user exists but the tab is not entered: landing shows, the modal
-  // must NOT open on load, and PLAY NOW goes straight to /dashboard.
+  // localStorage guest session persists, so the user exists: "/" must be
+  // FullHome directly, no modal, and Play Online goes straight to /create.
   const page2 = await ctx.newPage();
   attachLog(page2, "signed-in");
   await page2.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page2.waitForTimeout(1500);
   const dialog2 = page2.getByRole("dialog", { name: "Sign in or sign up" });
-  check("signed-in: landing shows in a fresh tab (no navbar)", (await page2.locator("header").count()) === 0);
+  check("signed-in: FullHome renders directly in a fresh tab", (await page2.getByRole("heading", { name: "Choose Your Battle" }).count()) === 1);
   check("signed-in: auth modal does NOT open on load for a logged-in user", (await dialog2.count()) === 0);
-  await page2.screenshot({ path: path.join(OUT, "09-signed-in-landing.png") });
-  await page2.getByRole("button", { name: "PLAY NOW", exact: true }).click();
-  await page2.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
-  check("signed-in: PLAY NOW goes straight to the homepage (no modal)", page2.url() === BASE + "/");
-  check("signed-in: no modal appeared during PLAY NOW", (await dialog2.count()) === 0);
-  check("signed-in: entered flag set in the new tab", (await page2.evaluate(() => sessionStorage.getItem("sdx-entered"))) === "1");
+  await page2.screenshot({ path: path.join(OUT, "09-signed-in-home.png") });
+  await playTile(page2).click();
+  try {
+    await page2.waitForURL("**/create", { timeout: 8000 });
+    check("signed-in: Play Online goes straight to /create (no modal)", true);
+  } catch {
+    check("signed-in: Play Online goes straight to /create (no modal)", false, `landed on ${page2.url()}`);
+  }
+  check("signed-in: no modal appeared during Play Online", (await dialog2.count()) === 0);
+  check("signed-in: no sdx-entered flag in the new tab", (await page2.evaluate(() => sessionStorage.getItem("sdx-entered"))) === null);
 
-  // ---------- Part 3: entered-tab hydration check ----------
-  // Reload the entered tab: the server renders the landing, the client
-  // effect must swap in the full homepage cleanly — no hydration warnings.
+  // ---------- Part 3: reload hydration check ----------
+  // The server renders FullHome directly now — reload must keep it with
+  // no hydration warnings.
   const hydraBefore = log.length;
   await page2.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page2.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
-  check("hydration: entered tab reload swaps to full homepage", true);
+  check("hydration: reload keeps FullHome", true);
   check("hydration: ModeButtons grid present after reload", (await page2.locator("[data-mode-tile]").count()) === 15, `${await page2.locator("[data-mode-tile]").count()} tiles`);
   check("hydration: full Navbar present after reload", (await page2.locator("header").count()) === 1);
   check("hydration: no auth modal after reload", (await dialog2.count()) === 0);
   const hydraLogs = log.slice(hydraBefore).filter((l) => /hydrat/i.test(l));
   check("hydration: zero hydration warnings/errors on reload", hydraLogs.length === 0, hydraLogs.join(" | "));
   check("hydration: no horizontal overflow after reload", (await overflow(page2)) === 0, `${await overflow(page2)}px`);
-  await page2.screenshot({ path: path.join(OUT, "10-hydration-entered.png") });
+  await page2.screenshot({ path: path.join(OUT, "10-hydration.png") });
   await ctx.close();
 }
 
-// ---------- Part 4: mobile 390 — landing, modal, full menu, guest entry ----------
+// ---------- Part 4: mobile 390 — FullHome direct, modal, SAKURA MENU, guest entry ----------
 {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
   const page = await ctx.newPage();
@@ -208,42 +203,47 @@ const browser = await chromium.launch({ executablePath: exe });
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page.waitForTimeout(1200);
   const dialog = page.getByRole("dialog", { name: "Sign in or sign up" });
-  // Login-on-play (2026-12-09): NO modal on first landing load.
-  check("mobile: NO auth modal on first landing load (login only on play)", (await dialog.count()) === 0);
-  check("mobile: no navbar on landing", (await page.locator("header").count()) === 0);
-  check("mobile: footer has NO links", (await page.locator("footer a").count()) === 0);
-  await page.screenshot({ path: path.join(OUT, "06-landing-mobile.png") });
-  // PLAY NOW opens the modal; dismiss via the X button (the backdrop
-  // shares the "Close sign-in" label, so take the last match — the X
-  // inside the card).
-  await page.getByRole("button", { name: "PLAY NOW", exact: true }).click();
-  await dialog.waitFor({ timeout: 5000 });
-  check("mobile: PLAY NOW opens the auth modal", true);
+  // Login-on-play: NO modal on first load.
+  check("mobile: NO auth modal on first load (login only on play)", (await dialog.count()) === 0);
+  check("mobile: FullHome renders directly", (await page.getByRole("heading", { name: "Choose Your Battle" }).count()) === 1);
+  check("mobile: no PLAY NOW button", (await page.getByRole("button", { name: "PLAY NOW", exact: true }).count()) === 0);
+  await page.screenshot({ path: path.join(OUT, "06-home-mobile.png") });
+  // Play Online tile opens the modal; dismiss via the X button (the
+  // backdrop shares the "Close sign-in" label, so take the last match —
+  // the X inside the card).
+  await openPlayModal(page);
+  check("mobile: Play Online tile opens the auth modal", true);
   await page.screenshot({ path: path.join(OUT, "07-modal-mobile.png") });
   await page.locator('[aria-label="Close sign-in"]').last().click();
   await page.waitForTimeout(400);
   check("mobile: X dismisses the modal", (await dialog.count()) === 0);
-  await page.screenshot({ path: path.join(OUT, "07-landing-mobile.png") });
+  await page.screenshot({ path: path.join(OUT, "07-home-mobile.png") });
   await openMenu(page);
-  const panelText = await page.getByTestId("landing-menu-panel").innerText();
-  check("mobile menu: full nav present (8 items)", ["Characters", "Universes", "Leaderboard", "Daily Draft", "Solo Role Draft", "Collection", "How to Play", "Settings"].every((t) => panelText.includes(t)), panelText.replace(/\n/g, " | ").slice(0, 200));
-  check("mobile menu: PLAY / Log in / Guest actions present", (await page.getByTestId("menu-play").count()) === 1 && (await page.getByTestId("menu-login").count()) === 1 && (await page.getByTestId("menu-guest").count()) === 1);
-  await page.getByTestId("landing-menu-panel").locator("a[href='/settings']").click();
+  const panelText = await page.getByTestId("nav-menu-panel").innerText();
+  check("mobile menu: full nav present (7 rows)", ["Dashboard", "Games", "Draft", "Characters", "Universes", "Leaderboard", "Settings"].every((t) => panelText.includes(t)), panelText.replace(/\n/g, " | ").slice(0, 200));
+  check("mobile menu: Log in / Sign up actions present", (await page.getByTestId("nav-menu-login").count()) === 1 && (await page.locator('header a[href="/signup"]').count()) >= 1);
+  await page.getByTestId("nav-menu-panel").locator("a[href='/settings']").click();
   try { await page.waitForURL("**/settings", { timeout: 8000 }); check("mobile menu: Settings -> /settings", true); }
   catch { check("mobile menu: Settings -> /settings", false, `landed on ${page.url()}`); }
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page.waitForTimeout(800);
   await openMenu(page);
-  await page.getByTestId("menu-guest").click();
+  await page.getByTestId("nav-menu-login").click();
+  await dialog.waitFor({ timeout: 5000 });
+  check("mobile menu: Log in opens the auth modal", true);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(400);
+  await openPlayModal(page);
+  await page.getByRole("button", { name: "Continue as Guest", exact: true }).click();
   await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
-  check("mobile menu guest: Continue as Guest -> homepage (entered FullHome)", page.url() === BASE + "/");
+  check("mobile guest: Continue as Guest -> FullHome on /", page.url() === BASE + "/");
   await page.waitForTimeout(600);
   check("mobile: homepage shows full Navbar", (await page.locator("header").count()) === 1);
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
-  check("mobile entered: / shows full homepage", true);
+  check("mobile: / shows full homepage", true);
   check("mobile: no horizontal overflow", (await overflow(page)) === 0, `${await overflow(page)}px`);
-  await page.screenshot({ path: path.join(OUT, "08-entered-homepage-mobile.png") });
+  await page.screenshot({ path: path.join(OUT, "08-homepage-mobile.png") });
   await ctx.close();
 }
 
@@ -255,63 +255,58 @@ const browser = await chromium.launch({ executablePath: exe });
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page.waitForTimeout(1200);
   const dialog = page.getByRole("dialog", { name: "Sign in or sign up" });
-  // Login-on-play (2026-12-09): no modal on load; PLAY NOW opens it.
-  check("reduced-motion: NO auth modal on first landing load", (await dialog.count()) === 0);
-  check("reduced-motion: landing has no navbar", (await page.locator("header").count()) === 0);
-  await page.getByRole("button", { name: "PLAY NOW", exact: true }).click();
-  await dialog.waitFor({ timeout: 5000 });
-  check("reduced-motion: PLAY NOW opens the auth modal", true);
+  // Login-on-play: no modal on load; Play Online tile opens it.
+  check("reduced-motion: NO auth modal on first load", (await dialog.count()) === 0);
+  check("reduced-motion: FullHome renders directly", (await page.getByRole("heading", { name: "Choose Your Battle" }).count()) === 1);
+  await openPlayModal(page);
+  check("reduced-motion: Play Online tile opens the auth modal", true);
   await page.keyboard.press("Escape");
   await page.waitForTimeout(400);
   check("reduced-motion: Escape dismisses the modal", (await dialog.count()) === 0);
-  await openMenu(page);
-  check("reduced-motion: menu opens with full nav", (await page.getByTestId("landing-menu-panel").locator("a[href]").count()) === 9, `${await page.getByTestId("landing-menu-panel").locator("a[href]").count()} links`);
-  await closeMenu(page);
-  await page.getByRole("button", { name: "PLAY NOW", exact: true }).click();
-  await dialog.waitFor({ timeout: 5000 });
+  await openPlayModal(page);
   await page.getByRole("button", { name: "Continue as Guest", exact: true }).click();
   await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
-  check("reduced-motion: guest entry -> homepage (entered FullHome)", page.url() === BASE + "/");
+  check("reduced-motion: guest entry -> FullHome on /", page.url() === BASE + "/");
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
-  check("reduced-motion: entered / shows full homepage", true);
+  check("reduced-motion: / shows full homepage", true);
   check("reduced-motion: no horizontal overflow", (await overflow(page)) === 0, `${await overflow(page)}px`);
   await page.screenshot({ path: path.join(OUT, "11-reduced-motion.png") });
   await ctx.close();
 }
 
 // ---------- Part 6: video — record the desktop flow ----------
+// Viewport 700px so the Navbar hamburger is visible (.menu-btn hides
+// at >=768px via globals.css, whatever Tailwind's xl breakpoint says).
 {
   const ctx = await browser.newContext({
-    viewport: { width: 1280, height: 800 },
-    recordVideo: { dir: OUT, size: { width: 1280, height: 800 } },
+    viewport: { width: 700, height: 800 },
+    recordVideo: { dir: OUT, size: { width: 700, height: 800 } },
   });
   const page = await ctx.newPage();
   attachLog(page, "video");
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page.waitForTimeout(1200);
   const dialog = page.getByRole("dialog", { name: "Sign in or sign up" });
-  // Login-on-play (2026-12-09): the video starts on the clean landing.
-  check("video: landing loads with NO auth modal", (await dialog.count()) === 0);
-  await page.getByRole("button", { name: "PLAY NOW", exact: true }).click();
-  await dialog.waitFor({ timeout: 5000 });
-  check("video: PLAY NOW opens the auth modal", true);
+  // Login-on-play: the video starts on the homepage directly, no modal.
+  check("video: homepage loads directly with NO auth modal", (await dialog.count()) === 0 && (await page.getByRole("heading", { name: "Choose Your Battle" }).count()) === 1);
+  await openPlayModal(page);
+  check("video: Play Online tile opens the auth modal", true);
   await page.keyboard.press("Escape");
   await page.waitForTimeout(500);
   await openMenu(page);
   await page.waitForTimeout(900);
-  check("video: menu panel visible", (await page.getByTestId("landing-menu-panel").count()) === 1);
+  check("video: navbar menu panel visible", (await page.getByTestId("nav-menu-panel").count()) === 1);
   await closeMenu(page);
-  await page.getByRole("button", { name: "PLAY NOW", exact: true }).click();
-  await dialog.waitFor({ timeout: 5000 });
+  await openPlayModal(page);
   await page.waitForTimeout(500);
   await page.getByRole("button", { name: "Continue as Guest", exact: true }).click();
   await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
-  check("video: guest entry -> homepage (entered FullHome)", page.url() === BASE + "/");
+  check("video: guest entry -> FullHome on /", page.url() === BASE + "/");
   await page.waitForTimeout(800);
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
-  check("video: entered / shows full homepage", true);
+  check("video: / shows full homepage", true);
   const videoPath = await page.video().path();
   await ctx.close();
   const target = path.join(OUT, "minimalist-overhaul.webm");

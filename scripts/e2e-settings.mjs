@@ -6,11 +6,9 @@
 //   reduce-effects sets the html attribute, name shuffle + Save persists.
 // Run: npm run build && npm start -- -p 3104, then: node scripts/e2e-settings.mjs
 //
-// NOTE (minimalist overhaul): "/" is the clean landing (no navbar) — the
-// navbar + full pages live on non-landing routes, so the navbar checks
-// below navigate to /settings / /characters directly instead of starting
-// from the homepage. No session seed: the logged-out checks run logged
-// out, as originally intended.
+// NOTE (landing removal 2026-12-09): "/" is the homepage directly — the
+// navbar lives on every route now. No session seed: the logged-out checks
+// run logged out, as originally intended.
 import { chromium } from "playwright-core";
 import fs from "node:fs";
 
@@ -43,8 +41,7 @@ check("homepage loads", page.url().endsWith("/"));
 check("petals canvas present by default", (await page.locator("canvas").count()) >= 1);
 check("desktop 0 overflow", await overflow(page));
 
-// 2. Desktop navbar Settings icon -> /settings (navbar lives on
-// non-landing routes, so go to /settings directly — it shows the navbar)
+// 2. Desktop navbar Settings icon -> /settings
 await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
 const navSettings = page.locator('header a[aria-label="Settings"]');
 check("desktop navbar Settings icon visible", await navSettings.isVisible());
@@ -112,8 +109,8 @@ check("reduce-effects clears html attribute", (await page.evaluate(() => documen
 const ctxM = await browser.newContext({ viewport: { width: 390, height: 844 } });
 const mob = await ctxM.newPage();
 trackErrors(mob);
-// Mobile navbar lives on non-landing routes — start from /characters.
-await mob.goto(`${BASE}/characters`, { waitUntil: "networkidle" });
+// Mobile navbar is on every route now — start from the homepage.
+await mob.goto(`${BASE}/`, { waitUntil: "networkidle" });
 const menuBtn = mob.locator(".menu-btn");
 check("mobile menu button visible", await menuBtn.isVisible());
 check("desktop navbar Settings icon hidden on mobile", !(await mob.locator('header a[aria-label="Settings"]').isVisible().catch(() => false)));
@@ -136,7 +133,7 @@ await page.fill('input[type="email"]', `settings-${stamp}@sdx.gg`);
 await page.fill('input[type="password"]', "secret123");
 await page.click('button:has-text("SIGN UP")');
 await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
-check("signup -> homepage (entered FullHome)", page.url() === BASE + "/");
+check("signup -> homepage (FullHome)", page.url() === BASE + "/");
 await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
 await page.waitForTimeout(1000);
 const nameInput = page.locator('input[placeholder="Your display name"]');

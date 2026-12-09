@@ -8,6 +8,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { playAsGuest, useAuth } from "@/lib/auth";
+import SignInModal from "@/components/SignInModal";
 
 // Clean button grid for the homepage: every game mode and feature gets its
 // OWN tile — icon + label + one-line description — instead of hiding them
@@ -78,6 +79,10 @@ export default function ModeButtons() {
   const { user } = useAuth();
   const [guestErr, setGuestErr] = useState("");
   const [guestBusy, setGuestBusy] = useState(false);
+  // Auth modal for the PLAY tile while signed out (login-on-play: the
+  // landing's PLAY NOW opened the modal; with the landing removed the
+  // homepage's PLAY tile is that trigger).
+  const [authOpen, setAuthOpen] = useState(false);
   const goGuest = async () => {
     if (guestBusy) return;
     // Already signed in — never mint a second (guest) session over a
@@ -89,8 +94,8 @@ export default function ModeButtons() {
     const res = await playAsGuest();
     setGuestBusy(false);
     if (!res.ok) setGuestErr("Guest play is unavailable right now — please log in or try again.");
-    // Already on the homepage (entered) — stay here with all options +
-    // PLAY; do not navigate away to the dashboard.
+    // Already on the homepage — stay here with all options + PLAY;
+    // do not navigate away to the dashboard.
   };
   return (
     <motion.section
@@ -115,22 +120,41 @@ export default function ModeButtons() {
         viewport={{ once: true, margin: "-40px" }}
         className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4"
       >
-        {TILES.map((tile, i) => (
-          <motion.div key={tile.id} variants={gridItem}>
-            <Link
-              href={tile.href}
-              data-mode-tile={tile.id}
-              aria-label={`${tile.label} — ${tile.desc}`}
-              className={`mode-tile group relative flex h-full min-h-[132px] flex-col overflow-hidden rounded-2xl border p-4 text-left focus-visible:outline-2 focus-visible:outline-[#E040FB] ${
-                tile.primary
-                  ? "border-[#EC4899]/50 bg-gradient-to-br from-[#8B5CF6]/35 via-[#EC4899]/25 to-[#38BDF8]/25 shadow-[0_0_36px_rgba(236,72,153,.28)]"
-                  : "green-panel"
-              }`}
-            >
-              <TileInner tile={tile} index={i} />
-            </Link>
-          </motion.div>
-        ))}
+        {TILES.map((tile, i) => {
+          const tileClass = `mode-tile group relative flex h-full min-h-[132px] flex-col overflow-hidden rounded-2xl border p-4 text-left focus-visible:outline-2 focus-visible:outline-[#E040FB] ${
+            tile.primary
+              ? "border-[#EC4899]/50 bg-gradient-to-br from-[#8B5CF6]/35 via-[#EC4899]/25 to-[#38BDF8]/25 shadow-[0_0_36px_rgba(236,72,153,.28)]"
+              : "green-panel"
+          }`;
+          const inner = <TileInner tile={tile} index={i} />;
+          return (
+            <motion.div key={tile.id} variants={gridItem}>
+              {tile.primary && !user ? (
+                // Signed out: PLAY opens the auth modal (login-on-play),
+                // exactly like the landing's PLAY NOW did. Signed in it
+                // is a plain link to /create.
+                <button
+                  type="button"
+                  onClick={() => setAuthOpen(true)}
+                  data-mode-tile={tile.id}
+                  aria-label={`${tile.label} — ${tile.desc}`}
+                  className={tileClass}
+                >
+                  {inner}
+                </button>
+              ) : (
+                <Link
+                  href={tile.href}
+                  data-mode-tile={tile.id}
+                  aria-label={`${tile.label} — ${tile.desc}`}
+                  className={tileClass}
+                >
+                  {inner}
+                </Link>
+              )}
+            </motion.div>
+          );
+        })}
         {/* Play as Guest tile: an auth entry, so it renders only while
             signed out. After login (guest or full account) it must not
             appear (Sumit 2026-12-09) — a guest is already in, and minting
@@ -152,6 +176,10 @@ export default function ModeButtons() {
           </motion.div>
         )}
       </motion.div>
+      {/* PLAY opens the modal (login-on-play): the prominent guest entry,
+          exactly like the landing's PLAY NOW modal had — the Navbar's
+          "Log in" modal keeps the small guest link instead. */}
+      <SignInModal open={authOpen} onClose={() => setAuthOpen(false)} prominentGuest />
     </motion.section>
   );
 }

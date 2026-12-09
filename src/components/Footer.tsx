@@ -6,7 +6,7 @@ import { useAuth } from "@/lib/auth";
 
 // App-view footer — it blends with the page it sits on: NO background of
 // its own (no mountains image, no dark overlay). The page background shows
-// through — sage #435146 on the entered homepage, the theme body colour
+// through — sage #435146 on the homepage, the theme body colour
 // elsewhere — so the footer never looks like a separate dark block. The
 // bottom copyright bar shares that same background; only a subtle top
 // border separates it (2026-12-09 footer colour-match fix).

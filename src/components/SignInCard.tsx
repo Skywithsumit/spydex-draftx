@@ -6,7 +6,6 @@ import { z } from "zod";
 import { Mail, X } from "lucide-react";
 import { getUsers, saveUsers, setSession, uid, AVATAR_COLORS, clearGuestSession } from "@/lib/store";
 import { playAsGuest } from "@/lib/auth";
-import { markEntered } from "@/lib/entered";
 import {
   getBackendMode, signInWithSupabase, signUpWithSupabase, signInWithOAuthProvider,
   resetPasswordWithSupabase, resendConfirmationEmail, friendlyAuthError,
@@ -65,13 +64,12 @@ export default function SignInCard({ onClose, defaultEmailOpen = false, prominen
     clearGuestSession();
     window.dispatchEvent(new Event("sdx-session"));
     // Completing Play (login / sign-up) moves this tab into the main app.
-    // Land on the homepage (entered FullHome) with all options + PLAY —
+    // Land on the homepage (FullHome) with all options + PLAY —
     // not the dashboard (Sumit 2026-12-09: after login, the home page
     // must show everything). Close the modal too: it lives in the
     // Navbar, which survives navigation, so without this it would stay
     // open over the new page.
     onClose?.();
-    markEntered();
     router.push("/");
   };
 
@@ -153,11 +151,10 @@ export default function SignInCard({ onClose, defaultEmailOpen = false, prominen
     setBusy(false);
     if (!res.ok) { setErr("Guest play is unavailable right now — please log in or try again."); return; }
     // Completing Play as Guest moves this tab into the main app — land
-    // on the homepage (entered FullHome), not the dashboard, and close
+    // on the homepage (FullHome), not the dashboard, and close
     // the modal (it lives in the Navbar and would otherwise stay open
     // over the new page).
     onClose?.();
-    markEntered();
     router.push("/");
   };
 

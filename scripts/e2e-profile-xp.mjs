@@ -86,7 +86,7 @@ await page.fill('input[type="email"]', `xp-${stamp}@sdx.gg`);
 await page.fill('input[type="password"]', "secret123");
 await page.click('button:has-text("SIGN UP")');
 await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 15000 });
-check("signup -> homepage (entered FullHome)", page.url() === BASE + "/");
+check("signup -> homepage (FullHome)", page.url() === BASE + "/");
 const userId = await page.evaluate(() => JSON.parse(localStorage.getItem("sdx_session") || "null")?.id);
 check("session user id captured", typeof userId === "string" && userId.length > 0, String(userId));
 

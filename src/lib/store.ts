@@ -312,3 +312,37 @@ export function earnedAchievementsFor(battles: BattleRecord[], userId: string, c
 export function earnedAchievements(userId: string): string[] {
   return earnedAchievementsFor(getBattles(), userId, allCharacters());
 }
+
+/** Per-achievement progress counters for the dashboard (current/target).
+ * Pure — same inputs as earnedAchievementsFor. Used to render "0/5" style
+ * progress next to each achievement instead of a bare locked/unlocked dot. */
+export function achievementProgressFor(
+  battles: BattleRecord[],
+  userId: string,
+  characters: Character[],
+): Record<string, { current: number; target: number }> {
+  const myBattles = battles.filter((b) => [...b.teamA.playerIds, ...b.teamB.playerIds].includes(userId));
+  const myWins = myBattles.filter((b) => (b.winner === "A" ? b.teamA : b.teamB).playerIds.includes(userId));
+  const picked = new Set<string>();
+  const universes = new Set<string>();
+  let bestSynergy = 0;
+  let bestAvg = 0;
+  for (const b of myBattles) {
+    const team = b.teamA.playerIds.includes(userId) ? b.teamA : b.teamB;
+    const chars = team.characterIds.map((id) => characters.find((c) => c.id === id)).filter((c): c is Character => Boolean(c));
+    team.characterIds.forEach((id) => { picked.add(id); const u = characters.find((c) => c.id === id)?.universe; if (u) universes.add(u); });
+    if (chars.length) {
+      bestSynergy = Math.max(bestSynergy, teamSynergy(chars.map((c) => c.universe), chars.map((c) => c.abilities)));
+      bestAvg = Math.max(bestAvg, chars.reduce((a, c) => a + overallRating(c.stats), 0) / chars.length);
+    }
+  }
+  return {
+    "first-draft": { current: Math.min(1, myBattles.length), target: 1 },
+    "anime-explorer": { current: Math.min(5, universes.size), target: 5 },
+    "team-strategist": { current: Math.min(8, bestSynergy), target: 8 },
+    "battle-champion": { current: Math.min(1, myWins.length), target: 1 },
+    "perfect-draft": { current: Math.min(90, Math.floor(bestAvg)), target: 90 },
+    "multiverse-master": { current: Math.min(3, myWins.length), target: 3 },
+    "character-collector": { current: Math.min(10, picked.size), target: 10 },
+  };
+}

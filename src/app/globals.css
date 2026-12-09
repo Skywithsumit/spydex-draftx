@@ -117,6 +117,23 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #8b5cf6; outline-
 .group:hover .hero-marquee { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .hero-marquee { animation: none; } }
 
+/* Landing redesign (reference look, 2026-12-09): metallic silver wordmark,
+   violet DOMINATE, hexagon PLAY buttons, hero scrim. All collapsed by the
+   reduced-motion rule above, like every other animation. */
+.landing-metallic { background: linear-gradient(180deg, #FFFFFF 0%, #F3E8FF 28%, #C4B5FD 48%, #9F7AEA 62%, #E9D5FF 82%, #FFFFFF 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.dominate-purple { background: linear-gradient(90deg, #C084FC, #A855F7, #D946EF, #A855F7, #C084FC); background-size: 200% auto; -webkit-background-clip: text; background-clip: text; color: transparent; }
+@keyframes hero-dominate-glow-purple { 0%, 100% { filter: drop-shadow(0 0 6px rgba(168, 85, 247, .35)); } 50% { filter: drop-shadow(0 0 18px rgba(217, 70, 239, .65)); } }
+.dominate-purple-animated { animation: hero-dominate-shimmer 4s ease-in-out infinite, hero-dominate-glow-purple 3s ease-in-out infinite; }
+/* Hexagon PLAY buttons (reference: pointed sides, violet gradient). The
+   glow lives on a wrapper via drop-shadow so it follows the clipped shape;
+   clip-path also clips the focus outline, so focus adds a brightness lift. */
+.landing-hex { clip-path: polygon(9% 0, 91% 0, 100% 50%, 91% 100%, 9% 100%, 0 50%); }
+.landing-hex-glow { filter: drop-shadow(0 0 18px rgba(168, 85, 247, .55)) drop-shadow(0 4px 24px rgba(217, 70, 239, .35)); }
+.landing-hex-glow:focus-within { filter: drop-shadow(0 0 26px rgba(217, 70, 239, .85)) drop-shadow(0 4px 28px rgba(168, 85, 247, .6)); }
+/* Dark veil behind the centred hero text so the wordmark/headline stay
+   legible over the bright moon in the hero art. */
+.landing-scrim { background: radial-gradient(ellipse 62% 58% at 50% 44%, rgba(9, 5, 20, .78) 0%, rgba(9, 5, 20, .45) 55%, rgba(9, 5, 20, 0) 78%); }
+
 /* SPYDEX themes — data-theme on <html>, applied by EffectsProvider + the
    boot script in layout.tsx. Additive only: body background + glass panels
    follow the variables; every other rule (hero, cards, buttons) is untouched. */
@@ -143,6 +160,42 @@ html[data-theme="midnight"] {
 html[data-theme="midnight"] body { background-image: none; }
 html[data-theme="midnight"] .glass { background: var(--sdx-glass); border-color: var(--sdx-border); }
 html[data-theme="midnight"] .glass-strong { background: var(--sdx-glass-strong); border-color: rgba(255, 255, 255, .08); }
+/* Sakura Eclipse — Premium Edition (dashboard theme, 2026-12-09):
+   midnight purple + neon violet + sakura pink + royal gold. */
+html[data-theme="eclipse"] {
+  --sdx-bg: #080612; --sdx-text: #f8f7ff; --sdx-muted: #b8b0cc;
+  --sdx-glass: rgba(27, 21, 48, .66); --sdx-glass-strong: rgba(27, 21, 48, .88);
+  --sdx-border: rgba(176, 76, 255, .16);
+}
+html[data-theme="eclipse"] body {
+  background-image: radial-gradient(1000px 520px at 85% -10%, rgba(147, 51, 234, .20), transparent 60%), radial-gradient(760px 460px at 0% 0%, rgba(244, 114, 182, .10), transparent 60%);
+}
+html[data-theme="eclipse"] .glass { background: var(--sdx-glass); border-color: var(--sdx-border); }
+html[data-theme="eclipse"] .glass-strong { background: var(--sdx-glass-strong); border-color: rgba(176, 76, 255, .22); }
+/* Cinematic serif for event titles and character names (Cinzel, loaded in
+   layout.tsx). Falls back to Playfair/serif if the font is unavailable. */
+.font-cinematic { font-family: var(--font-cinzel), "Playfair Display", Georgia, serif; }
+/* Sakura Eclipse dashboard panels: glass card on the eclipse field with a
+   violet illuminated border. The dashboard uses these (not data-theme) so
+   it keeps its premium grade under every selected theme. */
+.eclipse-panel {
+  background: linear-gradient(180deg, rgba(27, 21, 48, .94), rgba(16, 12, 32, .94));
+  border: 1px solid rgba(176, 76, 255, .22);
+  border-radius: 16px;
+  box-shadow: 0 10px 36px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+.eclipse-panel-gold {
+  background: linear-gradient(180deg, rgba(27, 21, 48, .94), rgba(16, 12, 32, .94));
+  border: 1px solid rgba(232, 196, 119, .35);
+  border-radius: 16px;
+  box-shadow: 0 10px 36px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+/* Slow atmospheric drift for the eclipse hero glow (collapsed by the
+   reduced-motion / data-reduce-effects rules, like all other motion). */
+@keyframes eclipse-drift { 0% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(2%, -1.5%, 0) scale(1.04); } 100% { transform: translate3d(0, 0, 0) scale(1); } }
+.eclipse-drift { animation: eclipse-drift 26s ease-in-out infinite; }
+@keyframes eclipse-glow-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(232, 196, 119, .0), 0 0 24px rgba(232, 196, 119, .18); } 50% { box-shadow: 0 0 0 6px rgba(232, 196, 119, .08), 0 0 36px rgba(232, 196, 119, .32); } }
+.eclipse-rank-glow { animation: eclipse-glow-pulse 2.8s ease-in-out infinite; }
 /* Reduce effects (stored preference): same collapse as the system
    prefers-reduced-motion rule above — CSS animations/transitions stop. */
 html[data-reduce-effects="true"] *, html[data-reduce-effects="true"] *::before, html[data-reduce-effects="true"] *::after {

@@ -1,15 +1,18 @@
 import Link from "next/link";
-import Image from "next/image";
 import { Gamepad2, User, BookOpen, Mail } from "lucide-react";
 import Logo from "@/components/Logo";
+
+// App-view footer — it blends with the page it sits on: NO background of
+// its own (no mountains image, no dark overlay). The page background shows
+// through — sage #435146 on the entered homepage, the theme body colour
+// elsewhere — so the footer never looks like a separate dark block. The
+// bottom copyright bar shares that same background; only a subtle top
+// border separates it (2026-12-09 footer colour-match fix).
 export default function Footer() {
   return (
-    <footer className="relative border-t border-white/10 overflow-hidden">
+    <footer className="relative border-t border-white/10">
       {/* Gradient top border: purple -> magenta -> cyan, with a pink glow. */}
       <div className="relative z-10 h-[2px] bg-gradient-to-r from-[#8B5CF6] via-[#E040FB] to-[#38BDF8] shadow-[0_0_24px_rgba(224,64,251,0.9)]" />
-      {/* Original mountain-landscape artwork as the footer backdrop */}
-      <Image src="/images/footer-mountains.jpg" alt="" fill className="object-cover object-center opacity-50" sizes="100vw" />
-      <div className="absolute inset-0 bg-gradient-to-b from-[#0B0B14]/60 via-[#0B0B14]/70 to-[#0B0B14]" />
       <div className="relative mx-auto max-w-7xl px-4 py-12 grid gap-8 md:grid-cols-4 text-sm">
         <div>
           <Logo compact />

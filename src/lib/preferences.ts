@@ -5,7 +5,7 @@
 "use client";
 import { useCallback, useSyncExternalStore } from "react";
 
-export type ThemeId = "sakura" | "midnight" | "matcha";
+export type ThemeId = "sakura" | "midnight" | "matcha" | "eclipse";
 
 /** Battle animation density: low = static pops, no particles/shake/
  * streaks/lightning, shorter transitions; medium = reduced particles,
@@ -31,6 +31,12 @@ export const THEMES: { id: ThemeId; name: string; desc: string; dots: string[] }
     desc: "Clean dark, minimal texture.",
     dots: ["#050507", "#3F3F46", "#F8FAFC"],
   },
+  {
+    id: "eclipse",
+    name: "Sakura Eclipse — Premium Edition",
+    desc: "Midnight purple, neon violet and sakura pink with royal gold — the premium dashboard grade.",
+    dots: ["#080612", "#9333EA", "#F472B6"],
+  },
 ];
 
 const K = { theme: "sdx-theme", petals: "sdx-petals", reduce: "sdx-reduce-effects", sound: "sdx-sound", quality: "sdx-anim-quality", sfxVol: "sdx-sfx-vol", musicVol: "sdx-music-vol", music: "sdx-music" };
@@ -55,7 +61,7 @@ export interface Preferences {
 function readTheme(): ThemeId {
   try {
     const v = localStorage.getItem(K.theme);
-    if (v === "sakura" || v === "midnight" || v === "matcha") return v;
+    if (v === "sakura" || v === "midnight" || v === "matcha" || v === "eclipse") return v;
   } catch { /* storage unavailable */ }
   return "sakura";
 }

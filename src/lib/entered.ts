@@ -8,9 +8,6 @@
 "use client";
 
 export const ENTERED_KEY = "sdx-entered";
-/** Set once per tab when the landing auth modal auto-opens, so it never
- * pops up again in that tab (Play reopens it on demand). */
-export const AUTH_SHOWN_KEY = "sdx-auth-shown";
 
 export function isEntered(): boolean {
   try {
@@ -28,20 +25,4 @@ export function markEntered(): void {
     // tab's chrome update; a reload simply shows the landing again.
   }
   if (typeof window !== "undefined") window.dispatchEvent(new Event("sdx-entered-change"));
-}
-
-export function hasAuthBeenShown(): boolean {
-  try {
-    return typeof window !== "undefined" && window.sessionStorage.getItem(AUTH_SHOWN_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-export function markAuthShown(): void {
-  try {
-    window.sessionStorage.setItem(AUTH_SHOWN_KEY, "1");
-  } catch {
-    // Ignore — the modal just auto-opens again on the next landing load.
-  }
 }

@@ -7,12 +7,12 @@ import Image from "next/image";
 import { Copy, Check, Play, Pause, Swords, Bot, Search, Users, Gavel, Timer, Crown, Coins, Star, Radio, Sparkles, Sword, Zap, Shield, Flame, Volume2, VolumeX } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { getRoom, getSession, upsertRoom, saveBattles, getBattles, statsForUser, detectLevelUp, allCharacters, useBrowserValue, refreshStore, type Room, type User } from "@/lib/store";
-import { useAuth } from "@/lib/auth";
-import { fetchRoomByCode, dbRoomToRoom, updateRoomInDb, joinRoomInDb, rpcMakeDraftPick, rpcCreateBattle, rpcRecordBattleRounds, rpcCompleteBattle, fetchAuctionState, rpcStartAuction, rpcPlaceAuctionBid, rpcCloseAuctionLot, fetchServerNowMs, fetchPlayerXp, type DbRoomRow, type DbRoomPlayerRow, type DbPickRow } from "@/lib/supabase";
+import { useAuth, playAsGuest } from "@/lib/auth";
+import { fetchRoomByCode, dbRoomToRoom, updateRoomInDb, getSupabase, rpcMakeDraftPick, rpcCreateBattle, rpcRecordBattleRounds, rpcCompleteBattle, fetchAuctionState, rpcStartAuction, rpcPlaceAuctionBid, rpcCloseAuctionLot, fetchServerNowMs, fetchPlayerXp, type DbRoomRow, type DbRoomPlayerRow, type DbPickRow } from "@/lib/supabase";
 import { subscribeToRoom, trackRoomPresence } from "@/lib/realtime";
 import { buildDraftStateFromDb } from "@/lib/mode";
 import { startDraft, activePlayer, applyPick, roundOrder, validatePick, affordablePicks, spentFor, remainingBudgetFor, seededShuffle } from "@/lib/draft";
-import { startAuction, placeBid, closeLot, minBid, balanceOf, winsOf, botNextBid, auctionSecondsLeft as calcAuctionSecondsLeft, AUCTION_BALANCE, AUCTION_STARTING_BID, AUCTION_POOL_SIZE, AUCTION_TEAM_SIZE, AUCTION_LOT_SECONDS, type AuctionState } from "@/lib/auction";
+import { startAuction, placeBid, closeLot, minBid, balanceOf, winsOf, botNextBid, auctionSecondsLeft as calcAuctionSecondsLeft, serverClockOffsetMs, AUCTION_BALANCE, AUCTION_STARTING_BID, AUCTION_POOL_SIZE, AUCTION_TEAM_SIZE, AUCTION_LOT_SECONDS, type AuctionState } from "@/lib/auction";
 import { simulateBattle, type SimFighter } from "@/lib/simulator";
 import { overallRating, teamAverage, teamSynergy, BUDGET_AMOUNT } from "@/lib/rating";
 import { getCharacter, universeName, universeColor, matchesCharacterSearch, UNIVERSES } from "@/lib/data";
@@ -74,7 +74,7 @@ function abilityIcon(a: string) {
 export default function RoomPage() {
   const params = useParams(); const code = String(params.code || "");
   const router = useRouter();
-  const { user: authUser, mode, loading: authLoading } = useAuth();
+  const { user: authUser, mode, loading: authLoading, refresh: refreshAuth } = useAuth();
   const localUser: User | null = useBrowserValue("session", () => getSession(), null);
   const user = mode === "supabase" ? authUser : localUser;
   const localRoom: Room | null = useBrowserValue(`room-${code}`, () => getRoom(code) || null, null);
@@ -90,6 +90,16 @@ export default function RoomPage() {
   const [universe, setUniverse] = useState("all");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // Defect 7: a bid in flight (Supabase RPC round trip) has its own flag —
+  // the shared `busy` also gates START/JOIN, so a slow bid used to trap
+  // the BID button disabled with no feedback.
+  const [bidBusy, setBidBusy] = useState(false);
+  // Defect 7: the bid the user just placed, shown at once (optimistic)
+  // while the RPC is in flight — merged into `auction` below, and dropped
+  // the moment the server state contains it (or the RPC rejects it).
+  const [optimisticBid, setOptimisticBid] = useState<{ lotIndex: number; playerId: string; amount: number; at: number } | null>(null);
+  // Defect 9: guest-join in flight on the room page itself.
+  const [guestJoining, setGuestJoining] = useState(false);
   // Level-up celebration: set when runBattle pushes the CURRENT user over
   // a level boundary — the modal shows first, the battle page opens on
   // dismiss (the battle is already recorded by then).
@@ -107,7 +117,13 @@ export default function RoomPage() {
   const auctionClosingRef = useRef(false);
   // Auction animation + sound state (presentation only — rules untouched).
   const prefs = usePreferences();
-  const [celebration, setCelebration] = useState<{ kind: "you-got" | "sold"; characterId: string; amount: number; winnerName?: string } | null>(null);
+  const [celebration, setCelebration] = useState<{ kind: "you-got" | "sold"; characterId: string; amount: number; winnerName?: string; lotIndex: number } | null>(null);
+  // Defect 8: SoldStamp / YouGotModal auto-dismiss on a timer keyed by
+  // their onClose prop — an inline arrow is a new function every render,
+  // and this page re-renders every 500 ms while a lot ticks, so the timer
+  // was reset forever and the toast never dismissed. One stable callback
+  // lets the timer actually fire.
+  const dismissCelebration = useCallback(() => setCelebration(null), []);
   const [outbidNotice, setOutbidNotice] = useState<{ amount: number; by: string } | null>(null);
   const prevHistoryLenRef = useRef<number | null>(null);
   const prevHighBidRef = useRef<{ playerId: string; amount: number } | null>(null);
@@ -133,10 +149,21 @@ export default function RoomPage() {
       if (e.type === "presence" && e.online) setSbOnline(e.online);
       else if (e.type === "auction") void loadSbAuction();
       else void loadSbRoom();
-    });
-    if (authUser) void trackRoomPresence(code, authUser.id, authUser.username);
-    const t = setInterval(() => { void loadSbRoom(); void loadSbAuction(); }, 5000); // fallback poll if Realtime is unavailable
-    return () => { cancelled = true; unsub(); clearInterval(t); };
+    }, authUser ? { userId: authUser.id, username: authUser.username } : undefined);
+    // Defect 12: re-track presence when the tab comes back or the network
+    // does — subscribeToRoom already re-tracks on every re-subscribe, this
+    // covers the cases where the channel itself stayed up but the track
+    // was lost (sleep, offline spell).
+    const retrack = () => { if (authUser) void trackRoomPresence(code, authUser.id, authUser.username); };
+    const onVisible = () => { if (!document.hidden) retrack(); };
+    window.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", retrack);
+    // Polling fallbacks if Realtime is unavailable: the room every 5 s,
+    // the auction every 2 s (defect 7 — a bid the Realtime event misses
+    // must still show within ~2 s, not 5).
+    const roomT = setInterval(() => { void loadSbRoom(); }, 5000);
+    const auctionT = setInterval(() => { void loadSbAuction(); }, 2000);
+    return () => { cancelled = true; unsub(); clearInterval(roomT); clearInterval(auctionT); window.removeEventListener("visibilitychange", onVisible); window.removeEventListener("online", retrack); };
   }, [mode, code, loadSbRoom, loadSbAuction, authUser]);
 
   // Keep the player-id ref current (the auction loader needs it to map the
@@ -166,7 +193,42 @@ export default function RoomPage() {
 
   const draft = room?.draft;
   // Auction state: the DB row in Supabase mode, the room object in local mode.
-  const auction: AuctionState | null = mode === "supabase" ? sbAuction : (room?.auction ?? null);
+  const auctionRaw: AuctionState | null = mode === "supabase" ? sbAuction : (room?.auction ?? null);
+  // Defect 7 (optimistic bid): while the bid RPC is in flight, the lot
+  // already shows the user's bid as the high bid + in the live feed, so
+  // the page never sits on "No bids yet" after a BID click. The merge
+  // stops the moment the server state contains the bid (reconciled by the
+  // refresh after the RPC), or the lot changes — a stale optimistic bid
+  // can never leak into the next lot and cause a double-bid win there.
+  const auction: AuctionState | null = useMemo(() => {
+    if (!auctionRaw || !optimisticBid || optimisticBid.lotIndex !== auctionRaw.index || auctionRaw.status !== "running") return auctionRaw;
+    if (auctionRaw.bids.some((b) => b.playerId === optimisticBid.playerId && b.amount === optimisticBid.amount)) return auctionRaw;
+    return {
+      ...auctionRaw,
+      highBid: { playerId: optimisticBid.playerId, amount: optimisticBid.amount, at: optimisticBid.at },
+      bids: [...auctionRaw.bids, { playerId: optimisticBid.playerId, amount: optimisticBid.amount, at: optimisticBid.at }],
+    };
+  }, [auctionRaw, optimisticBid]);
+  // "N online" (defect 12): Realtime presence is best-effort — a lost
+  // track (or a down socket) leaves a listed player uncounted while the
+  // room itself still polls fine from Postgres, so the header read
+  // "1 online" with 2 players listed. The player list is the source of
+  // truth for who is IN the room, so the online set is the union of
+  // presence-tracked users and the room's human members — the count can
+  // no longer undercount the listed players. Bots are not people, so they
+  // never count as online. (A non-member viewer who tracked presence
+  // still shows in the count; a member whose tab closed still counts
+  // until the room ends — the app already treats membership as presence
+  // for start/battle purposes. In local mode there is no Realtime, so
+  // the member list alone is the online set.)
+  // NOTE: this hook sits above the early returns below — hooks must run
+  // in the same order on every render.
+  const onlineUsers = useMemo(() => {
+    const byId = new Map<string, { userId: string; username: string }>();
+    for (const p of room?.players || []) if (!p.isBot) byId.set(p.id, { userId: p.id, username: p.name });
+    if (mode === "supabase") for (const o of sbOnline) if (!byId.has(o.userId)) byId.set(o.userId, o);
+    return [...byId.values()];
+  }, [mode, sbOnline, room?.players]);
   // Starting balance is the fixed $20 (room.auctionBalance is a legacy
   // field — rooms created before the rule change stored a chosen balance;
   // the engine ignores it and always starts at $20).
@@ -193,6 +255,8 @@ export default function RoomPage() {
   // via server_now) corrects that.
   const auctionSecondsLeft = auction && auction.status === "running" ? calcAuctionSecondsLeft(auction.endsAt, nowMs, clockOffsetMs) : 0;
   const auctionLotKey = auction ? `${auction.index}-${auction.endsAt}-${auction.status}` : "none";
+  // Lot identity for the bid-input reset + the celebration clear (defect 8).
+  const auctionBidKey = auction ? `${auction.index}-${auction.status}` : "none";
   useEffect(() => {
     if (auction?.status !== "running") return;
     // Tick immediately (so the first displayed second is fresh) and then
@@ -208,35 +272,55 @@ export default function RoomPage() {
     if (mode !== "supabase" || auction?.status !== "running") return;
     let cancelled = false;
     (async () => {
+      // Midpoint measurement (defect 10): server_now is captured on the
+      // server, so comparing it with Date.now() AFTER the round trip
+      // underestimates the offset by ~RTT — the lot then looks closed a
+      // fraction early and close_auction_lot answers 'lot-open'.
+      const t0 = Date.now();
       const serverNow = await fetchServerNowMs();
+      const t1 = Date.now();
       if (serverNow === null || cancelled) return;
-      setClockOffsetMs(serverNow - Date.now());
+      setClockOffsetMs(serverClockOffsetMs(serverNow, t0, t1));
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the lot, not the whole auction object
   }, [mode, auctionLotKey]);
-  // Close the lot when its timer expires. Either player's client may call
-  // the close RPC — the first call wins, the second sees the new lot still
-  // open and gets 'lot-open' (harmless). The ref stops repeat calls while
-  // one is in flight; the lot key resets it for the next lot.
+  // Close the lot when its timer expires — with retries. Either player's
+  // client may call the close RPC; the first call wins, the second sees
+  // the new lot still open and gets 'lot-open' (harmless). Defect 10: the
+  // old one-shot effect never re-fired after a single failed close (its
+  // deps never change again once secondsLeft sticks at 0), so one
+  // 'lot-open' — e.g. from the clock-offset round-trip error — stalled
+  // the lot until a remount or the other client closed it, which is how
+  // lots ran ~60 s instead of the designed 20 s. Retry every 2 s until
+  // the lot advances; the ref stops overlapping calls while one is in
+  // flight, and the lot key resets the loop for the next lot.
   useEffect(() => {
-    if (!auction || auction.status !== "running" || auctionSecondsLeft > 0 || auctionClosingRef.current) return;
-    auctionClosingRef.current = true;
-    (async () => {
-      if (mode === "supabase") {
-        const res = await rpcCloseAuctionLot(code);
-        if (res.ok && res.data?.done) await updateRoomInDb(code, { status: "lobby" });
-        void loadSbRoom(); void loadSbAuction();
-      } else {
-        const r = getRoom(code);
-        if (r?.auction) {
-          const closed = closeLot(r.auction, Date.now());
-          if (!("error" in closed)) upsertRoom({ ...r, auction: closed.state, status: closed.state.status === "done" ? "lobby" : "drafting" });
+    if (!auction || auction.status !== "running" || auctionSecondsLeft > 0) return;
+    let stopped = false;
+    const closeOnce = async () => {
+      if (stopped || auctionClosingRef.current) return;
+      auctionClosingRef.current = true;
+      try {
+        if (mode === "supabase") {
+          const res = await rpcCloseAuctionLot(code);
+          if (res.ok && res.data?.done) await updateRoomInDb(code, { status: "lobby" });
+          void loadSbRoom(); void loadSbAuction();
+        } else {
+          const r = getRoom(code);
+          if (r?.auction) {
+            const closed = closeLot(r.auction, Date.now());
+            if (!("error" in closed)) upsertRoom({ ...r, auction: closed.state, status: closed.state.status === "done" ? "lobby" : "drafting" });
+          }
+          refresh();
         }
-        refresh();
+      } finally {
+        auctionClosingRef.current = false;
       }
-      auctionClosingRef.current = false;
-    })();
+    };
+    void closeOnce();
+    const t = setInterval(() => { void closeOnce(); }, 2000);
+    return () => { stopped = true; clearInterval(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the lot, not the whole auction object
   }, [auctionSecondsLeft, auctionLotKey, mode, code]);
 
@@ -364,8 +448,8 @@ export default function RoomPage() {
       prevHistoryLenRef.current = auctionHistoryLen;
       if (last) {
         const cue = cueForLotResult(last.winnerId, user.id);
-        if (cue === "win") setCelebration({ kind: "you-got", characterId: last.characterId, amount: last.amount ?? 0 });
-        else if (cue === "lost") setCelebration({ kind: "sold", characterId: last.characterId, amount: last.amount ?? 0, winnerName: room?.players.find((p) => p.id === last.winnerId)?.name || "Opponent" });
+        if (cue === "win") setCelebration({ kind: "you-got", characterId: last.characterId, amount: last.amount ?? 0, lotIndex: auction.index });
+        else if (cue === "lost") setCelebration({ kind: "sold", characterId: last.characterId, amount: last.amount ?? 0, winnerName: room?.players.find((p) => p.id === last.winnerId)?.name || "Opponent", lotIndex: auction.index });
       }
     }
   }
@@ -416,7 +500,6 @@ export default function RoomPage() {
   // derived state, same as the turn timer above; keyed on the lot index
   // only, so an anti-snipe extension doesn't wipe what the user is
   // typing mid-lot).
-  const auctionBidKey = auction ? `${auction.index}-${auction.status}` : "none";
   const [prevAuctionBidKey, setPrevAuctionBidKey] = useState("");
   if (prevAuctionBidKey !== auctionBidKey) { setPrevAuctionBidKey(auctionBidKey); if (auction && auction.status === "running") setBidAmount(String(minBid(auction))); }
 
@@ -449,7 +532,7 @@ export default function RoomPage() {
   const myAuctionBalance = user && auction ? balanceOf(auction, user.id) : 0;
   const auctionMin = auction ? minBid(auction) : 0;
   const auctionOpponent = room?.players.find((p) => p.id !== user?.id);
-  const canBid = Boolean(user && auction && auction.status === "running" && auctionSecondsLeft > 0 && myAuctionWins.length < AUCTION_TEAM_SIZE && auction.highBid?.playerId !== user.id && !busy);
+  const canBid = Boolean(user && auction && auction.status === "running" && auctionSecondsLeft > 0 && myAuctionWins.length < AUCTION_TEAM_SIZE && auction.highBid?.playerId !== user.id && !bidBusy);
 
   const addBot = () => {
     if (room.players.length >= room.playerLimit) { setError("Room is full."); return; }
@@ -457,17 +540,91 @@ export default function RoomPage() {
     upsertRoom({ ...room, players: [...room.players, { id: `bot-${Date.now()}`, name, isBot: true }] }); refresh();
   };
   // A friend opening a shared invite link lands here as a non-member.
-  // Joining inserts them into room_players (RLS "join room" allows it for
-  // their own uid) — without this button the lobby was a dead end for them.
+  // Joining inserts them into room_players — without this button the lobby
+  // was a dead end for them.
   const isMember = user ? room.players.some((p) => p.id === user.id) : false;
-  const joinSbRoom = async () => {
+  /** join_room (0021) called inline with the existing client — the RPC is
+   * the only join path now: it locks the room row, so two joins racing the
+   * last slot cannot both succeed, and it answers room-full instead of
+   * overfilling (defect 2: ZA5GGE went 4/2). NOTE: joinRoomInDb in
+   * src/lib/supabase.ts is now dead code for joins — only its host-insert
+   * use inside createRoomInDb is still live; remove it once the
+   * supabase.ts owner lands that cleanup. */
+  const callJoinRoomRpc = async (): Promise<{ ok: boolean; error?: string }> => {
+    const sb = getSupabase();
+    if (!sb) return { ok: false, error: "supabase-not-configured" };
+    const { data, error } = await sb.rpc("join_room", { p_code: code });
+    if (error) return { ok: false, error: error.message };
+    const d = data as { ok?: boolean; error?: string; already_member?: boolean; players?: number } | null;
+    if (!d || d.ok !== true) return { ok: false, error: d?.error || "rpc-failed" };
+    return { ok: true };
+  };
+  /** Plain-language join_room errors. already_member is success, not an error. */
+  const joinErrorText = (err: string | null | undefined): string => {
+    switch (err) {
+      case "room-full": return "Room is full.";
+      case "room-not-lobby": return "This room already started — join a lobby room.";
+      case "room-not-found": return "Room not found — check the code and try again.";
+      case "not-signed-in":
+      case "profile-not-found": return "Sign in (or play as a guest) to join this room.";
+      case "supabase-not-configured": return "Supabase is not configured in this build.";
+      default: return `Could not join the room: ${err || "unknown error"}`;
+    }
+  };
+  /** Join this room from the room page (defect 2: server-enforced limit). */
+  const joinRoom = async () => {
     if (!user) { router.push("/login"); return; }
     setBusy(true);
-    const res = await joinRoomInDb(code, user.id);
-    setBusy(false);
-    if (!res.ok) { setError(`Could not join the room: ${res.error || "unknown error"}`); return; }
     setError("");
-    void loadSbRoom();
+    // Yield one frame so the JOINING… state paints before the (fast,
+    // local) join navigates the lobby into the member view.
+    await new Promise((r) => setTimeout(r, 0));
+    if (mode === "supabase") {
+      const res = await callJoinRoomRpc();
+      setBusy(false);
+      if (!res.ok) { setError(joinErrorText(res.error)); return; }
+      setError("");
+      void loadSbRoom();
+      return;
+    }
+    if (room.players.some((p) => p.id === user.id)) { setBusy(false); return; }
+    if (room.players.length >= room.playerLimit) { setBusy(false); setError("Room is full."); return; }
+    upsertRoom({ ...room, players: [...room.players, { id: user.id, name: user.username }] });
+    setBusy(false);
+    setError("");
+    refresh();
+  };
+  /** Defect 9: a signed-out visitor joins from the room page itself —
+   * anonymous sign-in (the same playAsGuest /login uses), then join_room.
+   * No detour through /login. */
+  const joinAsGuest = async () => {
+    setGuestJoining(true);
+    setError("");
+    // Yield one frame so JOINING AS GUEST… paints before the sign-in
+    // round trip.
+    await new Promise((r) => setTimeout(r, 0));
+    const g = await playAsGuest();
+    if (!g.ok) { setGuestJoining(false); setError(g.error || "Guest sign-in failed — try logging in instead."); return; }
+    // Supabase: the anonymous session is live now, so join_room (which
+    // trusts only auth.uid()) works immediately; refreshAuth picks the new
+    // guest up for the header/presence as well.
+    refreshAuth();
+    if (mode === "supabase") {
+      const res = await callJoinRoomRpc();
+      setGuestJoining(false);
+      if (!res.ok) { setError(joinErrorText(res.error)); return; }
+      setError("");
+      void loadSbRoom();
+      return;
+    }
+    const guest = getSession();
+    setGuestJoining(false);
+    if (!guest) { setError("Guest sign-in failed — try logging in instead."); return; }
+    if (room.players.some((p) => p.id === guest.id)) { refresh(); return; }
+    if (room.players.length >= room.playerLimit) { setError("Room is full."); return; }
+    upsertRoom({ ...room, players: [...room.players, { id: guest.id, name: guest.username }] });
+    setError("");
+    refresh();
   };
   const start = async () => {
     if (room.players.length < 2) { setError("Need at least 2 players — add an AI opponent or invite a friend."); return; }
@@ -540,23 +697,44 @@ export default function RoomPage() {
   /** Place a bid on the current lot (both modes go through the same
    * validation — the RPC server-side, placeBid locally). The bid does NOT
    * deduct anything yet: money only leaves the winner's balance when the
-   * lot closes. */
+   * lot closes.
+   *
+   * Defect 7: the bid shows at once (optimistic — high bid + live feed +
+   * "You are winning") instead of waiting for the RPC round trip + the
+   * next poll, so the page never sits on "No bids yet" after a BID click
+   * and the button never traps the user disabled with no feedback: once
+   * the optimistic bid lands, the already-highest rule disables BID with
+   * the winning message visible. A rejected bid rolls the optimistic bid
+   * back and re-fetches server truth. */
   const placeAuctionBid = async (amount: number) => {
     if (!user || !auction || !room) return;
+    // Defect 8: a bid on the new lot dismisses the previous lot's SOLD /
+    // YOU GOT toast, so it never covers the bid controls while bidding.
+    setCelebration(null);
     if (mode === "supabase") {
-      setBusy(true);
-      const res = await rpcPlaceAuctionBid(room.code, amount);
-      setBusy(false);
-      if (!res.ok) { setError(bidErrorText(res.error)); return; }
+      setBidBusy(true);
       setError("");
+      const at = Date.now();
+      setOptimisticBid({ lotIndex: auction.index, playerId: user.id, amount, at });
+      const res = await rpcPlaceAuctionBid(room.code, amount);
+      setBidBusy(false);
+      if (!res.ok) {
+        setOptimisticBid(null);
+        setError(bidErrorText(res.error));
+        void loadSbAuction(); // roll back to server truth
+        return;
+      }
+      setError("");
+      setBidAmount(String(amount + 1));
       playCue("bid");
-      void loadSbAuction();
+      void loadSbAuction(); // reconcile: server state replaces the optimistic bid
       return;
     }
     const r = getRoom(code); if (!r?.auction) return;
     const next = placeBid(r.auction, user.id, amount, Date.now());
     if ("error" in next) { setError(bidErrorText(next.error)); return; }
     setError("");
+    setBidAmount(String(amount + 1));
     playCue("bid");
     upsertRoom({ ...r, auction: next }); refresh();
   };
@@ -587,16 +765,30 @@ export default function RoomPage() {
       if (lvl) setLevelUp({ level: lvl, xp: afterXp, battleId });
       else router.push(`/battle/${battleId}`);
     };
+    // One battle per room, local mode (mirrors the Supabase 0022 rule): a
+    // second RUN BATTLE click reuses the first battle instead of recording
+    // a second one (defect 1: double history rows, double XP).
+    if (mode === "local") {
+      const existing = getBattles().find((b) => b.roomCode === room.code);
+      if (existing) { await goToBattle(existing.id); return; }
+    }
     if (mode === "supabase") {
       setBusy(true);
       const created = await rpcCreateBattle(room.code, room.mode, result.seed, teamAPlayers.map((p) => p.id), teamBPlayers.map((p) => p.id), teamA.map((f) => f.id), teamB.map((f) => f.id));
       if (!created.ok || !created.data?.battle_id) { setBusy(false); setError(`Could not create the battle in Supabase: ${created.error || "unknown error"}`); return; }
-      const battleId = created.data.battle_id;
+      // 0022: a room has exactly one battle — a second caller gets the
+      // first caller's row back with already_exists:true instead of a
+      // second row. Use that id and keep going: the record/complete calls
+      // below either finish a still-pending battle, or return the
+      // already-* errors that mean the first caller already finished it.
+      const createdData = created.data as { battle_id?: string; already_exists?: boolean };
+      const battleId = createdData.battle_id!;
+      const reusedExistingBattle = createdData.already_exists === true;
       const recorded = await rpcRecordBattleRounds(battleId, result.rounds.map((r) => ({ round: r.round, text: r.text, aScore: r.aScore, bScore: r.bScore })));
-      if (!recorded.ok) { setBusy(false); setError(`Battle created but rounds could not be stored: ${recorded.error}`); return; }
+      if (!recorded.ok && recorded.error !== "rounds-already-recorded") { setBusy(false); setError(`Battle created but rounds could not be stored: ${recorded.error}${reusedExistingBattle ? " (reusing the existing battle for this room)" : ""}`); return; }
       const done = await rpcCompleteBattle(battleId, result.winner, result.aPoints, result.bPoints, mvpId, result.explanation);
       setBusy(false);
-      if (!done.ok) { setError(`Battle result could not be recorded: ${done.error}`); return; }
+      if (!done.ok && done.error !== "already-complete") { setError(`Battle result could not be recorded: ${done.error}`); return; }
       await updateRoomInDb(room.code, { status: "finished" });
       await goToBattle(battleId);
       return;
@@ -642,8 +834,8 @@ export default function RoomPage() {
               </div>
               <p className="text-[#9CA3AF] text-sm mt-2">Room code <span className="font-mono font-bold text-white tracking-widest">{room.code}</span> · Character Auction · {room.universe === "all" ? "Multiverse" : universeName(room.universe)} · Team size {room.teamSize} · {room.timerSec}s turns</p>
               <p className="text-xs text-[#FCD34D] mt-1 flex items-center gap-1"><Coins size={12} /> Starting balance ${auctionStartBalance} per player</p>
-              {mode === "supabase" && <p className="text-xs text-green-300 mt-1">● Live room — picks and turns sync in realtime via Supabase{sbOnline.length > 0 ? ` · ${sbOnline.length} online` : ""}</p>}
-              {mode === "local" && <p className="text-xs text-amber-300 mt-1">Local demo room — visible only in this browser.</p>}
+              {mode === "supabase" && <p className="text-xs text-green-300 mt-1">● Live room — picks and turns sync in realtime via Supabase{onlineUsers.length > 0 ? ` · ${onlineUsers.length} online` : ""}</p>}
+              {mode === "local" && <p className="text-xs text-amber-300 mt-1">Local demo room — visible only in this browser.{onlineUsers.length > 0 ? ` · ${onlineUsers.length} online` : ""}</p>}
             </div>
             <div className="relative w-44 sm:w-72 shrink-0">
               <Image src={lotChar?.image || "/images/dashboard-heroes.jpg"} alt="" fill priority className="object-cover object-top" sizes="288px" />
@@ -658,8 +850,8 @@ export default function RoomPage() {
           <div>
             <h1 className="gaming-title text-3xl sm:text-4xl">{roomTitle}</h1>
             <p className="text-[#9CA3AF] text-sm mt-1">Room code <span className="font-mono font-bold text-white tracking-widest">{room.code}</span> · {room.mode === "draft" ? "Anime Power Draft" : room.mode === "budget" ? "$20 Draft Challenge" : room.mode === "1v1" ? "1v1 Character Battle" : "Team vs Team"} · {room.universe === "all" ? "Multiverse" : universeName(room.universe)} · Team size {room.teamSize} · {room.timerSec}s turns</p>
-            {mode === "supabase" && <p className="text-xs text-green-300 mt-1">● Live room — picks and turns sync in realtime via Supabase{sbOnline.length > 0 ? ` · ${sbOnline.length} online` : ""}</p>}
-            {mode === "local" && <p className="text-xs text-amber-300 mt-1">Local demo room — visible only in this browser.</p>}
+            {mode === "supabase" && <p className="text-xs text-green-300 mt-1">● Live room — picks and turns sync in realtime via Supabase{onlineUsers.length > 0 ? ` · ${onlineUsers.length} online` : ""}</p>}
+            {mode === "local" && <p className="text-xs text-amber-300 mt-1">Local demo room — visible only in this browser.{onlineUsers.length > 0 ? ` · ${onlineUsers.length} online` : ""}</p>}
           </div>
           <button onClick={copyLink} className="glass rounded-lg px-4 py-2.5 text-sm font-bold flex items-center gap-2">{copied ? <Check size={16} className="text-green-400" /> : <Copy size={16} />} {copied ? "Copied!" : "Copy invite link"}</button>
         </div>
@@ -674,14 +866,20 @@ export default function RoomPage() {
         </div>
         <div className="flex flex-wrap gap-2 mt-3">
           {room.players.map((p) => (
-            <span key={p.id} className={`rounded-full px-3 py-1.5 text-sm font-bold inline-flex items-center gap-1.5 ${activeId === p.id ? "gradient-bg" : p.id === room.hostId ? "bg-[#8B5CF6]/30 border border-[#8B5CF6]/50" : "bg-white/10"}`}>{p.isBot ? <Bot size={14} /> : p.id === room.hostId ? <Crown size={14} className="text-[#FCD34D]" /> : null}{p.name}{p.id === room.hostId ? " (Host)" : ""}{p.isBot ? " · AI" : ""}{activeId === p.id ? " · drafting…" : ""}{mode === "supabase" && sbOnline.some((o) => o.userId === p.id) ? " · online" : ""}</span>
+            <span key={p.id} className={`rounded-full px-3 py-1.5 text-sm font-bold inline-flex items-center gap-1.5 ${activeId === p.id ? "gradient-bg" : p.id === room.hostId ? "bg-[#8B5CF6]/30 border border-[#8B5CF6]/50" : "bg-white/10"}`}>{p.isBot ? <Bot size={14} /> : p.id === room.hostId ? <Crown size={14} className="text-[#FCD34D]" /> : null}{p.name}{p.id === room.hostId ? " (Host)" : ""}{p.isBot ? " · AI" : ""}{activeId === p.id ? " · drafting…" : ""}{onlineUsers.some((o) => o.userId === p.id) ? " · online" : ""}</span>
           ))}
         </div>
         {room.status === "lobby" && inLobby && (
           <div className="mt-4 flex flex-wrap gap-3 items-center">
-            {authLoading ? <p className="text-sm text-[#9CA3AF]">Loading…</p> : isHost ? <button onClick={() => { playCue("click"); void start(); }} disabled={busy} className="gradient-bg rounded-lg px-6 py-2.5 font-black flex items-center gap-2 disabled:opacity-50"><Play size={16} /> {room.mode === "auction" ? "START AUCTION" : "START DRAFT"}</button> : mode === "supabase" && !isMember ? (
-              user ? <button onClick={joinSbRoom} disabled={busy} className="gradient-bg rounded-lg px-6 py-2.5 font-black flex items-center gap-2 disabled:opacity-50"><Users size={16} /> JOIN THIS ROOM</button>
-              : <Link href="/login" className="gradient-bg rounded-lg px-6 py-2.5 font-black">Log in to join this room</Link>
+            {authLoading ? <p className="text-sm text-[#9CA3AF]">Loading…</p> : isHost ? <button onClick={() => { playCue("click"); void start(); }} disabled={busy} className="gradient-bg rounded-lg px-6 py-2.5 font-black flex items-center gap-2 disabled:opacity-50"><Play size={16} /> {room.mode === "auction" ? "START AUCTION" : "START DRAFT"}</button> : !isMember ? (
+              <div className="flex flex-wrap gap-3 items-center">
+                {user ? <button onClick={() => void joinRoom()} disabled={busy} className="gradient-bg rounded-lg px-6 py-2.5 font-black flex items-center gap-2 disabled:opacity-50"><Users size={16} /> {busy ? "JOINING…" : "JOIN THIS ROOM"}</button> : (
+                  <>
+                    <Link href="/login" className="gradient-bg rounded-lg px-6 py-2.5 font-black">Log in to join this room</Link>
+                    <button onClick={() => void joinAsGuest()} disabled={guestJoining} className="bg-white/10 rounded-lg px-6 py-2.5 font-black flex items-center gap-2 disabled:opacity-50"><Users size={16} /> {guestJoining ? "JOINING AS GUEST…" : "Play as Guest"}</button>
+                  </>
+                )}
+              </div>
             ) : <p className="text-sm text-[#9CA3AF]">Waiting for the host to start the {room.mode === "auction" ? "auction" : "draft"}…</p>}
             {error && <p className="text-sm text-red-400 w-full">{error}</p>}
           </div>
@@ -817,7 +1015,7 @@ export default function RoomPage() {
               </div>
               <div className="flex gap-2 mt-4">
                 <input type="number" min={auctionMin} max={myAuctionBalance} value={bidAmount} onChange={(e) => setBidAmount(e.target.value)} placeholder={`Min $${auctionMin}`} aria-label="Bid amount" className="flex-1 min-w-0 bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 font-num font-bold text-lg" />
-                <motion.button whileTap={{ scale: 0.94 }} onClick={() => void placeAuctionBid(Number(bidAmount) || auctionMin)} disabled={!canBid} className="gradient-bg rounded-lg px-6 py-2.5 font-black flex items-center gap-2 disabled:opacity-50 transition hover:-translate-y-0.5 hover:shadow-[0_8px_30px_rgba(224,64,251,0.45)]"><Gavel size={16} /> BID</motion.button>
+                <motion.button whileTap={{ scale: 0.94 }} onClick={() => void placeAuctionBid(Number(bidAmount) || auctionMin)} disabled={!canBid} className="gradient-bg rounded-lg px-6 py-2.5 font-black flex items-center gap-2 disabled:opacity-50 transition hover:-translate-y-0.5 hover:shadow-[0_8px_30px_rgba(224,64,251,0.45)]"><Gavel size={16} /> {bidBusy ? "BIDDING…" : "BID"}</motion.button>
               </div>
               <div className="flex flex-wrap gap-2 mt-2">
                 <button onClick={() => { playCue("click"); setBidAmount(String(auctionMin)); }} className="text-xs font-bold bg-white/10 rounded-lg px-3 py-1.5">Min ${auctionMin}</button>
@@ -931,8 +1129,13 @@ export default function RoomPage() {
         </div>
       )}
       {levelUp && <LevelUpModal level={levelUp.level} xp={levelUp.xp} onClose={() => { const id = levelUp.battleId; setLevelUp(null); router.push(`/battle/${id}`); }} />}
-      {celebration?.kind === "you-got" && (() => { const c = allCharacters().find((x) => x.id === celebration.characterId); return c ? <YouGotModal character={c} amount={celebration.amount} onClose={() => setCelebration(null)} /> : null; })()}
-      {celebration?.kind === "sold" && (() => { const c = allCharacters().find((x) => x.id === celebration.characterId); return <SoldStamp characterName={c?.name || celebration.characterId} amount={celebration.amount} winnerName={celebration.winnerName || "Opponent"} onClose={() => setCelebration(null)} />; })()}
+      {/* Defect 8: the toast belongs to the lot that just closed (its
+          lotIndex is the lot running when it was set) — it renders only
+          while that lot is still current, so it can never linger over a
+          later lot's bid controls. Its own 2.6 s / 4 s auto-dismiss
+          (stable onClose above) clears it within its lot. */}
+      {celebration?.kind === "you-got" && celebration.lotIndex === auction?.index && (() => { const c = allCharacters().find((x) => x.id === celebration.characterId); return c ? <YouGotModal character={c} amount={celebration.amount} onClose={dismissCelebration} /> : null; })()}
+      {celebration?.kind === "sold" && celebration.lotIndex === auction?.index && (() => { const c = allCharacters().find((x) => x.id === celebration.characterId); return <SoldStamp characterName={c?.name || celebration.characterId} amount={celebration.amount} winnerName={celebration.winnerName || "Opponent"} onClose={dismissCelebration} />; })()}
     </div>
     </div>
   );

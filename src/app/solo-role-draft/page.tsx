@@ -179,7 +179,19 @@ function SoloRoleDraftInner() {
         return;
       }
       if (res.data?.already_awarded) { setAwardedXp(0); return; }
-      const after = (await fetchPlayerXp(user.id)) ?? before;
+      // DEFECT 4 (live Test 2, 2026-12-08): XP landed (50 -> 125, Level 1
+      // -> Level 2) but no modal appeared. The award itself is the
+      // authority — migration 0016 adds exactly p_xp to
+      // player_statistics.xp, and only for a newly inserted attempt (the
+      // already_awarded case returned above). So the new total is
+      // before + xp by construction; a second read can only confirm it.
+      // Trusting that re-fetch alone is what swallowed the modal: when
+      // it comes back stale (pre-award value) or null, `?? before` made
+      // after === before and detectLevelUp returned null even though the
+      // XP had landed. Take the max so a fresh read still wins, but a
+      // stale/null read can no longer hide a crossing.
+      const afterFetch = await fetchPlayerXp(user.id);
+      const after = Math.max(afterFetch ?? before, before + xp);
       setAwardedXp(xp);
       const lvl = detectLevelUp(before, after);
       if (lvl) { setLevelUpXp(after); setLevelUp(lvl); }

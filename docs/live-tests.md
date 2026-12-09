@@ -175,3 +175,106 @@ account for tests without his say-so.
   "The browser could not read this page's audio" — no agent browser
   could capture page audio. Settings "Sound effects" is ON and cues were
   triggered (bids, wins, battle) but not heard by a human.
+
+## 2026-12-09 — Live-test defect fixes (LOCAL ONLY, not deployed, no live SQL)
+
+Sumit said "Pehle live-test defects fix karo" (09:23 IST). All 12 defects
+from the 22:00–22:37 IST live tests were fixed locally (uncommitted).
+Nothing below has run live; the live site is still the Phase 0 deploy.
+
+- **Defect 1 (double battle + double XP) — FIXED (server).** Root cause:
+  `create_battle` inserted unconditionally; the room page shows RUN BATTLE
+  SIMULATION to every player, so host + guest each created a battle (two
+  different UUIDs, +200 XP). Fix: migration `0022_battle_dedup.sql` —
+  partial unique index on `battles(room_code)`, `create_battle` returns
+  the existing battle (`already_exists:true`) under a row lock,
+  `record_battle_rounds`/`complete_battle` race-safe, XP awarded only
+  when the result row is actually inserted. Client wiring: `runBattle`
+  reuses the returned `battle_id` and treats
+  `rounds-already-recorded` / `already-complete` as success.
+- **Defect 2 (auction over-join 4/2) — FIXED (server).** Root cause: raw
+  `room_players` insert, limit only in /join UI. Fix: migration
+  `0021_join_room.sql` — new `join_room` RPC (row lock, `room-full` /
+  `room-not-lobby` / `already_member` semantics, `auth.uid()` only) +
+  trigger backstop on every insert path. Both /join and room-page join
+  now call it. Direct INSERT policy deliberately NOT dropped yet:
+  `createRoomInDb` still inserts the host directly (follow-up after
+  wiring + live test).
+- **Defect 3 (solo XP not on leaderboard) — FIXED (global tab).** Global
+  tab now uses `fetchLeaderboard()` (`player_statistics` Top 100);
+  TestDrafter1208: 325 XP (was 200 battle-derived). Weekly/monthly NOT
+  fully fixed: RLS blocks client-side windowed solo XP; needs audit
+  Phase 1.2 migration (new RPC) — UI now honestly says weekly/monthly
+  are battle-XP-only.
+- **Defect 4 (solo level-up modal) — FIXED.** Solo page trusted a
+  re-read of XP after the award; a stale/null read hid the crossing.
+  Fix: `after = max(afterFetch ?? before, before + xp)` (0016 adds
+  exactly `p_xp`). Verified by mock-Supabase E2E that reproduces the
+  live failure (failed 1/15 unfixed, 18/18 fixed) + local E2E 28/28.
+- **Defect 5 (stuck Daily spinner) — FIXED.** Load effect depended on
+  the `user` object identity (cleanup cancelled the load, ref guard
+  skipped the re-run); throws rejected before the flag cleared. Fix:
+  primitive effect deps, ref guard removed, `try/finally`, honest
+  error + retry UI.
+- **Defect 6 (profile by username) — FIXED.** New
+  `fetchProfileByUsername()` (exact, then escaped case-insensitive
+  `ilike`); `/profile` page added (redirects signed-in users to
+  `/profile/<username>`). UUID lookup still works.
+- **Defect 7 (bid lag) — FIXED.** Optimistic UI (bid merged into the
+  lot's high bid + feed on click, keyed to the lot; rollback on
+  rejection), separate `bidBusy` flag with "BIDDING…" label, auction
+  poll 5 s → 2 s.
+- **Defect 8 (stale SOLD toast) — FIXED.** Root cause: the toast's
+  auto-dismiss timer was reset forever because the room page passed a
+  new inline `onClose` every render (re-renders every 500 ms while a
+  lot ticks). Fix: one stable dismiss callback + lot-index gate.
+- **Defect 9 (no guest-join on room page) — FIXED.** Signed-out visitors
+  now see "Play as Guest" in the lobby (same anonymous sign-in as
+  /login), then `join_room`.
+- **Defect 10 (lot timer ~60 s vs 20 s) — BUG, FIXED.** Design really is
+  20 s (`AUCTION_LOT_SECONDS = 20`; `ends_at = now() + 20 s`). The
+  ~60 s was the close path: the old one-shot close effect never
+  re-fired after one failed close (clock-offset measured
+  post-round-trip, underestimating by ~RTT). Fix: retry close every 2 s
+  until the lot advances; clock offset measured at round-trip midpoint
+  (`serverClockOffsetMs`). Seeded 8 s lots now advance in ~6–7 s.
+- **Defect 11 (dashboard XP flash) — FIXED.** `sbStatsLoading` gate:
+  skeleton bars + "Loading your XP…" instead of 0 XP / Level 1.
+- **Defect 12 (join delay + presence "1 online") — FIXED.** Join buttons
+  now show "Joining…" + disabled state. Presence now tracks from the
+  `SUBSCRIBED` callback (re-tracks on re-subscribe), channel kept in a
+  module map, re-track on tab-visible/online; displayed count is the
+  union of presence-tracked users and the room's member list, so it
+  cannot undercount the listed players. Verified "2 online" with
+  Players (2/2).
+
+Verification (combined tree, run by coordinator 2026-12-09): logic
+tests **369/0**; lint clean; `tsc --noEmit` clean; Supabase-mode build
+PASS; local-mode build PASS (scratch copy); migration validator **325
+OK / 0 real failures** (validator's hardcoded list covers 0001–0017 +
+seed only — 0021/0022 were checked by pg-mem DDL statements, and their
+RPC bodies have NOT been executed anywhere: no PostgreSQL exists in
+this sandbox). E2E per group: board 21/21 local + 5/5 Supabase-mode
+(Node-verified; sandbox browser has no external network), solo 28/28
+local + 18/18 mock-Supabase, room 44/44 local. Evidence:
+`docs/live-preview/defect-fixes/` (board-*, solo-*, room-* PNGs);
+scripts `e2e-defect-fixes-board.mjs`, `e2e-defect-fixes-solo.mjs`,
+`e2e-defect-fixes-solo-supabase.mjs`, `e2e-defect-fixes-room.mjs`.
+
+**STILL NEEDED (Sumit's approval, before any of this goes live):**
+1. Live-data cleanup FIRST (0022's unique index fails while the
+   duplicate KZUJGN rows exist): inspect, reverse the duplicate
+   battle's XP (TestDrafter1208 325 → 225, guest −25), delete the
+   guest battle `a78561e9-e273-4038-a0f7-e312a94de0fb` rows, verify —
+   exact SQL is in the server agent's report; nothing executed.
+   ZA5GGE: delete all but the earliest 2 members by `joined_at`.
+2. Run migrations 0021 + 0022 live (in that order) + a real-Postgres
+   check of the RPC bodies (extend validate-rpc-tests T13–T15/T23–T25).
+3. Live 2-player auction re-test (join limit, no double record, bid
+   immediacy, lot timing) + live solo level-up re-test + logged-in
+   dashboard-load check + Supabase-mode browser re-check of the
+   board/profile fixes (sandbox browser had no external network).
+4. Deploy approval for the combined tree (defect fixes + overhaul +
+   logo/buttons/clean-homepage-v2/sage background/cinematic battle)
+   — still open; PLAY → /dashboard vs in-place homepage also still
+   open. Sound check by ear still open.

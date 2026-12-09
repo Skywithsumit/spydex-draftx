@@ -6,7 +6,7 @@ import Image from "next/image";
 import { Users, ArrowRight, Plus, Radio } from "lucide-react";
 import { getRooms, getRoom, getSession, upsertRoom, useBrowserValue, type Room, type User } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
-import { fetchPublicRooms, fetchRoomByCode, joinRoomInDb, type DbRoomRow } from "@/lib/supabase";
+import { fetchPublicRooms, fetchRoomByCode, getSupabase, type DbRoomRow } from "@/lib/supabase";
 import { subscribeToRoomsList } from "@/lib/realtime";
 import { universeName } from "@/lib/data";
 
@@ -26,6 +26,22 @@ export default function JoinPage() {
   const rooms: Room[] = useBrowserValue("public-rooms", () => getRooms().filter((r) => r.isPublic && r.status === "lobby"), []);
   const [sbRooms, setSbRooms] = useState<(DbRoomRow & { playerCount: number; hostName: string })[]>([]);
   const [sbLoaded, setSbLoaded] = useState(false);
+  // Defect 12: which room (by code) is mid-join — its button shows
+  // "Joining…" and all join buttons disable until it resolves, so a
+  // few-second join is never a dead click.
+  const [joiningCode, setJoiningCode] = useState<string | null>(null);
+
+  /** Plain-language join_room errors (0021). already_member is success. */
+  const joinErrorText = (err: string | null | undefined, code: string): string => {
+    switch (err) {
+      case "room-full": return `Room ${code} is full.`;
+      case "room-not-lobby": return "This room already started — join a lobby room.";
+      case "room-not-found": return "No room found with that code. Check the code and try again.";
+      case "not-signed-in":
+      case "profile-not-found": return "Sign in (or play as a guest) to join this room.";
+      default: return err || "Could not join the room.";
+    }
+  };
 
   // Supabase mode: public rooms come from Postgres, refreshed live.
   useEffect(() => {
@@ -40,19 +56,39 @@ export default function JoinPage() {
 
   const joinRoom = async (room: Room) => {
     if (!user) { router.push("/login"); return; }
+    setJoiningCode(room.code);
+    setErr("");
+    // Yield one frame so the Joining… state paints before navigation.
+    await new Promise((r) => setTimeout(r, 0));
     if (mode === "supabase") {
+      // Fast pre-check only — the server enforces the limit (defect 2:
+      // the /join UI check alone could be raced or bypassed, and the room
+      // page's own join had no check at all, so ZA5GGE went 4/2).
       const found = await fetchRoomByCode(room.code);
-      if (!found) { setErr(`Room ${room.code} no longer exists.`); return; }
+      if (!found) { setJoiningCode(null); setErr(`Room ${room.code} no longer exists.`); return; }
       if (found.players.some((p) => p.user_id === user.id)) { router.push(`/room/${room.code}`); return; }
-      if (found.players.length >= found.room.player_limit) { setErr(`Room ${room.code} is full (${found.room.player_limit} players).`); return; }
-      const res = await joinRoomInDb(room.code, user.id);
-      if (!res.ok) { setErr(res.error || "Could not join the room."); return; }
+      if (found.players.length >= found.room.player_limit) { setJoiningCode(null); setErr(`Room ${room.code} is full (${found.room.player_limit} players).`); return; }
+      // join_room (0021) called inline with the existing client — it locks
+      // the room row and enforces the limit atomically. NOTE: joinRoomInDb
+      // in src/lib/supabase.ts is now dead code for joins (only its
+      // host-insert use inside createRoomInDb is still live) — remove it
+      // once the supabase.ts owner lands that cleanup.
+      const sb = getSupabase();
+      if (!sb) { setJoiningCode(null); setErr("Supabase is not configured in this build."); return; }
+      const { data, error } = await sb.rpc("join_room", { p_code: room.code });
+      const d = data as { ok?: boolean; error?: string } | null;
+      if (error || !d || d.ok !== true) { setJoiningCode(null); setErr(joinErrorText(d?.error || error?.message || null, room.code)); return; }
       router.push(`/room/${room.code}`);
       return;
     }
-    if (room.players.some((p) => p.id === user.id)) { router.push(`/room/${room.code}`); return; }
-    if (room.players.length >= room.playerLimit) { setErr(`Room ${room.code} is full (${room.playerLimit} players).`); return; }
-    upsertRoom({ ...room, players: [...room.players, { id: user.id, name: user.username }] });
+    // Local mode: the public-rooms list button passes a synthetic room
+    // with players: [] — resolve the real room from the store first, or
+    // the limit check below reads an empty player list and never fires
+    // (defect 2: a 3rd player could join a full 2-player room from /join).
+    const realRoom = getRoom(room.code) || room;
+    if (realRoom.players.some((p) => p.id === user.id)) { router.push(`/room/${room.code}`); return; }
+    if (realRoom.players.length >= realRoom.playerLimit) { setJoiningCode(null); setErr(`Room ${room.code} is full (${realRoom.playerLimit} players).`); return; }
+    upsertRoom({ ...realRoom, players: [...realRoom.players, { id: user.id, name: user.username }] });
     router.push(`/room/${room.code}`);
   };
   const submit = async (e: React.FormEvent) => {
@@ -85,7 +121,7 @@ export default function JoinPage() {
         {mode === "supabase" && <p className="text-xs text-green-300 bg-green-400/10 border border-green-400/30 rounded-lg px-3 py-2 mt-4">Supabase mode — public rooms are live from the database and update in realtime.</p>}
         <form onSubmit={submit} className="rounded-2xl p-6 mt-6 flex flex-col sm:flex-row gap-3 border border-[#8B5CF6]/40 bg-[#151522]/90 backdrop-blur shadow-[0_0_40px_rgba(139,92,246,0.25)]">
           <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={6} className="flex-1 bg-white/5 border border-white/10 rounded-lg px-4 py-3 font-mono text-lg tracking-[0.3em] uppercase" placeholder="ROOM CODE" />
-          <button className="gradient-bg rounded-lg px-8 py-3 font-black flex items-center justify-center gap-2">JOIN <ArrowRight size={18} /></button>
+          <button disabled={joiningCode !== null} className="gradient-bg rounded-lg px-8 py-3 font-black flex items-center justify-center gap-2 disabled:opacity-50">{joiningCode ? "JOINING…" : <>JOIN <ArrowRight size={18} /></>}</button>
         </form>
         {err && <p className="text-sm text-red-400 mt-3 text-center">{err}</p>}
         <h2 className="text-xl font-black mt-10 flex items-center gap-2"><Radio size={20} className="text-[#A78BFA]" /> Public Rooms</h2>
@@ -105,7 +141,7 @@ export default function JoinPage() {
               <div className="flex justify-between"><span className="font-bold">{r.name}</span><span className="font-mono text-xs bg-white/10 rounded px-2 py-1">{r.code}</span></div>
               <p className="text-xs text-[#9CA3AF] mt-2">Host: {r.hostName} · {r.mode === "draft" ? "Power Draft" : r.mode === "budget" ? "$20 Draft" : r.mode === "auction" ? "Auction" : r.mode === "1v1" ? "1v1 Battle" : "Team vs Team"} · {r.universe === "all" ? "Multiverse" : universeName(r.universe)}</p>
               <p className="text-xs text-[#9CA3AF] mt-1">{r.players}/{r.playerLimit} players · Team size {r.teamSize}</p>
-              <button onClick={() => joinRoom({ code: r.code, name: r.name, hostId: "", hostName: r.hostName, mode: r.mode, universe: r.universe, teamSize: r.teamSize, rounds: r.teamSize, timerSec: 60, playerLimit: r.playerLimit, isPublic: true, status: "lobby", players: [], draft: null, auction: null, createdAt: "" })} className="mt-4 w-full gradient-bg rounded-lg py-2.5 text-sm font-bold">Join Room</button>
+              <button onClick={() => joinRoom({ code: r.code, name: r.name, hostId: "", hostName: r.hostName, mode: r.mode, universe: r.universe, teamSize: r.teamSize, rounds: r.teamSize, timerSec: 60, playerLimit: r.playerLimit, isPublic: true, status: "lobby", players: [], draft: null, auction: null, createdAt: "" })} disabled={joiningCode !== null} className="mt-4 w-full gradient-bg rounded-lg py-2.5 text-sm font-bold disabled:opacity-50">{joiningCode === r.code ? "Joining…" : "Join Room"}</button>
             </div>
           ))}</div>
         )}

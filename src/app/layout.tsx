@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Sora, Inter, Rajdhani } from "next/font/google";
+import { Sora, Inter, Rajdhani, Cinzel } from "next/font/google";
 import "./globals.css";
 import AppChrome from "@/components/AppChrome";
 import EffectsProvider from "@/components/EffectsProvider";
@@ -9,6 +9,7 @@ import EffectsProvider from "@/components/EffectsProvider";
 const sora = Sora({ variable: "--font-sora", subsets: ["latin"], weight: ["600", "700", "800"] });
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"], weight: ["400", "500", "600", "700"] });
 const rajdhani = Rajdhani({ variable: "--font-rajdhani", subsets: ["latin"], weight: ["500", "600", "700"] });
+const cinzel = Cinzel({ variable: "--font-cinzel", subsets: ["latin"], weight: ["600", "700", "800"] });
 
 export const metadata: Metadata = {
   title: "SPYDEX DRAFTX — Draft Your Legends. Dominate the Multiverse.",
@@ -19,7 +20,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${sora.variable} ${inter.variable} ${rajdhani.variable} h-full antialiased`}>
+    <html lang="en" className={`${sora.variable} ${inter.variable} ${rajdhani.variable} ${cinzel.variable} h-full antialiased`}>
       <head>
         {/* Apply the stored theme before first paint (no flash of the
             default grade). EffectsProvider re-applies on every change. */}

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Dices, Flower2, LogOut, Moon, Palette, Settings as SettingsIcon, Shield, Sparkles, UserRound } from "lucide-react";
+import { Check, Dices, Eclipse, Flower2, LogOut, Moon, Palette, Settings as SettingsIcon, Shield, Sparkles, UserRound } from "lucide-react";
 import { getSession, getUsers, saveUsers, setSession, isAdmin, setAdmin, AVATAR_COLORS, useBrowserValue, type User } from "@/lib/store";
 import { isSupabaseConfigured, getSupabase, updateProfile } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
@@ -103,7 +103,7 @@ export default function SettingsPage() {
               {t.dots.map((d) => <span key={d} className="w-6 h-6 rounded-full ring-1 ring-white/20" style={{ background: d }} />)}
             </span>
             <span className="mt-3 flex items-center gap-2 font-bold">
-              {t.id === "sakura" ? <Sparkles size={16} className="text-[#F9A8D4]" /> : t.id === "matcha" ? <Flower2 size={16} className="text-[#00E89D]" /> : <Moon size={16} className="text-[#A78BFA]" />}
+              {t.id === "sakura" ? <Sparkles size={16} className="text-[#F9A8D4]" /> : t.id === "matcha" ? <Flower2 size={16} className="text-[#00E89D]" /> : t.id === "eclipse" ? <Eclipse size={16} className="text-[#F472B6]" /> : <Moon size={16} className="text-[#A78BFA]" />}
               {t.name}
               {prefs.theme === t.id && <Check size={16} className="text-[#EC4899] ml-auto" />}
             </span>

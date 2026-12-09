@@ -1,6 +1,6 @@
 "use client";
 export const dynamic = "force-dynamic";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowLeft, Crown, Trophy, Swords, Lock, RotateCcw } from "lucide-react";
@@ -12,7 +12,7 @@ import {
   readLocalDailyAttempt, saveLocalDailyAttempt, type DailyAttempt,
 } from "@/lib/daily";
 import { simulateBattle, type SimFighter } from "@/lib/simulator";
-import { fetchDailyAttempt, fetchDailyLeaderboard, fetchPlayerXp, rpcSubmitDailyAttempt, type DailyLeaderboardRow } from "@/lib/supabase";
+import { fetchDailyAttempt, fetchDailyLeaderboard, fetchDailyLeaderboardResult, fetchPlayerXp, rpcSubmitDailyAttempt, type DailyLeaderboardRow } from "@/lib/supabase";
 import { getBattles, saveBattles, statsForUser, detectLevelUp, uid } from "@/lib/store";
 import LevelUpModal from "@/components/LevelUpModal";
 
@@ -37,19 +37,28 @@ export default function DailyPage() {
   const [attempt, setAttempt] = useState<DailyAttempt | null>(null);
   const [stripAttempts, setStripAttempts] = useState<Record<string, { score: number; result: "win" | "loss" }>>({});
   const [board, setBoard] = useState<DailyLeaderboardRow[]>([]);
-  const [boardLoading, setBoardLoading] = useState(false);
+  const [boardLoading, setBoardLoading] = useState(true);
+  const [boardError, setBoardError] = useState("");
+  // Retry counter for the board — bumping it re-runs the load effect below.
+  const [boardTick, setBoardTick] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [resultBattleId, setResultBattleId] = useState<string | null>(null);
   // Level-up celebration (current user only, logged-in non-guests).
   const [levelUp, setLevelUp] = useState<number | null>(null);
   const [levelUpXp, setLevelUpXp] = useState(0);
-  const loadKeyRef = useRef("");
 
   const isGuest = !user || user.isGuest;
   // Logged-in, non-guest users in Supabase mode are locked server-side
   // (migration 0013). Everyone else plays locally in this browser.
   const useDb = mode === "supabase" && !!user && !user.isGuest;
+  // Primitive auth facts for the load effect below. The effect must NOT
+  // depend on the `user` object itself: useAuth() returns a fresh object
+  // on every render in local mode (and a new one on each auth-state event
+  // in Supabase mode), so a `user` dep re-ran the effect constantly.
+  const userId = user?.id ?? null;
+  const userIsGuest = user?.isGuest ?? false;
+  const username = user?.username ?? null;
 
   const info = dailyInfo(dailyDateFromKey(selectedKey));
   const selDate = dailyDateFromKey(selectedKey);
@@ -61,13 +70,20 @@ export default function DailyPage() {
 
   // Load the selected day's attempt (own row only), the season strip's
   // played states, and the day's leaderboard.
+  // Defect 5 (stuck "Loading board…" spinner) root causes, both fixed here:
+  // (1) the old effect depended on the `user` object, whose identity
+  // changes on every render / auth-state event — the cleanup cancelled the
+  // in-flight load, and a load-key ref guard then skipped the re-run, so
+  // setBoardLoading(false) never executed; (2) any throw inside the load
+  // (e.g. the leaderboard RPC failing) rejected the promise before the
+  // loading flag was cleared, and the failure was swallowed. Now the
+  // effect depends only on primitives, and a try/finally always clears
+  // the flag; a failed board surfaces an honest error + retry instead of
+  // spinning forever.
   useEffect(() => {
-    const key = `${mode}:${user?.id ?? "anon"}:${selectedKey}`;
-    if (loadKeyRef.current === key) return;
-    loadKeyRef.current = key;
     let cancelled = false;
     const loadOne = async (dateKey: string): Promise<DailyAttempt | null> => {
-      if (mode === "supabase" && user && !user.isGuest) {
+      if (mode === "supabase" && userId && !userIsGuest) {
         const row = await fetchDailyAttempt(dateKey);
         if (!row) return null;
         return {
@@ -82,31 +98,44 @@ export default function DailyPage() {
     };
     (async () => {
       setBoardLoading(true);
-      const map: Record<string, { score: number; result: "win" | "loss" }> = {};
-      for (const s of dailySeasonStrip(today)) {
-        const a = await loadOne(s.dateKey);
-        if (a) map[s.dateKey] = { score: a.score, result: a.result };
+      setBoardError("");
+      try {
+        const map: Record<string, { score: number; result: "win" | "loss" }> = {};
+        for (const s of dailySeasonStrip(today)) {
+          const a = await loadOne(s.dateKey);
+          if (a) map[s.dateKey] = { score: a.score, result: a.result };
+        }
+        if (cancelled) return;
+        setStripAttempts(map);
+        const sel = await loadOne(selectedKey);
+        if (cancelled) return;
+        setAttempt(sel);
+        setResultBattleId(sel?.battleId ?? null);
+        setView(sel ? "result" : "calendar");
+        let lb: DailyLeaderboardRow[] = [];
+        if (mode === "supabase" && userId && !userIsGuest) {
+          const res = await fetchDailyLeaderboardResult(selectedKey);
+          if (cancelled) return;
+          if (res.error) {
+            setBoardError("Could not load today's board — check your connection and try again.");
+            lb = [];
+          } else {
+            lb = res.rows;
+          }
+        } else if (sel) {
+          lb = [{ username: username || "You", score: sel.score, result: sel.result, created_at: sel.createdAt }];
+        }
+        if (cancelled) return;
+        setBoard(lb);
+      } catch {
+        if (!cancelled) setBoardError("Could not load today's board — check your connection and try again.");
+      } finally {
+        if (!cancelled) setBoardLoading(false);
       }
-      if (cancelled) return;
-      setStripAttempts(map);
-      const sel = await loadOne(selectedKey);
-      if (cancelled) return;
-      setAttempt(sel);
-      setResultBattleId(sel?.battleId ?? null);
-      setView(sel ? "result" : "calendar");
-      let lb: DailyLeaderboardRow[] = [];
-      if (mode === "supabase" && user && !user.isGuest) {
-        lb = await fetchDailyLeaderboard(selectedKey);
-      } else if (sel) {
-        lb = [{ username: user?.username || "You", score: sel.score, result: sel.result, created_at: sel.createdAt }];
-      }
-      if (cancelled) return;
-      setBoard(lb);
-      setBoardLoading(false);
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, selectedKey, user]);
+  }, [mode, selectedKey, userId, userIsGuest, username, boardTick]);
 
   const startDraft = () => {
     setSkippedId(null); setTeamIds([]); setCaptainId(null); setViceId(null); setError("");
@@ -283,7 +312,7 @@ export default function DailyPage() {
               })}
             </div>
 
-            <Leaderboard board={board} loading={boardLoading} myUsername={user?.username} localOnly={!useDb} />
+            <Leaderboard board={board} loading={boardLoading} error={boardError} onRetry={() => setBoardTick((t) => t + 1)} myUsername={user?.username} localOnly={!useDb} />
             <p className="mt-6 text-center text-sm text-[#BFD6C6]">How does the Daily Draft work? <Link href="/how-to-play" className="font-bold text-[#F9A8D4]">Read the rules →</Link></p>
           </>
         )}
@@ -394,7 +423,7 @@ export default function DailyPage() {
                 <button type="button" onClick={() => setView("calendar")} className="rounded-xl border border-white/20 px-5 py-2.5 font-bold text-[#FFF3D6] hover:bg-white/10">Back to calendar</button>
               </div>
             </div>
-            <Leaderboard board={board} loading={boardLoading} myUsername={user?.username} localOnly={!useDb} />
+            <Leaderboard board={board} loading={boardLoading} error={boardError} onRetry={() => setBoardTick((t) => t + 1)} myUsername={user?.username} localOnly={!useDb} />
           </>
         )}
         {levelUp !== null && <LevelUpModal level={levelUp} xp={levelUpXp} onClose={() => setLevelUp(null)} />}
@@ -403,11 +432,16 @@ export default function DailyPage() {
   );
 }
 
-function Leaderboard({ board, loading, myUsername, localOnly }: { board: DailyLeaderboardRow[]; loading: boolean; myUsername?: string; localOnly: boolean }) {
+function Leaderboard({ board, loading, error, onRetry, myUsername, localOnly }: { board: DailyLeaderboardRow[]; loading: boolean; error?: string; onRetry?: () => void; myUsername?: string; localOnly: boolean }) {
   return (
     <div className="mt-10">
       <h2 className="flex items-center gap-2 text-sm font-black tracking-[0.25em] text-[#F9A8D4]"><Crown size={16} /> TODAY&rsquo;S LEADERBOARD</h2>
-      {loading ? <p className="mt-3 text-sm text-[#BFD6C6]">Loading board…</p> : board.length === 0 ? (
+      {loading ? <p className="mt-3 text-sm text-[#BFD6C6]">Loading board…</p> : error ? (
+        <div className="mt-3 rounded-2xl border border-white/10 bg-white/5 p-4">
+          <p role="alert" className="text-sm font-bold text-[#FF7EB6]">{error}</p>
+          {onRetry && <button type="button" onClick={onRetry} className="mt-3 rounded-xl bg-[#F9A8D4] px-4 py-2 text-sm font-black text-[#231A1E]">Try again</button>}
+        </div>
+      ) : board.length === 0 ? (
         <p className="mt-3 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-[#BFD6C6]">No attempts yet today — be the first legend on the board.</p>
       ) : (
         <div className="mt-3 divide-y divide-white/5 rounded-2xl border border-white/10 bg-[#10101E]/60">

@@ -72,7 +72,7 @@ export default function Logo({ compact = false }: { compact?: boolean }) {
           </span>
         )}
       </span>
-      <span className="hidden sm:inline text-[10px] font-bold bg-white/10 rounded px-1.5 py-0.5 text-[#A78BFA]">SDX</span>
+      <span className="hidden 2xl:inline text-[10px] font-bold bg-white/10 rounded px-1.5 py-0.5 text-[#A78BFA]">SDX</span>
     </Link>
   );
 }

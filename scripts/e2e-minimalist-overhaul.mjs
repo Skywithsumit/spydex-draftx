@@ -5,15 +5,16 @@
 //   mv .env.local.keep .env.local && npm run build   (restore Supabase mode)
 // Verifies, in a real browser:
 //  Part 1 (desktop 1440): landing (no navbar, zero-link minimal footer,
-//    one big PLAY, Menu button), auth modal auto-open (Google/Apple/Email
-//    + PROMINENT Continue as Guest), dismiss + PLAY reopen, the expanded
+//    one big PLAY NOW, Menu button), login-on-play (2026-12-09: NO modal
+//    on load — PLAY NOW opens it: Google/Apple/Email + PROMINENT
+//    Continue as Guest), dismiss + PLAY NOW reopen, the expanded
 //    Menu panel (decision 6: FULL nav — Characters, Universes,
 //    Leaderboard, Daily Draft, Solo Role Draft, Collection, How to Play,
 //    Settings — plus PLAY / Log in / Continue as Guest), nav links land
 //    on real pages, menu Log in reopens the modal, menu Guest enters the
 //    app -> /dashboard with full chrome.
 //  Part 2 (signed-in, same context, fresh tab): a logged-in (guest)
-//    session sees NO auto-open modal on the landing; PLAY goes straight
+//    session sees NO modal on load; PLAY NOW goes straight
 //    to /dashboard.
 //  Part 3 (entered-tab hydration): reloading an entered tab swaps the
 //    server-rendered landing for the full homepage with NO hydration
@@ -68,17 +69,21 @@ const browser = await chromium.launch({ executablePath: exe });
   // Landing: no navbar, minimal footer with zero links.
   check("landing: no navbar (header absent)", (await page.locator("header").count()) === 0);
   check("landing: footer has NO links at all", (await page.locator("footer a").count()) === 0, `${await page.locator("footer a").count()} links`);
-  check("landing: minimal footer shows copyright + Made by Spydex", /© 2026 SPYDEX DRAFTX/.test(await page.locator("footer").innerText()) && /Made by Spydex/.test(await page.locator("footer").innerText()));
+  check("landing: minimal footer shows copyright + Made for Anime Fans", /© 2026 SPYDEX DRAFTX/.test(await page.locator("footer").innerText()) && /Made for Anime Fans/.test(await page.locator("footer").innerText()));
   check("landing: no ModeButtons grid / sections", (await page.locator("[data-mode-tile]").count()) === 0 && (await page.getByRole("heading", { name: "Choose Your Battle" }).count()) === 0);
-  check("landing: one big PLAY button", (await page.getByRole("button", { name: "PLAY", exact: true }).count()) === 1);
+  check("landing: one big PLAY NOW button", (await page.getByRole("button", { name: "PLAY NOW", exact: true }).count()) === 1);
   check("landing: Menu button present (data-testid)", (await page.getByTestId("landing-menu-button").count()) === 1);
   check("landing: sage background canvas present", (await page.locator("canvas").count()) >= 1, `${await page.locator("canvas").count()} canvas`);
   await page.screenshot({ path: path.join(OUT, "01-landing-desktop.png") });
 
-  // Auth modal auto-opens on first landing load.
+  // Login-on-play (2026-12-09): NO modal on first landing load.
   const dialog = page.getByRole("dialog", { name: "Sign in or sign up" });
-  await dialog.waitFor({ timeout: 10000 });
-  check("modal: auto-opens on first landing load", true);
+  check("landing: NO auth modal on first load (login only on play)", (await dialog.count()) === 0);
+
+  // PLAY NOW opens the auth modal.
+  await page.getByRole("button", { name: "PLAY NOW", exact: true }).click();
+  await dialog.waitFor({ timeout: 5000 });
+  check("modal: PLAY NOW opens it", true);
   check("modal: Google button present", (await page.getByRole("button", { name: "Continue with Google" }).count()) === 1);
   check("modal: Email button present", (await page.getByRole("button", { name: "Continue with email" }).count()) === 1);
   check("modal: Apple button present", (await page.getByRole("button", { name: "Continue with Apple" }).count()) === 1);
@@ -86,13 +91,13 @@ const browser = await chromium.launch({ executablePath: exe });
   check("modal: small KEEP PLAYING AS A GUEST link is NOT shown here", (await page.getByRole("button", { name: "KEEP PLAYING AS A GUEST" }).count()) === 0);
   await page.screenshot({ path: path.join(OUT, "02-modal-desktop.png") });
 
-  // Dismiss with Escape; Play reopens the modal.
+  // Dismiss with Escape; PLAY NOW reopens the modal.
   await page.keyboard.press("Escape");
   await page.waitForTimeout(400);
   check("modal: Escape dismisses it", (await dialog.count()) === 0);
-  await page.getByRole("button", { name: "PLAY", exact: true }).click();
+  await page.getByRole("button", { name: "PLAY NOW", exact: true }).click();
   await dialog.waitFor({ timeout: 5000 });
-  check("modal: PLAY reopens it after dismiss", true);
+  check("modal: PLAY NOW reopens it after dismiss", true);
   await page.keyboard.press("Escape");
   await page.waitForTimeout(400);
 
@@ -115,7 +120,7 @@ const browser = await chromium.launch({ executablePath: exe });
   check("menu: /characters (non-landing route) shows full Navbar", (await page.locator("header").count()) === 1);
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page.waitForTimeout(800);
-  check("landing: returning to / in the same tab still shows landing (modal NOT auto-reopened)", (await dialog.count()) === 0 && (await page.locator("header").count()) === 0);
+  check("landing: returning to / in the same tab still shows landing (no modal on load)", (await dialog.count()) === 0 && (await page.locator("header").count()) === 0);
   await openMenu(page);
   await page.getByTestId("landing-menu-panel").locator("a[href='/daily']").click();
   try { await page.waitForURL("**/daily", { timeout: 8000 }); check("menu: Daily Draft -> /daily", true); }
@@ -156,26 +161,26 @@ const browser = await chromium.launch({ executablePath: exe });
   check("entered: ModeButtons grid present (16 tiles)", (await page.locator("[data-mode-tile]").count()) === 16, `${await page.locator("[data-mode-tile]").count()} tiles`);
   check("entered: full Navbar present", (await page.locator("header").count()) === 1);
   check("entered: full Footer with links present", (await page.locator("footer a").count()) > 0, `${await page.locator("footer a").count()} links`);
-  check("entered: no auth modal auto-opens", (await dialog.count()) === 0);
+  check("entered: no auth modal on load", (await dialog.count()) === 0);
   await page.screenshot({ path: path.join(OUT, "05-entered-homepage-desktop.png") });
   check("desktop: no horizontal overflow", (await overflow(page)) === 0, `${await overflow(page)}px`);
 
   // ---------- Part 2: signed-in, fresh tab in the same context ----------
   // sessionStorage is per-tab (fresh), localStorage guest session persists,
   // so the user exists but the tab is not entered: landing shows, the modal
-  // must NOT auto-open, and PLAY goes straight to /dashboard.
+  // must NOT open on load, and PLAY NOW goes straight to /dashboard.
   const page2 = await ctx.newPage();
   attachLog(page2, "signed-in");
   await page2.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page2.waitForTimeout(1500);
   const dialog2 = page2.getByRole("dialog", { name: "Sign in or sign up" });
   check("signed-in: landing shows in a fresh tab (no navbar)", (await page2.locator("header").count()) === 0);
-  check("signed-in: auth modal does NOT auto-open for a logged-in user", (await dialog2.count()) === 0);
+  check("signed-in: auth modal does NOT open on load for a logged-in user", (await dialog2.count()) === 0);
   await page2.screenshot({ path: path.join(OUT, "09-signed-in-landing.png") });
-  await page2.getByRole("button", { name: "PLAY", exact: true }).click();
-  try { await page2.waitForURL("**/dashboard", { timeout: 10000 }); check("signed-in: PLAY goes straight to /dashboard (no modal)", true); }
-  catch { check("signed-in: PLAY goes straight to /dashboard (no modal)", false, `landed on ${page2.url()}`); }
-  check("signed-in: no modal appeared during PLAY", (await dialog2.count()) === 0);
+  await page2.getByRole("button", { name: "PLAY NOW", exact: true }).click();
+  try { await page2.waitForURL("**/dashboard", { timeout: 10000 }); check("signed-in: PLAY NOW goes straight to /dashboard (no modal)", true); }
+  catch { check("signed-in: PLAY NOW goes straight to /dashboard (no modal)", false, `landed on ${page2.url()}`); }
+  check("signed-in: no modal appeared during PLAY NOW", (await dialog2.count()) === 0);
   check("signed-in: entered flag set in the new tab", (await page2.evaluate(() => sessionStorage.getItem("sdx-entered"))) === "1");
 
   // ---------- Part 3: entered-tab hydration check ----------
@@ -203,13 +208,18 @@ const browser = await chromium.launch({ executablePath: exe });
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page.waitForTimeout(1200);
   const dialog = page.getByRole("dialog", { name: "Sign in or sign up" });
-  await dialog.waitFor({ timeout: 10000 });
-  check("mobile: modal auto-opens on first landing load", true);
+  // Login-on-play (2026-12-09): NO modal on first landing load.
+  check("mobile: NO auth modal on first landing load (login only on play)", (await dialog.count()) === 0);
   check("mobile: no navbar on landing", (await page.locator("header").count()) === 0);
   check("mobile: footer has NO links", (await page.locator("footer a").count()) === 0);
-  await page.screenshot({ path: path.join(OUT, "06-modal-mobile.png") });
-  // Dismiss via the X button (the backdrop shares the "Close sign-in"
-  // label, so take the last match — the X inside the card).
+  await page.screenshot({ path: path.join(OUT, "06-landing-mobile.png") });
+  // PLAY NOW opens the modal; dismiss via the X button (the backdrop
+  // shares the "Close sign-in" label, so take the last match — the X
+  // inside the card).
+  await page.getByRole("button", { name: "PLAY NOW", exact: true }).click();
+  await dialog.waitFor({ timeout: 5000 });
+  check("mobile: PLAY NOW opens the auth modal", true);
+  await page.screenshot({ path: path.join(OUT, "07-modal-mobile.png") });
   await page.locator('[aria-label="Close sign-in"]').last().click();
   await page.waitForTimeout(400);
   check("mobile: X dismisses the modal", (await dialog.count()) === 0);
@@ -245,16 +255,19 @@ const browser = await chromium.launch({ executablePath: exe });
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page.waitForTimeout(1200);
   const dialog = page.getByRole("dialog", { name: "Sign in or sign up" });
-  await dialog.waitFor({ timeout: 10000 });
-  check("reduced-motion: modal auto-opens", true);
+  // Login-on-play (2026-12-09): no modal on load; PLAY NOW opens it.
+  check("reduced-motion: NO auth modal on first landing load", (await dialog.count()) === 0);
   check("reduced-motion: landing has no navbar", (await page.locator("header").count()) === 0);
+  await page.getByRole("button", { name: "PLAY NOW", exact: true }).click();
+  await dialog.waitFor({ timeout: 5000 });
+  check("reduced-motion: PLAY NOW opens the auth modal", true);
   await page.keyboard.press("Escape");
   await page.waitForTimeout(400);
   check("reduced-motion: Escape dismisses the modal", (await dialog.count()) === 0);
   await openMenu(page);
   check("reduced-motion: menu opens with full nav", (await page.getByTestId("landing-menu-panel").locator("a[href]").count()) === 8, `${await page.getByTestId("landing-menu-panel").locator("a[href]").count()} links`);
   await closeMenu(page);
-  await page.getByRole("button", { name: "PLAY", exact: true }).click();
+  await page.getByRole("button", { name: "PLAY NOW", exact: true }).click();
   await dialog.waitFor({ timeout: 5000 });
   await page.getByRole("button", { name: "Continue as Guest", exact: true }).click();
   try { await page.waitForURL("**/dashboard", { timeout: 10000 }); check("reduced-motion: guest entry -> /dashboard", true); }
@@ -278,15 +291,18 @@ const browser = await chromium.launch({ executablePath: exe });
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page.waitForTimeout(1200);
   const dialog = page.getByRole("dialog", { name: "Sign in or sign up" });
-  await dialog.waitFor({ timeout: 10000 });
-  check("video: modal auto-opens", true);
+  // Login-on-play (2026-12-09): the video starts on the clean landing.
+  check("video: landing loads with NO auth modal", (await dialog.count()) === 0);
+  await page.getByRole("button", { name: "PLAY NOW", exact: true }).click();
+  await dialog.waitFor({ timeout: 5000 });
+  check("video: PLAY NOW opens the auth modal", true);
   await page.keyboard.press("Escape");
   await page.waitForTimeout(500);
   await openMenu(page);
   await page.waitForTimeout(900);
   check("video: menu panel visible", (await page.getByTestId("landing-menu-panel").count()) === 1);
   await closeMenu(page);
-  await page.getByRole("button", { name: "PLAY", exact: true }).click();
+  await page.getByRole("button", { name: "PLAY NOW", exact: true }).click();
   await dialog.waitFor({ timeout: 5000 });
   await page.waitForTimeout(500);
   await page.getByRole("button", { name: "Continue as Guest", exact: true }).click();

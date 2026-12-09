@@ -6,15 +6,20 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { getSession, getUsers, computeStats, getBattles, earnedAchievements, earnedAchievementsFor, ACHIEVEMENTS, allCharacters, useBrowserValue, levelForXp, type User, type BattleRecord } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
-import { fetchProfile, fetchBattlesForUser, fetchLeaderboard, type DbProfile } from "@/lib/supabase";
+import { fetchProfile, fetchProfileByUsername, fetchBattlesForUser, fetchLeaderboard, type DbProfile } from "@/lib/supabase";
 import UserAvatar from "@/components/UserAvatar";
 import XpProgress from "@/components/XpProgress";
 import AvatarUploader from "@/components/AvatarUploader";
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export default function ProfilePage() {
   const params = useParams(); const id = String(params.id || "");
   const { user: authUser, mode, refresh } = useAuth();
-  const localUser: User | null = useBrowserValue(`profile-${id}`, () => getUsers().find((u) => u.id === id) || null, null);
+  // Defect 6: profiles resolve by username as well as UUID — exact match
+  // first, then case-insensitive ("sumit" finds "Sumit"). Local mode
+  // matches the same way against the local users list.
+  const localUser: User | null = useBrowserValue(`profile-${id}`, () => getUsers().find((u) => u.id === id || u.username.toLowerCase() === id.toLowerCase()) || null, null);
   const sessionUser: User | null = useBrowserValue("session", () => getSession(), null);
   const localBattles: BattleRecord[] = useBrowserValue("battles", () => getBattles(), []);
   const [sbProfile, setSbProfile] = useState<DbProfile | null>(null);
@@ -27,8 +32,13 @@ export default function ProfilePage() {
     if (mode !== "supabase") return;
     let cancelled = false;
     (async () => {
-      const [p, b, lb] = await Promise.all([fetchProfile(id), fetchBattlesForUser(id), fetchLeaderboard()]);
-      if (!cancelled) { setSbProfile(p); setSbBattles(b); setSbStats(lb.find((s) => s.userId === id) || null); setSbLoaded(true); }
+      // UUIDs look up by id; anything else is a username (a username can
+      // never be a UUID — usernames are 3–20 characters).
+      const p = UUID_RE.test(id) ? await fetchProfile(id) : await fetchProfileByUsername(id);
+      if (cancelled) return;
+      if (!p) { setSbProfile(null); setSbBattles([]); setSbStats(null); setSbLoaded(true); return; }
+      const [b, lb] = await Promise.all([fetchBattlesForUser(p.id), fetchLeaderboard()]);
+      if (!cancelled) { setSbProfile(p); setSbBattles(b); setSbStats(lb.find((s) => s.userId === p.id) || null); setSbLoaded(true); }
     })();
     return () => { cancelled = true; };
   }, [mode, id, profileTick]);
@@ -37,9 +47,9 @@ export default function ProfilePage() {
   const user = mode === "supabase"
     ? sbProfile ? { id: sbProfile.id, username: sbProfile.username, email: "Supabase account", avatarColor: sbProfile.avatar_color || "#8B5CF6", avatarUrl: sbProfile.avatar_url, createdAt: sbProfile.created_at, isAdmin: sbProfile.is_admin, isGuest: Boolean(sbProfile.is_guest) } : null
     : localUser;
-  const isOwn = mode === "supabase" ? authUser?.id === id : sessionUser?.id === id;
+  const isOwn = user ? (mode === "supabase" ? authUser?.id === user.id : sessionUser?.id === user.id) : false;
   const battles = mode === "supabase" ? sbBattles : localBattles;
-  if (!user) return <div className="mx-auto max-w-3xl px-4 py-20 text-center"><h1 className="text-2xl font-black">Player not found</h1><p className="text-[#9CA3AF] mt-2">{mode === "supabase" ? "No profile with that id exists in the database." : "This profile only exists in this browser in local mode."}</p><Link href="/leaderboard" className="text-[#A78BFA] font-bold">Leaderboard →</Link></div>;
+  if (!user) return <div className="mx-auto max-w-3xl px-4 py-20 text-center"><h1 className="text-2xl font-black">Player not found</h1><p className="text-[#9CA3AF] mt-2">{mode === "supabase" ? "No profile with that username or id exists in the database." : "This profile only exists in this browser in local mode."}</p><Link href="/leaderboard" className="text-[#A78BFA] font-bold">Leaderboard →</Link></div>;
   const stats = mode === "supabase"
     ? sbStats || { battles: 0, wins: 0, losses: 0, xp: 0 }
     : computeStats().find((s) => s.userId === user.id) || { battles: 0, wins: 0, losses: 0, xp: 0 };

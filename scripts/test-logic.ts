@@ -14,6 +14,10 @@ import {
 } from "../src/lib/role-draft";
 import { levelForXp, detectLevelUp } from "../src/lib/store";
 import { validateAvatarFile, storageErrorCode, MAX_AVATAR_BYTES } from "../src/lib/avatar";
+import { rankForXp, RANKS } from "../src/lib/rank";
+import { computeMissionProgress, MISSIONS, formatCountdown, msUntilMidnight } from "../src/lib/missions";
+import { featuredCharacters, roleOf, FEATURED_IDS } from "../src/lib/featured";
+import { achievementProgressFor } from "../src/lib/store";
 
 let pass = 0, fail = 0;
 function check(name: string, cond: boolean, extra = "") {
@@ -837,6 +841,103 @@ import { clampVolume as clampVolumeSound } from "../src/lib/sound";
   ];
   check("battle-regression: round texts unchanged (exact)", reg.rounds.length === 6 && reg.rounds.every((r, i) => r.text === expectedTexts[i]));
   check("battle-regression: explanation unchanged", reg.explanation === "Team A won 3–3. Superior team power (283.2) and synergy (3/10) held up across the rounds, with Saitama named MVP for the highest contribution.");
+}
+
+// Sakura Eclipse dashboard: ranks, missions, featured characters (2026-12-09).
+// Rank ladder: Bronze 0, Silver 300, Gold 1000, Platinum 2500, Diamond 5000.
+check("rank: 0 XP is Bronze", rankForXp(0).rank.id === "bronze" && rankForXp(0).next?.id === "silver");
+check("rank: 299 XP still Bronze", rankForXp(299).rank.id === "bronze");
+check("rank: 300 XP is Silver", rankForXp(300).rank.id === "silver" && rankForXp(300).xpIntoRank === 0);
+check("rank: 999 XP still Silver", rankForXp(999).rank.id === "silver");
+check("rank: 1000 XP is Gold (never before)", rankForXp(1000).rank.id === "gold");
+check("rank: 2500 XP is Platinum", rankForXp(2500).rank.id === "platinum");
+check("rank: 5000 XP is Diamond, top of ladder", rankForXp(5000).rank.id === "diamond" && rankForXp(5000).next === null && rankForXp(5000).progress === 1);
+check("rank: 650 XP progress toward Gold is 350/700", rankForXp(650).xpIntoRank === 350 && rankForXp(650).xpForNext === 700 && Math.abs(rankForXp(650).progress - 0.5) < 0.001);
+check("rank: negative XP clamps to Bronze", rankForXp(-50).rank.id === "bronze");
+check("rank: five ranks, ascending thresholds", RANKS.length === 5 && RANKS.every((r, i) => i === 0 || r.minXp > RANKS[i - 1].minXp));
+
+// Missions: progress only from real battles + today's Daily attempt.
+{
+  const mkBattle = (id: string, winner: "A" | "B", createdAt: string, teamAChars: string[], teamBChars: string[]): BattleRecord => ({
+    id, roomCode: "TEST01", mode: "draft", createdAt,
+    teamA: { name: "Me", playerIds: ["me"], characterIds: teamAChars },
+    teamB: { name: "Rival", playerIds: ["rival"], characterIds: teamBChars },
+    winner, aPoints: winner === "A" ? 4 : 2, bPoints: winner === "A" ? 2 : 4, mvp: teamAChars[0], seed: "s", rounds: [], explanation: "",
+  });
+  const today = dailyDateKey(new Date());
+  const todayISO = new Date().toISOString();
+  const yesterdayISO = new Date(Date.now() - 86400000).toISOString();
+  const b1 = mkBattle("m1", "A", todayISO, ["goku-ui", "saitama", "gojo", "naruto-kcm", "kakashi"], ["zoro", "guts", "tanjiro", "erza", "byakuya"]);
+  const bOld = mkBattle("m0", "A", yesterdayISO, ["goku-ui", "saitama", "gojo", "naruto-kcm", "kakashi"], ["zoro", "guts", "tanjiro", "erza", "byakuya"]);
+  const none = computeMissionProgress([], "me", today, false);
+  check("missions: no battles today => all 0, none done", none.every((m) => m.progress === 0 && !m.done));
+  const one = computeMissionProgress([b1], "me", today, false);
+  check("missions: one win today completes play + win", one.find((m) => m.id === "play-1-battle")?.done === true && one.find((m) => m.id === "win-1-battle")?.done === true);
+  check("missions: one battle drafts 5 distinct characters", one.find((m) => m.id === "draft-5-characters")?.progress === 5 && one.find((m) => m.id === "draft-5-characters")?.done === true);
+  check("missions: explore-universe needs today's Daily attempt", one.find((m) => m.id === "explore-universe")?.done === false);
+  const withDaily = computeMissionProgress([b1], "me", today, true);
+  check("missions: Daily attempt completes explore-universe", withDaily.find((m) => m.id === "explore-universe")?.done === true);
+  const oldOnly = computeMissionProgress([bOld], "me", today, false);
+  check("missions: yesterday's battles do NOT count today", oldOnly.every((m) => m.progress === 0));
+  const loss = computeMissionProgress([mkBattle("m2", "B", todayISO, ["goku-ui"], ["zoro"])], "me", today, false);
+  check("missions: a loss counts as played but not as a win", loss.find((m) => m.id === "play-1-battle")?.done === true && loss.find((m) => m.id === "win-1-battle")?.done === false);
+  check("missions: four missions, rewards 200/500/300/200", MISSIONS.length === 4 && MISSIONS.map((m) => m.rewardXp).join(",") === "200,500,300,200");
+  check("missions: countdown formats h/m and m/s", formatCountdown(13 * 3600000 + 24 * 60000) === "13h 24m" && formatCountdown(34 * 60000 + 5000) === "34m 05s");
+  check("missions: msUntilMidnight is within the day", msUntilMidnight(new Date()) > 0 && msUntilMidnight(new Date()) <= 86400000);
+}
+
+// Featured characters: real roster only, no fictional Rikuto/Celestial Blades.
+check("featured: five real roster swordsmen", FEATURED_IDS.length === 5 && featuredCharacters().length === 5);
+check("featured: no fictional Rikuto Hoshigami", !featuredCharacters().some((c) => c.name.includes("Rikuto")) && !CHARACTERS.some((c) => c.name.includes("Rikuto")));
+check("featured: every featured character has a portrait", featuredCharacters().every((c) => Boolean(c.image)));
+check("featured: Guts is a Striker (attack dominant)", roleOf(CHARACTERS.find((c) => c.id === "guts")!) === "Striker");
+check("featured: balanced spread reads All-Rounder", roleOf(CHARACTERS.find((c) => c.id === "tanjiro")!) === "All-Rounder");
+
+// Achievement progress counters (dashboard display).
+{
+  const b = (id: string, winner: "A" | "B", chars: string[]): BattleRecord => ({
+    id, roomCode: "TEST01", mode: "draft", createdAt: new Date().toISOString(),
+    teamA: { name: "Me", playerIds: ["me"], characterIds: chars },
+    teamB: { name: "Rival", playerIds: ["rival"], characterIds: ["zoro", "guts", "tanjiro", "erza", "byakuya"] },
+    winner, aPoints: 4, bPoints: 2, mvp: chars[0], seed: "s", rounds: [], explanation: "",
+  });
+  const p0 = achievementProgressFor([], "me", CHARACTERS);
+  check("ach-progress: no battles => all zero", Object.values(p0).every((v) => v.current === 0));
+  const p1 = achievementProgressFor([b("a1", "A", ["goku-ui", "naruto-kcm", "luffy-gear5", "ichigo-bankai", "tanjiro"])], "me", CHARACTERS);
+  check("ach-progress: first draft 1/1, battle champion 1/1", p1["first-draft"].current === 1 && p1["battle-champion"].current === 1);
+  check("ach-progress: explorer counts distinct universes (5/5)", p1["anime-explorer"].current === 5 && p1["anime-explorer"].target === 5);
+  check("ach-progress: collector counts distinct picks (5/10)", p1["character-collector"].current === 5);
+}
+
+// 15. 14 Games, Phase 1 — each mode's rule tests run as their own script
+// (they own their check() + process.exit, so they are invoked as
+// subprocesses and their tallies folded into this suite's total — the rule
+// logic lives in exactly one place, the mode test file, never duplicated).
+import { execFileSync } from "node:child_process";
+{
+  const modeSuites = [
+    { name: "role-draft", file: "scripts/test-14g-role-draft.ts", expected: 77 },
+    { name: "mystery-auction", file: "scripts/test-14g-mystery-auction.ts", expected: 78 },
+    { name: "build-a-character", file: "scripts/test-14g-build-a-character.ts", expected: 87 },
+    { name: "imposter", file: "scripts/test-14g-imposter.ts", expected: 49 },
+  ];
+  for (const suite of modeSuites) {
+    try {
+      const out = execFileSync("npx", ["tsx", suite.file], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+      const m = out.match(/(\d+) passed, (\d+) failed/);
+      if (!m) { fail++; console.log(`  FAIL 14g: ${suite.name} — no tally in output`); continue; }
+      const p = Number(m[1]), f = Number(m[2]);
+      pass += p; fail += f;
+      if (p !== suite.expected) fail++;
+      console.log(`  ${f === 0 && p === suite.expected ? "PASS" : "FAIL"} 14g: ${suite.name} rule tests — ${p} passed, ${f} failed (expected ${suite.expected})`);
+    } catch (e) {
+      const stdout = String((e as { stdout?: unknown })?.stdout ?? "");
+      const m = stdout.match(/(\d+) passed, (\d+) failed/);
+      if (m) { pass += Number(m[1]); fail += Number(m[2]); }
+      fail++;
+      console.log(`  FAIL 14g: ${suite.name} — script exited non-zero${m ? ` (${m[0]})` : ""}`);
+    }
+  }
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

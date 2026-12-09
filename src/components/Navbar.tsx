@@ -1,50 +1,66 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { Swords, LogOut, Trophy, ChevronRight, Flower2, Settings } from "lucide-react";
+import { Swords, LogOut, Trophy, ChevronRight, Flower2, Settings, Home, Globe, Users, Gamepad2 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import UserAvatar from "@/components/UserAvatar";
 import Logo from "@/components/Logo";
 import SignInModal from "@/components/SignInModal";
 
-// Menu bar keeps ONLY Leaderboard as a nav link — everything else lives as
-// buttons on the homepage (Choose Your Battle grid). Settings stays as its
-// own icon button in the user area.
+// Sakura Eclipse navbar (2026-12-09 dashboard redesign): the app chrome
+// carries the five main sections — Dashboard, Draft, Characters, Universes,
+// Leaderboard — with the active tab in a purple gradient + glowing bottom
+// border, matching the dashboard reference. (The landing page itself still
+// has no navbar — AppChrome hides it there.)
 const LINKS = [
+  { href: "/dashboard", label: "Dashboard", icon: Home, tint: "#B04CFF" },
+  { href: "/games", label: "Games", icon: Gamepad2, tint: "#A855F7" },
+  { href: "/create", label: "Draft", icon: Swords, tint: "#F472B6" },
+  { href: "/characters", label: "Characters", icon: Users, tint: "#60A5FA" },
+  { href: "/anime", label: "Universes", icon: Globe, tint: "#34D399" },
   { href: "/leaderboard", label: "Leaderboard", icon: Trophy, tint: "#F59E0B" },
 ];
 
 export default function Navbar() {
   const router = useRouter();
+  const pathname = usePathname();
   const { user, mode, signOut } = useAuth();
   const [open, setOpen] = useState(false);
   const [signInOpen, setSignInOpen] = useState(false);
   return (
     <header className="sticky top-0 z-50 glass-strong border-b border-[#8B5CF6]/30 shadow-[0_8px_30px_rgba(0,0,0,0.45)]">
       <div className="h-[2px] bg-gradient-to-r from-[#8B5CF6] via-[#E040FB] to-[#38BDF8] opacity-70" />
-      <div className="mx-auto max-w-7xl px-4 h-16 flex items-center justify-between gap-4">
+      <div className="mx-auto max-w-[1600px] px-4 md:px-8 h-16 flex items-center justify-between gap-4">
         <Logo />
         <span
           title={mode === "supabase" ? "Connected to Supabase — real accounts, realtime multiplayer" : "Local demo mode — accounts and rooms live only in this browser"}
-          className={`hidden lg:inline text-[10px] font-bold rounded-full px-2 py-0.5 ${mode === "supabase" ? "bg-green-400/15 text-green-300" : "bg-amber-400/15 text-amber-300"}`}
+          className={`hidden 2xl:inline text-[10px] font-bold rounded-full px-2 py-0.5 ${mode === "supabase" ? "bg-green-400/15 text-green-300" : "bg-amber-400/15 text-amber-300"}`}
         >
           {mode === "supabase" ? "● Live" : "Local demo"}
         </span>
-        <nav className="hidden md:flex items-center gap-6 text-sm text-[#9CA3AF]">
-          {LINKS.map((l) => (
-            <Link key={l.href} href={l.href} className="nav-link hover:text-white flex items-center gap-1.5">
-              <l.icon size={15} style={{ color: l.tint }} /> {l.label}
-            </Link>
-          ))}
+        <nav className="hidden xl:flex items-center gap-1 text-sm text-[#9CA3AF]" aria-label="Main">
+          {LINKS.map((l) => {
+            const active = pathname === l.href || (l.href !== "/dashboard" && pathname.startsWith(l.href));
+            return (
+              <Link
+                key={l.href}
+                href={l.href}
+                aria-current={active ? "page" : undefined}
+                className={`flex items-center gap-1.5 rounded-lg px-2 py-2 font-semibold transition ${active ? "bg-gradient-to-r from-[#9333EA]/50 to-[#B04CFF]/40 text-white shadow-[0_0_18px_rgba(176,76,255,0.45)] border-b-2 border-[#B04CFF]" : "hover:text-white hover:bg-white/5 border-b-2 border-transparent"}`}
+              >
+                <l.icon size={15} style={{ color: l.tint }} /> {l.label}
+              </Link>
+            );
+          })}
         </nav>
         <div className="hidden md:flex items-center gap-2">
           {user ? (
             <>
               <Link href="/dashboard" className="flex items-center gap-2 text-sm font-semibold">
                 <UserAvatar name={user.username} color={user.avatarColor} avatarUrl={user.avatarUrl} size={32} />
-                {user.username}
+                <span className="hidden min-[1400px]:inline">{user.username}</span>
                 {user.isGuest && <span className="text-[10px] font-black bg-amber-400/15 text-amber-300 rounded-full px-2 py-0.5">GUEST</span>}
               </Link>
               {user.isGuest && <Link href="/login" className="px-3 py-2 text-sm font-bold text-[#A78BFA]">Log in</Link>}
@@ -61,7 +77,7 @@ export default function Navbar() {
           )}
         </div>
         <button
-          className={`menu-btn md:hidden ${open ? "open" : ""}`}
+          className={`menu-btn xl:hidden ${open ? "open" : ""}`}
           onClick={() => setOpen(!open)}
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
@@ -77,7 +93,7 @@ export default function Navbar() {
             animate={{ opacity: 1, y: 0, height: "auto" }}
             exit={{ opacity: 0, y: -10, height: 0 }}
             transition={{ duration: 0.22, ease: "easeOut" }}
-            className="md:hidden overflow-hidden"
+            className="xl:hidden overflow-hidden"
           >
             <div className="mx-4 mb-4 rounded-2xl glass p-2 border-t-2 border-t-[#EC4899]/60">
               <div className="flex items-center gap-2 px-3 pt-2 pb-1 text-[10px] font-black tracking-[0.25em] text-[#F9A8D4]">

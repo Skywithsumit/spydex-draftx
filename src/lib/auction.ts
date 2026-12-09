@@ -51,6 +51,18 @@ export function auctionSecondsLeft(endsAtMs: number, nowMs: number, clockOffsetM
   return Math.max(0, Math.ceil((endsAtMs - nowMs - clockOffsetMs) / 1000));
 }
 
+/** Server/client clock offset (ms) from a server_now round trip.
+ * serverNowMs is the server's clock at query time; t0Ms/t1Ms bracket the
+ * round trip, so the midpoint (t0Ms+t1Ms)/2 is the best estimate of "now"
+ * when the server read its clock. Comparing serverNowMs with the
+ * post-response Date.now() instead underestimates the offset by ~RTT —
+ * enough for the lot countdown to hit 0 before the server's ends_at, so
+ * the close RPC answers 'lot-open' (defect 10: lots observed at ~60 s
+ * instead of the designed 20 s). */
+export function serverClockOffsetMs(serverNowMs: number, t0Ms: number, t1Ms: number): number {
+  return serverNowMs - (t0Ms + t1Ms) / 2;
+}
+
 export interface AuctionBid { playerId: string; amount: number; at: number; }
 export interface AuctionLotResult { characterId: string; winnerId: string | null; amount: number | null; }
 

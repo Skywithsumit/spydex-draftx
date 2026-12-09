@@ -57,6 +57,23 @@ export async function fetchProfile(userId: string): Promise<DbProfile | null> {
   return data as DbProfile;
 }
 
+/** Resolve a profile by username, case-insensitively: exact match first,
+ * then a case-insensitive fallback ("sumit" finds "Sumit"). Usernames are
+ * unique in the DB, but only case-sensitively (audit Phase 1.9), so when
+ * two case-variants exist the fallback takes the first match. The ilike
+ * pattern escapes %/_ so a username can't act as a wildcard. */
+export async function fetchProfileByUsername(username: string): Promise<DbProfile | null> {
+  const sb = getSupabase(); if (!sb) return null;
+  const name = username.trim();
+  if (!name) return null;
+  const { data: exact } = await sb.from("profiles").select("*").eq("username", name).maybeSingle();
+  if (exact) return exact as DbProfile;
+  const pattern = name.replace(/[%_\\]/g, "\\$&");
+  const { data } = await sb.from("profiles").select("*").ilike("username", pattern).limit(1);
+  if (!data?.length) return null;
+  return data[0] as DbProfile;
+}
+
 /** Create the profile row for a newly signed-up user. Never sets is_admin
  * (DB default false + insert policy + trigger forbid self-escalation). */
 export async function ensureProfile(userId: string, username: string, avatarColor: string): Promise<DbProfile | null> {
@@ -365,6 +382,17 @@ export async function fetchDailyLeaderboard(playDate: string): Promise<DailyLead
   const { data, error } = await sb.rpc("get_daily_leaderboard", { p_date: playDate });
   if (error || !data) return [];
   return data as DailyLeaderboardRow[];
+}
+
+/** Same RPC as fetchDailyLeaderboard, but surfaces the failure instead of
+ * swallowing it — the /daily page needs to tell a failed board apart from
+ * an empty one (defect 5: the spinner stuck because failures were silent
+ * and the loading flag was never cleared). */
+export async function fetchDailyLeaderboardResult(playDate: string): Promise<{ rows: DailyLeaderboardRow[]; error: string | null }> {
+  const sb = getSupabase(); if (!sb) return { rows: [], error: "supabase-not-configured" };
+  const { data, error } = await sb.rpc("get_daily_leaderboard", { p_date: playDate });
+  if (error || !data) return { rows: [], error: error ? rpcError(error) : "rpc-failed" };
+  return { rows: data as DailyLeaderboardRow[], error: null };
 }
 
 export interface DailySubmitInput {

@@ -103,10 +103,12 @@ for (const [p, needle] of [["/terms", "Terms of Use"], ["/privacy", "Privacy Pol
 const overflow = await noOverflow(page);
 check("no horizontal overflow (desktop)", overflow === 0, overflow + "px");
 
-// Mobile modal: the landing auto-opens the auth modal for signed-out
-// users, so it is already open — just verify it renders without overflow.
+// Mobile modal: login-on-play (2026-12-09) — the landing no longer
+// auto-opens the modal, so open it via PLAY NOW and verify it renders
+// without overflow.
 const mob = await browser.newPage({ viewport: { width: 390, height: 844 } });
 await mob.goto(BASE, { waitUntil: "networkidle" });
+await mob.getByRole("button", { name: "PLAY NOW", exact: true }).click();
 await mob.waitForSelector('[role="dialog"]', { timeout: 10000 });
 const mobOverflow = await mob.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 check("no horizontal overflow (mobile modal)", mobOverflow === 0, mobOverflow + "px");

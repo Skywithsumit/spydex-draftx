@@ -3,17 +3,17 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { Swords, LogOut, Users, Globe, Trophy, BookOpen, ChevronRight, Flower2, Settings } from "lucide-react";
+import { Swords, LogOut, Trophy, ChevronRight, Flower2, Settings } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import UserAvatar from "@/components/UserAvatar";
 import Logo from "@/components/Logo";
 import SignInModal from "@/components/SignInModal";
 
+// Menu bar keeps ONLY Leaderboard as a nav link — everything else lives as
+// buttons on the homepage (Choose Your Battle grid). Settings stays as its
+// own icon button in the user area.
 const LINKS = [
-  { href: "/characters", label: "Characters", icon: Users, tint: "#A78BFA" },
-  { href: "/anime", label: "Universes", icon: Globe, tint: "#38BDF8" },
   { href: "/leaderboard", label: "Leaderboard", icon: Trophy, tint: "#F59E0B" },
-  { href: "/how-to-play", label: "How to Play", icon: BookOpen, tint: "#EC4899" },
 ];
 
 export default function Navbar() {

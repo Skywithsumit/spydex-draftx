@@ -1,7 +1,8 @@
 // Battle page — presentation only. The simulator result (winner, scores,
 // MVP, rounds) is computed in src/lib/simulator.ts and NEVER changed here:
-// this file only animates how it is revealed — VS clash intro, rounds one
-// at a time (with a skip), and a winner celebration at the end.
+// this file only animates how it is revealed — a cinematic VS intro, rounds
+// one at a time with attack motion + real damage numbers, and a victory
+// celebration at the end. Phases: "intro" → "rounds" → "victory".
 "use client";
 export const dynamic = "force-dynamic";
 import { useEffect, useRef, useState } from "react";
@@ -13,22 +14,45 @@ import { getBattle, allCharacters, useBrowserValue, type BattleRecord } from "@/
 import { useAuth } from "@/lib/auth";
 import { fetchBattleById } from "@/lib/supabase";
 import { subscribeToBattle } from "@/lib/realtime";
-import { overallRating } from "@/lib/rating";
+import { overallRating, rarityOf, teamSynergy } from "@/lib/rating";
+import type { Character } from "@/lib/data";
 import { Avatar } from "@/components/CharacterCard";
-import { playCue, unlockAudio } from "@/lib/sound";
+import AnimatedNumber from "@/components/AnimatedNumber";
+import BattleIntro from "@/components/BattleIntro";
+import BattleRoundCard from "@/components/BattleRoundCard";
+import BattleControls from "@/components/BattleControls";
+import BattleConfetti from "@/components/BattleConfetti";
+import { playCue, unlockAudio, startBattleMusic, stopBattleMusic, applySoundVolumes } from "@/lib/sound";
+import { usePreferences, setSound, setMusic, setAnimQuality, setSfxVolume, setMusicVolume, type AnimQuality } from "@/lib/preferences";
+import { parseRoundScores, roundWinner, attackCategory, cumulativePoints, roundRevealMs, introMs, viewerTeam, victoryCue, CATEGORY_THEME } from "@/lib/battle-presentation";
 
-function TeamCol({ title, ids, winner, from }: { title: string; ids: string[]; winner: boolean; from: "left" | "right" }) {
+type Phase = "intro" | "rounds" | "victory";
+
+function TeamCol({ title, ids, winner, from, quality }: { title: string; ids: string[]; winner: boolean; from: "left" | "right"; quality: AnimQuality }) {
   const reduce = useReducedMotion();
+  const staticMotion = reduce || quality === "low";
   return (
     <motion.div
-      initial={reduce ? { opacity: 1 } : { opacity: 0, x: from === "left" ? -60 : 60 }}
+      initial={staticMotion ? { opacity: 1 } : { opacity: 0, x: from === "left" ? -60 : 60 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ type: "spring", stiffness: 160, damping: 20 }}
       className={`glass rounded-2xl p-5 flex-1 ${winner ? "border-[#F59E0B]/60" : ""}`}
     >
       <h3 className="font-black flex items-center gap-2">{title} {winner && <Crown size={18} className="text-[#F59E0B]" />}</h3>
-      <div className="space-y-3 mt-4">{ids.map((id) => { const c = allCharacters().find((x) => x.id === id); if (!c) return null; return (
-        <div key={id} className="flex items-center gap-3"><Avatar name={c.name} color="#8B5CF6" size={44} image={c.image} /><div className="min-w-0"><div className="font-bold text-sm truncate">{c.name}</div><div className="text-xs text-[#A5A5BC]">{c.form}</div></div><span className="ml-auto font-num font-bold text-lg gradient-text">{overallRating(c.stats)}</span></div>
+      <div className="space-y-3 mt-4">{ids.map((id, i) => { const c = allCharacters().find((x) => x.id === id); if (!c) return null; const aura = rarityOf(overallRating(c.stats)).color; return (
+        <motion.div
+          key={id}
+          initial={staticMotion ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0 }}
+          animate={{ opacity: 1, scale: [0, 1.15, 1] }}
+          transition={staticMotion ? { duration: 0.01 } : { duration: 0.5, delay: 0.1 + i * 0.1 }}
+          className={`flex items-center gap-3 ${!staticMotion && quality === "high" ? "battle-idle" : ""}`}
+        >
+          <span className="rounded-full shrink-0" style={{ boxShadow: `0 0 14px ${aura}55, 0 0 0 2px ${aura}44` }}>
+            <Avatar name={c.name} color={aura} size={44} image={c.image} />
+          </span>
+          <div className="min-w-0"><div className="font-bold text-sm truncate">{c.name}</div><div className="text-xs text-[#A5A5BC]">{c.form}</div></div>
+          <span className="ml-auto font-num font-bold text-lg gradient-text">{overallRating(c.stats)}</span>
+        </motion.div>
       ); })}</div>
     </motion.div>
   );
@@ -36,11 +60,14 @@ function TeamCol({ title, ids, winner, from }: { title: string; ids: string[]; w
 
 export default function BattlePage() {
   const params = useParams(); const id = String(params.id || "");
-  const { mode } = useAuth();
+  const { mode, user } = useAuth();
+  const prefs = usePreferences();
+  const quality = prefs.quality;
   const localBattle: BattleRecord | null = useBrowserValue(`battle-${id}`, () => getBattle(id) || null, null);
   const [sbBattle, setSbBattle] = useState<BattleRecord | null>(null);
   const [sbLoaded, setSbLoaded] = useState(false);
-  const reduce = useReducedMotion();
+  const reduceMotion = useReducedMotion();
+  const reduce = reduceMotion || prefs.reduce;
   useEffect(() => {
     if (mode !== "supabase") return;
     let cancelled = false;
@@ -50,36 +77,124 @@ export default function BattlePage() {
     return () => { cancelled = true; unsub(); };
   }, [mode, id]);
   const battle: BattleRecord | null = mode === "supabase" ? sbBattle : localBattle;
+
+  // Phases: intro → rounds → victory. Reduced motion skips the intro
+  // from the start (initial state, not a setState-in-effect).
+  const [phase, setPhase] = useState<Phase>(() => (reduce ? "rounds" : "intro"));
   const [revealed, setRevealed] = useState(0);
-  // VS clash intro: plays once when the battle loads (sound only if a
-  // gesture already unlocked audio — otherwise it stays silent, correctly).
-  const clashedRef = useRef(false);
-  useEffect(() => { unlockAudio(); }, []);
-  useEffect(() => {
-    if (!battle || clashedRef.current) return;
-    clashedRef.current = true;
-    playCue("clash");
-  }, [battle]);
-  // Rounds reveal one at a time, ~1.1s apart — a readable pace, not a dump.
-  useEffect(() => {
-    if (!battle) return;
-    const t = setInterval(() => setRevealed((r) => { if (r >= battle.rounds.length) { clearInterval(t); return r; } return r + 1; }), 1100);
-    return () => clearInterval(t);
-  }, [battle]);
-  const done = !!battle && revealed >= battle.rounds.length;
-  // Winner fanfare, once, the moment the result is fully revealed.
+  const [introKey, setIntroKey] = useState(0);
   const winPlayedRef = useRef(false);
+
+  useEffect(() => { unlockAudio(); }, []);
+
+  // Real battle music: only on this page, only while music is on, only
+  // after a gesture (startBattleMusic enforces all three). Stop on leave.
   useEffect(() => {
-    if (done && !winPlayedRef.current) { winPlayedRef.current = true; playCue("battle-win"); }
-  }, [done]);
+    if (prefs.music && prefs.sound) {
+      startBattleMusic();
+      const onGesture = () => startBattleMusic();
+      window.addEventListener("pointerdown", onGesture, { once: true });
+      window.addEventListener("keydown", onGesture, { once: true });
+      return () => { window.removeEventListener("pointerdown", onGesture); window.removeEventListener("keydown", onGesture); };
+    }
+    stopBattleMusic();
+    return () => stopBattleMusic();
+  }, [prefs.music, prefs.sound]);
+
+  // Intro auto-advances after ~2.8s (shorter at lower quality); reduced
+  // motion starts in "rounds" already, so this only runs for the intro.
+  useEffect(() => {
+    if (!battle || phase !== "intro") return;
+    const t = setTimeout(() => setPhase("rounds"), introMs(quality));
+    return () => clearTimeout(t);
+  }, [battle, phase, quality]);
+
+  // Rounds reveal one at a time on a timeout chain (not a fixed
+  // setInterval): normal ~1.1s, special ~2.4s. Each reveal plays its
+  // synced sounds — round sting, category cue, damage thud, and a
+  // critical layer on special rounds.
+  useEffect(() => {
+    if (!battle || phase !== "rounds") return;
+    if (revealed >= battle.rounds.length) {
+      // Freeze ~600ms after the last round, then the victory reveal.
+      const t = setTimeout(() => {
+        if (!winPlayedRef.current) {
+          winPlayedRef.current = true;
+          playCue(victoryCue(viewerTeam(battle.teamA.playerIds, battle.teamB.playerIds, user?.id), battle.winner));
+        }
+        setPhase("victory");
+      }, 600);
+      return () => clearTimeout(t);
+    }
+    const next = battle.rounds[revealed];
+    const scores = parseRoundScores(next.text);
+    const special = scores ? Math.abs(scores.aScore - scores.bScore) >= 8 : false;
+    const t = setTimeout(() => {
+      playCue("round");
+      const chars = allCharacters();
+      const fa = chars.find((c) => c.id === battle.teamA.characterIds[revealed % battle.teamA.characterIds.length]);
+      const fb = chars.find((c) => c.id === battle.teamB.characterIds[revealed % battle.teamB.characterIds.length]);
+      const winnerChar = roundWinner(scores) === "A" ? fa : fb;
+      if (winnerChar) {
+        const cat = attackCategory(winnerChar.stats);
+        const cue = CATEGORY_THEME[cat].cue;
+        setTimeout(() => playCue(cue), 200);
+        if (cat === "energy") setTimeout(() => playCue("explosion"), 550);
+        setTimeout(() => playCue("damage"), 250);
+        if (special) setTimeout(() => playCue("critical"), 350);
+      }
+      setRevealed((r) => r + 1);
+    }, roundRevealMs(special, quality));
+    return () => clearTimeout(t);
+  }, [battle, phase, revealed, quality, user?.id]);
+
+  const skipIntro = () => setPhase("rounds");
+  const skipAnimation = () => { if (battle) setRevealed(battle.rounds.length); };
+  const replay = () => {
+    winPlayedRef.current = false;
+    setRevealed(0);
+    setIntroKey((k) => k + 1);
+    setPhase(reduce ? "rounds" : "intro");
+  };
+
   if (mode === "supabase" && !sbLoaded) return <p className="text-center py-20 text-[#9CA3AF]">Loading battle from Supabase…</p>;
   if (!battle) return <div className="mx-auto max-w-3xl px-4 py-20 text-center"><h1 className="text-2xl font-black">Battle not found</h1><Link href="/history" className="text-[#A78BFA] font-bold">View history →</Link></div>;
+
   const winnerName = battle.winner === "A" ? battle.teamA.name : battle.teamB.name;
   // In Supabase mode mvp is a character id (battle_results.mvp_character_id);
   // in local mode it is the character name. Resolve both.
   const mvpName = allCharacters().find((c) => c.id === battle.mvp)?.name || battle.mvp;
+  const chars = allCharacters();
+  const teamAChars = battle.teamA.characterIds.map((cid) => chars.find((c) => c.id === cid)).filter((c): c is Character => !!c);
+  const teamBChars = battle.teamB.characterIds.map((cid) => chars.find((c) => c.id === cid)).filter((c): c is Character => !!c);
+  // Team stats for the victory panel — display-only sums of real
+  // character ratings/synergy, never a re-simulation of the result.
+  const aPower = Math.round(teamAChars.reduce((a, c) => a + overallRating(c.stats), 0) * 10) / 10;
+  const bPower = Math.round(teamBChars.reduce((a, c) => a + overallRating(c.stats), 0) * 10) / 10;
+  const aSyn = teamSynergy(teamAChars.map((c) => c.universe), teamAChars.map((c) => c.abilities));
+  const bSyn = teamSynergy(teamBChars.map((c) => c.universe), teamBChars.map((c) => c.abilities));
+  const done = phase === "victory";
+  const cum = cumulativePoints(battle.rounds, revealed);
+  const viewedTeam = viewerTeam(battle.teamA.playerIds, battle.teamB.playerIds, user?.id);
+  const viewerLost = viewedTeam !== null && viewedTeam !== battle.winner;
+
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10">
+    <div className="mx-auto max-w-5xl px-4 py-10" data-anim-quality={quality}>
+      {/* VS intro overlay (auto-skipped under reduced motion). */}
+      <AnimatePresence>
+        {phase === "intro" && (
+          <BattleIntro
+            key={introKey}
+            teamAName={battle.teamA.name}
+            teamBName={battle.teamB.name}
+            teamA={teamAChars}
+            teamB={teamBChars}
+            quality={quality}
+            onSkip={skipIntro}
+          />
+        )}
+      </AnimatePresence>
+
       <div className="text-center">
         <span className="text-xs font-black tracking-[0.25em] text-[#A78BFA]">BATTLE ARENA · SEED {battle.seed.slice(0, 18)}</span>
         {/* VS clash intro: the two names slam in from the sides, VS bursts in the middle. */}
@@ -102,8 +217,26 @@ export default function BattlePage() {
         </motion.h1>
         <p className="text-[#9CA3AF] mt-2 text-sm flex items-center justify-center gap-2"><Swords size={16} /> {battle.mode} · {new Date(battle.createdAt).toLocaleString()}</p>
       </div>
-      <div className="flex flex-col md:flex-row gap-4 mt-8">
-        <TeamCol title={`Team A — ${battle.teamA.name}`} ids={battle.teamA.characterIds} winner={done && battle.winner === "A"} from="left" />
+
+      <BattleControls
+        phase={phase}
+        sound={prefs.sound}
+        music={prefs.music}
+        quality={quality}
+        sfxVol={prefs.sfxVol}
+        musicVol={prefs.musicVol}
+        onToggleSound={() => { const next = !prefs.sound; setSound(next); if (!next) stopBattleMusic(); }}
+        onToggleMusic={() => setMusic(!prefs.music)}
+        onQuality={(q) => setAnimQuality(q)}
+        onSfxVol={(v) => { setSfxVolume(v); applySoundVolumes(); }}
+        onMusicVol={(v) => { setMusicVolume(v); applySoundVolumes(); }}
+        onSkipIntro={skipIntro}
+        onSkipAnimation={skipAnimation}
+        onReplay={replay}
+      />
+
+      <div className="flex flex-col md:flex-row gap-4 mt-6">
+        <TeamCol title={`Team A — ${battle.teamA.name}`} ids={battle.teamA.characterIds} winner={done && battle.winner === "A"} from="left" quality={quality} />
         <motion.div
           initial={reduce ? { opacity: 1 } : { scale: 0, rotate: -20 }}
           animate={{ scale: 1, rotate: 0 }}
@@ -111,14 +244,15 @@ export default function BattlePage() {
           className="flex md:flex-col items-center justify-center gap-2"
         >
           <span className="text-3xl font-black gradient-text">VS</span>
-          <span className="font-num font-bold text-xl">{battle.aPoints} – {battle.bPoints}</span>
+          <span className="font-num font-bold text-xl"><AnimatedNumber value={cum.a} /> – <AnimatedNumber value={cum.b} /></span>
+          <span className="text-[11px] font-bold text-[#9CA3AF]">FINAL {battle.aPoints} – {battle.bPoints}</span>
         </motion.div>
-        <TeamCol title={`Team B — ${battle.teamB.name}`} ids={battle.teamB.characterIds} winner={done && battle.winner === "B"} from="right" />
+        <TeamCol title={`Team B — ${battle.teamB.name}`} ids={battle.teamB.characterIds} winner={done && battle.winner === "B"} from="right" quality={quality} />
       </div>
       <div className="flex items-baseline justify-between mt-10">
         <h2 className="text-xl font-black">Battle Rounds</h2>
         {!done ? (
-          <button type="button" onClick={() => setRevealed(battle.rounds.length)} className="text-sm font-bold text-[#A78BFA] hover:text-white flex items-center gap-1.5">
+          <button type="button" onClick={skipAnimation} className="text-sm font-bold text-[#A78BFA] hover:text-white flex items-center gap-1.5">
             <FastForward size={15} /> Skip to result
           </button>
         ) : (
@@ -128,17 +262,28 @@ export default function BattlePage() {
       <p className="text-xs text-[#9CA3AF] mt-1">{!done ? `Revealing round ${Math.min(revealed + 1, battle.rounds.length)} of ${battle.rounds.length}…` : "All rounds revealed."}</p>
       <div className="space-y-3 mt-4">
         <AnimatePresence initial={false}>
-          {battle.rounds.slice(0, revealed).map((r) => (
-            <motion.div
-              key={r.round}
-              initial={reduce ? { opacity: 1 } : { opacity: 0, x: -16, scale: 0.98 }}
-              animate={{ opacity: 1, x: 0, scale: 1 }}
-              transition={{ type: "spring", stiffness: 240, damping: 22 }}
-              className="glass rounded-xl p-4 text-sm"
-            >
-              {r.text}
-            </motion.div>
-          ))}
+          {battle.rounds.slice(0, revealed).map((r) => {
+            const scores = parseRoundScores(r.text);
+            const winSide = roundWinner(scores);
+            const fa = teamAChars[(r.round - 1) % teamAChars.length];
+            const fb = teamBChars[(r.round - 1) % teamBChars.length];
+            const winnerChar = winSide === "A" ? fa : fb;
+            const loserChar = winSide === "A" ? fb : fa;
+            const cat = winnerChar ? attackCategory(winnerChar.stats) : "power";
+            return (
+              <BattleRoundCard
+                key={r.round}
+                round={r}
+                scores={scores}
+                category={cat}
+                winnerChar={winnerChar || null}
+                loserChar={loserChar || null}
+                quality={quality}
+                cumulative={cumulativePoints(battle.rounds, r.round)}
+                totalRounds={battle.rounds.length}
+              />
+            );
+          })}
         </AnimatePresence>
         {!done && <p className="text-[#9CA3AF] text-sm pulse-glow">Simulating rounds…</p>}
       </div>
@@ -148,7 +293,9 @@ export default function BattlePage() {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ type: "spring", stiffness: 220, damping: 18 }}
           className="glass rounded-2xl p-6 mt-8 text-center glow relative overflow-hidden"
+          data-testid="battle-victory"
         >
+          {!reduce && quality !== "low" && <BattleConfetti />}
           {/* Celebration sparkles — pure motion, no assets. */}
           {!reduce && [12, 32, 55, 78, 90].map((left, i) => (
             <motion.span
@@ -171,7 +318,31 @@ export default function BattlePage() {
             <Trophy className="mx-auto text-[#F59E0B]" size={40} />
           </motion.div>
           <h2 className="text-3xl font-black mt-3">Team {battle.winner} Wins — {winnerName}</h2>
-          <p className="text-[#9CA3AF] mt-2 text-sm">MVP: <b className="text-white">{mvpName}</b> · Final score {battle.aPoints}–{battle.bPoints}</p>
+          {viewerLost && <p className="text-sm font-bold text-[#FF6B81] mt-1">Your team fell this time — rematch and take it back.</p>}
+          {/* Winning team portraits, popping in with their rarity aura. */}
+          <div className="flex flex-wrap justify-center gap-4 mt-5">
+            {(battle.winner === "A" ? teamAChars : teamBChars).map((c, i) => {
+              const aura = rarityOf(overallRating(c.stats)).color;
+              return (
+                <motion.div
+                  key={c.id}
+                  initial={reduce || quality === "low" ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0 }}
+                  animate={{ opacity: 1, scale: [0, 1.15, 1] }}
+                  transition={reduce || quality === "low" ? { duration: 0.01 } : { duration: 0.5, delay: 0.15 + i * 0.1 }}
+                  className="flex flex-col items-center gap-1"
+                >
+                  <span className="rounded-full" style={{ boxShadow: `0 0 18px ${aura}88, 0 0 0 2px ${aura}` }}>
+                    <Avatar name={c.name} color={aura} size={56} image={c.image} />
+                  </span>
+                  <span className="text-xs font-bold">{c.name}</span>
+                </motion.div>
+              );
+            })}
+          </div>
+          <p className="text-[#9CA3AF] mt-4 text-sm">MVP: <b className="text-white">{mvpName}</b> · Final score {battle.aPoints}–{battle.bPoints}</p>
+          <p className="text-sm text-[#9CA3AF] mt-2">
+            Team power {aPower} – {bPower} · Synergy {aSyn}/10 – {bSyn}/10 · Rounds {battle.aPoints}–{battle.bPoints}
+          </p>
           <p className="text-sm text-[#9CA3AF] mt-3 max-w-2xl mx-auto">{battle.explanation}</p>
           <p className="text-xs text-[#9CA3AF] mt-3">Fictional simulation for fun — cross-universe battles are not objective canonical outcomes.</p>
           <div className="flex flex-wrap justify-center gap-3 mt-6">

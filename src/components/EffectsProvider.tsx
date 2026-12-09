@@ -1,7 +1,9 @@
 // Applies the stored display preferences site-wide: theme + reduce-effects
 // attributes on <html>, framer-motion reduced-motion, and the sakura petals.
-// The petals canvas lives here on every route except "/" (the homepage
-// renders its own <SakuraRain/> — one canvas per page, never two).
+// The petals canvas lives here on every route except "/" — the homepage
+// renders its own <SakuraBackground/> (sage field + branches + petal
+// canvas), so this provider renders neither SakuraRain nor SakuraBranch
+// there: one petal system per page, never two.
 "use client";
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
@@ -13,6 +15,7 @@ import { usePreferences, applyPreferencesToDocument } from "@/lib/preferences";
 export default function EffectsProvider({ children }: { children: React.ReactNode }) {
   const prefs = usePreferences();
   const pathname = usePathname();
+  const isHome = pathname === "/";
 
   useEffect(() => {
     applyPreferencesToDocument(prefs);
@@ -20,11 +23,11 @@ export default function EffectsProvider({ children }: { children: React.ReactNod
 
   return (
     <MotionConfig reducedMotion={prefs.reduce ? "always" : "user"}>
-      {pathname !== "/" && <SakuraRain className="pointer-events-none fixed inset-0 -z-10" />}
-      {/* Corner sakura branches on every route — z-[1] on the homepage
-          (same layer as the rain canvas, below the hero content at z-[2]),
-          -z-10 elsewhere like the rain. Leaves fall from them via SakuraRain. */}
-      <SakuraBranch className={pathname === "/" ? "z-[1]" : "-z-10"} />
+      {!isHome && <SakuraRain className="pointer-events-none fixed inset-0 -z-10" />}
+      {/* Corner sakura branches on every route except the homepage, where
+          SakuraBackground draws its own pair. Leaves fall from them via
+          SakuraRain. */}
+      {!isHome && <SakuraBranch className="-z-10" />}
       {children}
     </MotionConfig>
   );

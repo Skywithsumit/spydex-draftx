@@ -1,5 +1,5 @@
 // E2E for the sign-in modal (Google / Apple / email / guest) + footer email:
-//   mv .env.local .env.local.keep && npm run build && npm start -- -p 3100   (one shell)
+//   mv .env.local .env.local.keep && npm run build && npm start -- -p 3104   (one shell)
 //   node scripts/e2e-signin.mjs                                              (another)
 //   mv .env.local.keep .env.local && npm run build   (restore Supabase mode)
 // Verifies, in a real browser: navbar "Log in" opens the SIGN IN OR SIGN UP
@@ -8,6 +8,12 @@
 // and logs in; /login shows the email form open by default; /terms,
 // /privacy and /auth/callback load; the footer shows "Made by Spydex" and
 // the spydexdraftx@gmail.com mailto link.
+//
+// NOTE (minimalist overhaul): "/" is the clean landing (no navbar, minimal
+// link-free footer) — the navbar + full footer live on non-landing routes
+// and in the app view after Play. The footer/modal checks below therefore
+// run from /characters, and the mobile modal is the landing's auto-opened
+// one.
 import { chromium } from "playwright-core";
 import fs from "node:fs";
 import path from "node:path";
@@ -34,8 +40,8 @@ await page.addInitScript(seedUser);
 page.on("pageerror", (e) => { failures++; console.log("PAGE ERROR:", e.message); });
 page.on("console", (m) => { if (m.type() === "error") { failures++; console.log("CONSOLE ERROR:", m.text()); } });
 
-// 1. Homepage footer: Made by Spydex + email link
-await page.goto(BASE, { waitUntil: "networkidle" });
+// 1. Full footer (on a non-landing route): Made by Spydex + email link
+await page.goto(BASE + "/characters", { waitUntil: "networkidle" });
 const bodyText = await page.textContent("body");
 check("footer shows Made by Spydex", bodyText?.includes("Made by") && bodyText?.includes("Spydex"));
 const mailto = await page.$('a[href="mailto:spydexdraftx@gmail.com"]');
@@ -97,12 +103,11 @@ for (const [p, needle] of [["/terms", "Terms of Use"], ["/privacy", "Privacy Pol
 const overflow = await noOverflow(page);
 check("no horizontal overflow (desktop)", overflow === 0, overflow + "px");
 
-// Mobile modal
+// Mobile modal: the landing auto-opens the auth modal for signed-out
+// users, so it is already open — just verify it renders without overflow.
 const mob = await browser.newPage({ viewport: { width: 390, height: 844 } });
 await mob.goto(BASE, { waitUntil: "networkidle" });
-await mob.click('header button:has-text("MENU")');
-await mob.locator('button:has-text("Log in")').last().click();
-await mob.waitForSelector('[role="dialog"]', { timeout: 5000 });
+await mob.waitForSelector('[role="dialog"]', { timeout: 10000 });
 const mobOverflow = await mob.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 check("no horizontal overflow (mobile modal)", mobOverflow === 0, mobOverflow + "px");
 await mob.screenshot({ path: path.join(OUT, "13-signin-modal-mobile.png") });

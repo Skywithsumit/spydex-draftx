@@ -1,14 +1,20 @@
 // E2E for the Settings + menu work — drives the real production build on
-// port 3101 in a headless browser (fresh profile, no seed data):
+// port 3104 in a headless browser (fresh profile, no seed data):
 //   mobile menu -> Settings tile -> /settings
 //   desktop navbar Settings icon -> /settings
 //   themes switch + persist, petals toggle hides/shows SakuraRain,
 //   reduce-effects sets the html attribute, name shuffle + Save persists.
-// Run: npm run build && npm start -- -p 3101, then: node scripts/e2e-settings.mjs
+// Run: npm run build && npm start -- -p 3104, then: node scripts/e2e-settings.mjs
+//
+// NOTE (minimalist overhaul): "/" is the clean landing (no navbar) — the
+// navbar + full pages live on non-landing routes, so the navbar checks
+// below navigate to /settings / /characters directly instead of starting
+// from the homepage. No session seed: the logged-out checks run logged
+// out, as originally intended.
 import { chromium } from "playwright-core";
 import fs from "node:fs";
 
-const BASE = process.env.SDX_BASE || "http://localhost:3101";
+const BASE = process.env.SDX_BASE || "http://localhost:3104";
 const exe = process.env.CHROMIUM_EXE || `${process.env.HOME}/.cache/ms-playwright/chromium_headless_shell-1187/chrome-linux/headless_shell`;
 const SHOTS = "docs/live-preview/settings-menu";
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -31,13 +37,15 @@ const ctxD = await browser.newContext({ viewport: { width: 1440, height: 900 } }
 const page = await ctxD.newPage();
 trackErrors(page);
 
-// 1. Homepage: petals canvas present by default, no overflow
+// 1. Landing: petals canvas present by default, no overflow
 await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
 check("homepage loads", page.url().endsWith("/"));
 check("petals canvas present by default", (await page.locator("canvas").count()) >= 1);
 check("desktop 0 overflow", await overflow(page));
 
-// 2. Desktop navbar Settings icon -> /settings
+// 2. Desktop navbar Settings icon -> /settings (navbar lives on
+// non-landing routes, so go to /settings directly — it shows the navbar)
+await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
 const navSettings = page.locator('header a[aria-label="Settings"]');
 check("desktop navbar Settings icon visible", await navSettings.isVisible());
 await navSettings.click();
@@ -53,7 +61,7 @@ check("EFFECTS section present", (body || "").includes("EFFECTS"));
 check("Sakura Night theme card present", (body || "").includes("Sakura Night"));
 check("Matcha Dusk theme card present", (body || "").includes("Matcha Dusk"));
 check("Midnight theme card present", (body || "").includes("Midnight"));
-check("no sound toggle (deliberately omitted)", !(body || "").includes("Sound effects"));
+check("sound controls present (Effects + Music volume)", (body || "").includes("Sound effects") && (body || "").includes("Effects volume") && (body || "").includes("Music volume"));
 await page.screenshot({ path: `${SHOTS}/02-settings-desktop.png` });
 
 // 4. Theme switch: Matcha visibly changes colours + persists across reload
@@ -104,7 +112,8 @@ check("reduce-effects clears html attribute", (await page.evaluate(() => documen
 const ctxM = await browser.newContext({ viewport: { width: 390, height: 844 } });
 const mob = await ctxM.newPage();
 trackErrors(mob);
-await mob.goto(`${BASE}/`, { waitUntil: "networkidle" });
+// Mobile navbar lives on non-landing routes — start from /characters.
+await mob.goto(`${BASE}/characters`, { waitUntil: "networkidle" });
 const menuBtn = mob.locator(".menu-btn");
 check("mobile menu button visible", await menuBtn.isVisible());
 check("desktop navbar Settings icon hidden on mobile", !(await mob.locator('header a[aria-label="Settings"]').isVisible().catch(() => false)));

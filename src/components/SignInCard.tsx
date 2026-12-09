@@ -6,6 +6,7 @@ import { z } from "zod";
 import { Mail, X } from "lucide-react";
 import { getUsers, saveUsers, setSession, uid, AVATAR_COLORS, clearGuestSession } from "@/lib/store";
 import { playAsGuest } from "@/lib/auth";
+import { markEntered } from "@/lib/entered";
 import {
   getBackendMode, signInWithSupabase, signUpWithSupabase, signInWithOAuthProvider,
   resetPasswordWithSupabase, resendConfirmationEmail, friendlyAuthError,
@@ -48,7 +49,7 @@ function oauthErrorMessage(provider: string, raw: string): string {
 
 /** The sign-in card: Google / Apple / email / guest, like the reference
  * modal. Used standalone on /login and inside SignInModal from the navbar. */
-export default function SignInCard({ onClose, defaultEmailOpen = false }: { onClose?: () => void; defaultEmailOpen?: boolean }) {
+export default function SignInCard({ onClose, defaultEmailOpen = false, prominentGuest = false }: { onClose?: () => void; defaultEmailOpen?: boolean; prominentGuest?: boolean }) {
   const router = useRouter();
   const mode = getBackendMode();
   const [emailOpen, setEmailOpen] = useState(defaultEmailOpen);
@@ -63,6 +64,8 @@ export default function SignInCard({ onClose, defaultEmailOpen = false }: { onCl
   const done = () => {
     clearGuestSession();
     window.dispatchEvent(new Event("sdx-session"));
+    // Completing Play (login / sign-up) moves this tab into the main app.
+    markEntered();
     router.push("/dashboard");
   };
 
@@ -143,6 +146,8 @@ export default function SignInCard({ onClose, defaultEmailOpen = false }: { onCl
     const res = await playAsGuest();
     setBusy(false);
     if (!res.ok) { setErr("Guest play is unavailable right now — please log in or try again."); return; }
+    // Completing Play as Guest moves this tab into the main app.
+    markEntered();
     router.push("/dashboard");
   };
 
@@ -190,7 +195,11 @@ export default function SignInCard({ onClose, defaultEmailOpen = false }: { onCl
       )}
       {err && <p role="alert" className="text-sm text-[#FF4567] mt-4">{err}</p>}
       {msg && <p className="text-sm text-[#00E89D] mt-4">{msg}</p>}
-      <button type="button" onClick={guest} disabled={busy} className="block mx-auto mt-5 text-sm font-black tracking-wide underline underline-offset-4 decoration-2 text-[#A78BFA] hover:text-white transition disabled:opacity-50">KEEP PLAYING AS A GUEST</button>
+      {prominentGuest ? (
+        <button type="button" onClick={guest} disabled={busy} className="gradient-bg mt-5 flex w-full items-center justify-center gap-2 rounded-xl py-3.5 font-black disabled:opacity-50">Continue as Guest</button>
+      ) : (
+        <button type="button" onClick={guest} disabled={busy} className="block mx-auto mt-5 text-sm font-black tracking-wide underline underline-offset-4 decoration-2 text-[#A78BFA] hover:text-white transition disabled:opacity-50">KEEP PLAYING AS A GUEST</button>
+      )}
       <p className="text-xs text-[#A5A5BC] text-center mt-4">By continuing you agree to the <Link href="/terms" className="underline text-[#C4B5FD]">Terms</Link> and <Link href="/privacy" className="underline text-[#C4B5FD]">Privacy Policy</Link>.</p>
     </div>
   );

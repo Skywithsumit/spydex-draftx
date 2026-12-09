@@ -1,8 +1,14 @@
-import Link from "next/link";
+"use client";
 
-// Anime-style SPYDEX DRAFTX logo: a katana slash across a violet → pink →
-// sky gradient tile, with a sakura blossom blooming off the top-right
-// corner, and a slanted wordmark. Used in the navbar and the footer.
+import { useState } from "react";
+import Link from "next/link";
+import Image from "next/image";
+
+// Anime-style SPYDEX DRAFTX logo: the original AI-generated red emblem
+// (public/images/logo-emblem.png — silver-haired swordsman, red moon,
+// torii, "SPYDEX" brush wordmark) as the mark next to the text wordmark.
+// If the emblem image fails to load, the original katana-slash SVG tile
+// below renders instead. Used in the navbar and the footer.
 function SakuraMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
@@ -37,10 +43,23 @@ function SakuraMark({ className }: { className?: string }) {
 }
 
 export default function Logo({ compact = false }: { compact?: boolean }) {
+  const [imgFailed, setImgFailed] = useState(false);
   return (
     <Link href="/" className="group flex items-center gap-2.5 shrink-0" aria-label="SPYDEX DRAFTX — home">
       <span className="relative block w-10 h-10 drop-shadow-[0_0_14px_rgba(236,72,153,0.55)] transition-transform duration-300 group-hover:rotate-[-6deg] group-hover:scale-105">
-        <SakuraMark className="w-10 h-10" />
+        {imgFailed ? (
+          <SakuraMark className="w-10 h-10" />
+        ) : (
+          <Image
+            src="/images/logo-emblem.png"
+            alt=""
+            width={1600}
+            height={1600}
+            loading="eager"
+            className="h-10 w-10 rounded-full object-cover ring-2 ring-[#FF2D2D]/70"
+            onError={() => setImgFailed(true)}
+          />
+        )}
       </span>
       <span className="leading-none">
         <span className="block font-black tracking-tight text-[19px] italic -skew-x-3">

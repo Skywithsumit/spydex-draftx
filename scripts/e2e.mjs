@@ -85,7 +85,12 @@ check("draft completes", complete);
 // 7. Run battle -> arena reveals rounds and a winner
 await page.click('button:has-text("RUN BATTLE SIMULATION")');
 await page.waitForURL("**/battle/**", { timeout: 8000 });
-await page.waitForTimeout(9000);
+// Cinematic presentation: the VS intro + round reveals take ~12s+ at
+// default quality, so use the Skip Animation control to jump to the
+// victory reveal instead of waiting out the full show.
+const skipBtn = page.locator('button:has-text("Skip Animation")').first();
+if (await skipBtn.count()) await skipBtn.click().catch(() => {});
+await page.waitForFunction(() => /Wins —/.test(document.body.textContent || ""), null, { timeout: 20000 }).catch(() => {});
 body = await page.textContent("body");
 check("battle arena declares a winner", /Wins —/.test(body || ""));
 check("battle arena shows MVP", /MVP:/.test(body || ""));

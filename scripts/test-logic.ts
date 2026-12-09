@@ -748,8 +748,24 @@ for (const themeId of ["dads", "moms"]) {
 // Sound cues (pure mapping — no AudioContext in Node)
 import { cueNotes, cueForLotResult, shouldTick, SOUND_CUES } from "../src/lib/sound";
 {
-  check("sound: all 9 cues have notes", SOUND_CUES.length === 9 && SOUND_CUES.every((c) => cueNotes(c).length > 0));
-  check("sound: every cue note is short (<= 1.1s total)", SOUND_CUES.every((c) => Math.max(...cueNotes(c).map((n) => n.delay + n.dur)) <= 1.1));
+  check("sound: all 19 cues have notes", SOUND_CUES.length === 19 && SOUND_CUES.every((c) => cueNotes(c).length > 0));
+  check("sound: every cue note is short (<= 1.1s total, battle-win/defeat <= 2s)", SOUND_CUES.every((c) => {
+    const bound = c === "battle-win" || c === "defeat" ? 2.0 : 1.1;
+    return Math.max(...cueNotes(c).map((n) => n.delay + n.dur)) <= bound;
+  }));
+  check("sound: vs-impact is bigger than clash (longer + deeper)", (() => {
+    const v = cueNotes("vs-impact"), cl = cueNotes("clash");
+    return Math.max(...v.map((n) => n.delay + n.dur)) > Math.max(...cl.map((n) => n.delay + n.dur)) && v.some((n) => !n.noise && n.freq <= 50);
+  })());
+  check("sound: charge rises, explosion is a long noise wash", (() => {
+    const ch = cueNotes("charge").filter((n) => !n.noise);
+    const ex = cueNotes("explosion");
+    return ch[0].freq < ch[ch.length - 1].freq && ex.some((n) => n.noise && n.dur >= 0.5);
+  })());
+  check("sound: defeat descends and runs longer than a normal cue", (() => {
+    const d = cueNotes("defeat").filter((n) => !n.noise);
+    return d[0].freq > d[d.length - 1].freq && Math.max(...cueNotes("defeat").map((n) => n.delay + n.dur)) > 1.1;
+  })());
   check("sound: every cue note has a sane frequency and volume", SOUND_CUES.every((c) => cueNotes(c).every((n) => (n.noise || (n.freq >= 50 && n.freq <= 2000)) && n.vol > 0 && n.vol <= 1)));
   check("sound: win fanfare rises (arpeggio)", (() => { const ns = cueNotes("win").filter((n) => !n.noise); return ns[0].freq < ns[ns.length - 1].freq; })());
   check("sound: outbid descends (alert)", cueNotes("outbid")[0].freq > cueNotes("outbid")[1].freq);
@@ -759,6 +775,68 @@ import { cueNotes, cueForLotResult, shouldTick, SOUND_CUES } from "../src/lib/so
   check("sound: unsold lot (no winner) is silent", cueForLotResult(null, "u1") === null);
   check("sound: no local player (guest view) is silent", cueForLotResult("u1", null) === null);
   check("sound: ticks only in the last 5s", shouldTick(5) && shouldTick(1) && !shouldTick(6) && !shouldTick(0) && !shouldTick(20));
+}
+
+// Battle presentation helpers (pure — read simulator output, never recompute it)
+import {
+  parseRoundScores, roundWinner, roundDelta, isSpecialRound, attackCategory,
+  clampVolume, cumulativePoints, roundRevealMs, introMs, viewerTeam, victoryCue, effectDensity,
+} from "../src/lib/battle-presentation";
+import { clampVolume as clampVolumeSound } from "../src/lib/sound";
+{
+  // parseRoundScores on real simulator round text
+  const t1 = "Round 1 — Goku's Ultra Instinct breaks through Naruto Uzumaki's defence (96.8 vs 90.7).";
+  check("battle-pres: parses real simulator round text", (() => { const s = parseRoundScores(t1); return !!s && s.aScore === 96.8 && s.bScore === 90.7; })());
+  check("battle-pres: malformed text -> null", parseRoundScores("Round 2 — no scores here.") === null && parseRoundScores("") === null && parseRoundScores("Round 3 — (abc vs 12.3).") === null);
+  check("battle-pres: round winner from parsed scores (ties go to A)", roundWinner({ aScore: 90.1, bScore: 97.2 }) === "B" && roundWinner({ aScore: 90, bScore: 90 }) === "A" && roundWinner(null) === "A");
+  check("battle-pres: damage delta is one-decimal |a-b|", roundDelta({ aScore: 98.5, bScore: 88.8 }) === 9.7 && roundDelta({ aScore: 96.8, bScore: 90.7 }) === 6.1 && roundDelta(null) === 0);
+  check("battle-pres: special iff delta >= 8 (simulator's own threshold)", isSpecialRound({ aScore: 98.5, bScore: 88.8 }) && isSpecialRound({ aScore: 98, bScore: 90 }) && !isSpecialRound({ aScore: 96.8, bScore: 90.7 }) && !isSpecialRound(null));
+  // attackCategory from real stats (dominant of attack/speed/abilities)
+  check("battle-pres: attack-dominant -> power", attackCategory({ attack: 99, speed: 99, durability: 93, abilities: 97, intelligence: 78, experience: 97 }) === "power");
+  check("battle-pres: speed-dominant -> speed", attackCategory({ attack: 95, speed: 96, durability: 90, abilities: 94, intelligence: 82, experience: 90 }) === "speed");
+  check("battle-pres: abilities-dominant -> energy", attackCategory({ attack: 94, speed: 92, durability: 90, abilities: 99, intelligence: 94, experience: 92 }) === "energy");
+  check("battle-pres: ties prefer attack, then speed", attackCategory({ attack: 90, speed: 90, durability: 80, abilities: 90, intelligence: 80, experience: 80 }) === "power" && attackCategory({ attack: 80, speed: 90, durability: 80, abilities: 90, intelligence: 80, experience: 80 }) === "speed");
+  // volume clamping (both copies agree)
+  check("battle-pres: volume clamps to 0-100", clampVolume(150) === 100 && clampVolume(-5) === 0 && clampVolume(42.6) === 43 && clampVolume("nope", 60) === 60);
+  check("battle-pres: sound volume clamp agrees", clampVolumeSound(250) === 100 && clampVolumeSound(-1) === 0);
+  // cumulative points from recorded texts
+  const rounds = [
+    { text: "Round 1 — X overwhelms Y (96.8 vs 90.7)." },
+    { text: "Round 2 — Y counters X (90.1 vs 97.2)." },
+    { text: "Round 3 — X overwhelms Y (92.0 vs 89.1)." },
+  ];
+  check("battle-pres: cumulative points count parsed round winners", (() => { const c = cumulativePoints(rounds, 3); return c.a === 2 && c.b === 1; })() && cumulativePoints(rounds, 1).a === 1);
+  // pacing + density
+  check("battle-pres: special rounds get the longer reveal", roundRevealMs(true, "high") === 2400 && roundRevealMs(false, "high") === 1100 && roundRevealMs(true, "low") < roundRevealMs(true, "high"));
+  check("battle-pres: intro auto-advances ~2.8s at high quality", introMs("high") === 2800 && introMs("low") < introMs("high"));
+  check("battle-pres: low quality removes particles/shake/streaks/lightning", (() => { const d = effectDensity("low"); return d.particles === 0 && !d.shake && !d.streaks && !d.lightning; })());
+  check("battle-pres: high quality has everything, medium has no shake", effectDensity("high").shake && effectDensity("high").particles === 14 && !effectDensity("medium").shake && effectDensity("medium").streaks);
+  // viewer team + victory cue
+  check("battle-pres: viewer team from real membership", viewerTeam(["u1"], ["u2"], "u1") === "A" && viewerTeam(["u1"], ["u2"], "u2") === "B" && viewerTeam(["u1"], ["u2"], "u9") === null && viewerTeam(["u1"], ["u2"], null) === null);
+  check("battle-pres: defeat cue only when the viewer's own team lost", victoryCue("B", "A") === "defeat" && victoryCue("A", "A") === "battle-win" && victoryCue(null, "B") === "battle-win");
+}
+
+// BATTLE REGRESSION — proves the simulator's calculations are unchanged
+// by the presentation work. Fixture recorded from one run of
+// simulateBattle([goku-ui, saitama, gojo], [naruto-kcm, sasuke-rinnegan,
+// kakashi], "cine-regression-seed"); assert exact equality.
+{
+  const reg = simulateBattle(strong, weak, "cine-regression-seed");
+  check("battle-regression: winner unchanged", reg.winner === "A");
+  check("battle-regression: points unchanged (3-3)", reg.aPoints === 3 && reg.bPoints === 3);
+  check("battle-regression: MVP unchanged", reg.mvp.name === "Saitama" && reg.mvp.team === "A" && reg.mvp.contribution === 188.6);
+  check("battle-regression: team power unchanged", reg.aPower === 283.2 && reg.bPower === 272.7);
+  check("battle-regression: synergies unchanged", reg.aSynergy === 3 && reg.bSynergy === 7);
+  const expectedTexts = [
+    "Round 1 — Goku's Ultra Instinct breaks through Naruto Uzumaki's defence (96.8 vs 90.7).",
+    "Round 2 — Sasuke Uchiha turns the tide against Saitama with superior timing (90.1 vs 97.2).",
+    "Round 3 — Satoru Gojo overwhelms Kakashi Hatake with a sharp exchange (92.0 vs 89.1).",
+    "Round 4 — Naruto Uzumaki counters Goku with a clean response (90.1 vs 97.4).",
+    "Round 5 — Saitama reads Sasuke Uchiha's movement and lands the decisive blow (98.5 vs 88.8).",
+    "Round 6 — Kakashi Hatake turns the tide against Satoru Gojo with superior timing (88.8 vs 92.3).",
+  ];
+  check("battle-regression: round texts unchanged (exact)", reg.rounds.length === 6 && reg.rounds.every((r, i) => r.text === expectedTexts[i]));
+  check("battle-regression: explanation unchanged", reg.explanation === "Team A won 3–3. Superior team power (283.2) and synergy (3/10) held up across the rounds, with Saitama named MVP for the highest contribution.");
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

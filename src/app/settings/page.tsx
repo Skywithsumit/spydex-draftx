@@ -6,7 +6,8 @@ import { Check, Dices, Flower2, LogOut, Moon, Palette, Settings as SettingsIcon,
 import { getSession, getUsers, saveUsers, setSession, isAdmin, setAdmin, AVATAR_COLORS, useBrowserValue, type User } from "@/lib/store";
 import { isSupabaseConfigured, getSupabase, updateProfile } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
-import { THEMES, usePreferences, setTheme, setPetals, setReduceEffects, setSound, type ThemeId } from "@/lib/preferences";
+import { THEMES, usePreferences, setTheme, setPetals, setReduceEffects, setSound, setAnimQuality, setSfxVolume, setMusicVolume, setMusic, type ThemeId, type AnimQuality } from "@/lib/preferences";
+import { applySoundVolumes } from "@/lib/sound";
 import UserAvatar from "@/components/UserAvatar";
 import AvatarUploader from "@/components/AvatarUploader";
 
@@ -124,6 +125,43 @@ export default function SettingsPage() {
             <p className="text-sm text-[#9CA3AF]">Synthesised pops, bids, win fanfares and battle sounds in auctions and battles. On by default — no audio files, nothing auto-plays.</p>
           </div>
           <Toggle checked={prefs.sound} onChange={setSound} label="Sound effects" />
+        </div>
+        <div className="flex items-center gap-4 p-5">
+          <div className="flex-1">
+            <label className="font-bold" htmlFor="settings-sfx-vol">Effects volume — {prefs.sfxVol}%</label>
+            <p className="text-sm text-[#9CA3AF]">How loud the sound effects play. Applies immediately.</p>
+          </div>
+          <input id="settings-sfx-vol" aria-label="Effects volume" type="range" min={0} max={100} value={prefs.sfxVol}
+            onChange={(e) => { setSfxVolume(Number(e.target.value)); applySoundVolumes(); }} className="w-32 accent-[#EC4899]" />
+        </div>
+        <div className="flex items-center gap-4 p-5">
+          <div className="flex-1">
+            <p className="font-bold">Battle music</p>
+            <p className="text-sm text-[#9CA3AF]">A quiet synthesised ambient pad that plays only on the battle page, only after you tap or press a key. Off by default.</p>
+          </div>
+          <Toggle checked={prefs.music} onChange={setMusic} label="Battle music" />
+        </div>
+        <div className="flex items-center gap-4 p-5">
+          <div className="flex-1">
+            <label className="font-bold" htmlFor="settings-music-vol">Music volume — {prefs.musicVol}%</label>
+            <p className="text-sm text-[#9CA3AF]">How loud the battle music pad plays. Applies immediately.</p>
+          </div>
+          <input id="settings-music-vol" aria-label="Music volume" type="range" min={0} max={100} value={prefs.musicVol}
+            onChange={(e) => { setMusicVolume(Number(e.target.value)); applySoundVolumes(); }} className="w-32 accent-[#8B5CF6]" />
+        </div>
+        <div className="flex items-center gap-4 p-5">
+          <div className="flex-1">
+            <p className="font-bold">Battle animation quality</p>
+            <p className="text-sm text-[#9CA3AF]">High: particles, shake, streaks and lightning. Medium: fewer particles, no shake. Low: static pops only, shorter transitions.</p>
+          </div>
+          <div className="flex gap-1.5 shrink-0" role="group" aria-label="Battle animation quality">
+            {(["low", "medium", "high"] as AnimQuality[]).map((q) => (
+              <button key={q} type="button" onClick={() => setAnimQuality(q)} aria-pressed={prefs.quality === q}
+                className={`rounded-lg px-3 py-2 text-sm font-bold capitalize ${prefs.quality === q ? "gradient-bg" : "bg-white/10 hover:bg-white/15"}`}>
+                {q}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="flex items-center gap-4 p-5">
           <div className="flex-1">

@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { Sora, Inter, Rajdhani } from "next/font/google";
 import "./globals.css";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
+import AppChrome from "@/components/AppChrome";
 import EffectsProvider from "@/components/EffectsProvider";
 
 // Premium AAA gaming type system: Sora for headings, Inter for body text,
@@ -28,9 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full flex flex-col text-[#F8FAFC]">
         <EffectsProvider>
-          <Navbar />
-          <main className="flex-1">{children}</main>
-          <Footer />
+          <AppChrome>{children}</AppChrome>
         </EffectsProvider>
       </body>
     </html>

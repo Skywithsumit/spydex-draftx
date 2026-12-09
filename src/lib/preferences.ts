@@ -7,6 +7,11 @@ import { useCallback, useSyncExternalStore } from "react";
 
 export type ThemeId = "sakura" | "midnight" | "matcha";
 
+/** Battle animation density: low = static pops, no particles/shake/
+ * streaks/lightning, shorter transitions; medium = reduced particles,
+ * no shake, streaks on; high = everything. */
+export type AnimQuality = "low" | "medium" | "high";
+
 export const THEMES: { id: ThemeId; name: string; desc: string; dots: string[] }[] = [
   {
     id: "sakura",
@@ -28,7 +33,7 @@ export const THEMES: { id: ThemeId; name: string; desc: string; dots: string[] }
   },
 ];
 
-const K = { theme: "sdx-theme", petals: "sdx-petals", reduce: "sdx-reduce-effects", sound: "sdx-sound" };
+const K = { theme: "sdx-theme", petals: "sdx-petals", reduce: "sdx-reduce-effects", sound: "sdx-sound", quality: "sdx-anim-quality", sfxVol: "sdx-sfx-vol", musicVol: "sdx-music-vol", music: "sdx-music" };
 const EVENT = "sdx-preferences";
 
 export interface Preferences {
@@ -37,6 +42,14 @@ export interface Preferences {
   reduce: boolean;
   /** Sound effects (Web Audio synth, src/lib/sound.ts). Default ON. */
   sound: boolean;
+  /** Battle animation quality. Default "high". */
+  quality: AnimQuality;
+  /** Effects (cue) volume 0–100. Default 100. */
+  sfxVol: number;
+  /** Battle music volume 0–100. Default 60. */
+  musicVol: number;
+  /** Battle music on/off. Default OFF. */
+  music: boolean;
 }
 
 function readTheme(): ThemeId {
@@ -74,9 +87,35 @@ function readSound(): boolean {
   return true;
 }
 
+function readQuality(): AnimQuality {
+  try {
+    const v = localStorage.getItem(K.quality);
+    if (v === "low" || v === "medium" || v === "high") return v;
+  } catch { /* storage unavailable */ }
+  return "high";
+}
+
+function readVol(key: string, fallback: number): number {
+  try {
+    const v = localStorage.getItem(key);
+    if (v === null) return fallback;
+    const n = Math.round(Number(v));
+    return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : fallback;
+  } catch { /* storage unavailable */ }
+  return fallback;
+}
+
+function readMusic(): boolean {
+  try {
+    const v = localStorage.getItem(K.music);
+    if (v !== null) return v === "true";
+  } catch { /* storage unavailable */ }
+  return false;
+}
+
 export function readPreferences(): Preferences {
-  if (typeof window === "undefined") return { theme: "sakura", petals: true, reduce: false, sound: true };
-  return { theme: readTheme(), petals: readPetals(), reduce: readReduce(), sound: readSound() };
+  if (typeof window === "undefined") return { theme: "sakura", petals: true, reduce: false, sound: true, quality: "high", sfxVol: 100, musicVol: 60, music: false };
+  return { theme: readTheme(), petals: readPetals(), reduce: readReduce(), sound: readSound(), quality: readQuality(), sfxVol: readVol(K.sfxVol, 100), musicVol: readVol(K.musicVol, 60), music: readMusic() };
 }
 
 /** Apply the current preferences to <html> so CSS (globals.css) can react:
@@ -114,6 +153,26 @@ export function setSound(on: boolean) {
   emit();
 }
 
+export function setAnimQuality(q: AnimQuality) {
+  try { localStorage.setItem(K.quality, q); } catch { /* storage unavailable */ }
+  emit();
+}
+
+export function setSfxVolume(v: number) {
+  try { localStorage.setItem(K.sfxVol, String(Math.max(0, Math.min(100, Math.round(v))))); } catch { /* storage unavailable */ }
+  emit();
+}
+
+export function setMusicVolume(v: number) {
+  try { localStorage.setItem(K.musicVol, String(Math.max(0, Math.min(100, Math.round(v))))); } catch { /* storage unavailable */ }
+  emit();
+}
+
+export function setMusic(on: boolean) {
+  try { localStorage.setItem(K.music, String(on)); } catch { /* storage unavailable */ }
+  emit();
+}
+
 const snapshotCache = new Map<string, Preferences>();
 export function usePreferences(): Preferences {
   const subscribe = useCallback((onChange: () => void) => {
@@ -126,6 +185,6 @@ export function usePreferences(): Preferences {
     if (!snapshotCache.has("prefs")) snapshotCache.set("prefs", readPreferences());
     return snapshotCache.get("prefs") as Preferences;
   }, []);
-  const getServerSnapshot = useCallback((): Preferences => ({ theme: "sakura", petals: true, reduce: false, sound: true }), []);
+  const getServerSnapshot = useCallback((): Preferences => ({ theme: "sakura", petals: true, reduce: false, sound: true, quality: "high", sfxVol: 100, musicVol: 60, music: false }), []);
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }

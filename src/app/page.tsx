@@ -1,17 +1,20 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion, type Variants } from "framer-motion";
 import Image from "next/image";
-import { Swords, Users, Trophy, Zap, Crown, Flame, Shield, Skull, Star, Flower2, UserRound, Wifi, Smartphone, ArrowRight, Sparkles, Bot, Layers, Coins } from "lucide-react";
+import { Swords, Users, Trophy, Zap, Skull, Flower2, UserRound, Wifi, Smartphone, ArrowRight, Sparkles, Bot, Layers, Coins } from "lucide-react";
 import { topCharacters, UNIVERSES, CHARACTERS, getCharacter, ratingOf, type Character } from "@/lib/data";
 import { ratingTier } from "@/lib/rating";
 import { computeStats, useBrowserValue } from "@/lib/store";
 import { dailyInfo, dailyTierLetter, DAILY_TIER_COLORS, type DailyInfo } from "@/lib/daily";
 import { playAsGuest } from "@/lib/auth";
+import { isEntered } from "@/lib/entered";
+import LandingView from "@/components/LandingView";
 import CharacterCard from "@/components/CharacterCard";
-import SakuraRain from "@/components/SakuraRain";
+import ModeButtons from "@/components/ModeButtons";
+import SakuraBackground from "@/components/SakuraBackground";
 
 import type { PlayerStats } from "@/lib/store";
 
@@ -133,7 +136,10 @@ function DailyDraftCard({ info }: { info: DailyInfo }) {
   );
 }
 
-export default function Home() {
+// Main-app home: the full existing homepage (hero, ModeButtons grid,
+// Daily, Featured Battle, banners, marquee, characters, universes,
+// How It Works, leaderboard, FAQ). Shown on "/" only after Play.
+function FullHome() {
   const router = useRouter();
   const reduceMotion = useReducedMotion();
   const [guestErr, setGuestErr] = useState("");
@@ -154,14 +160,22 @@ export default function Home() {
   const marqueeB = pickMarqueeRow(2);
   return (
     <div className="relative">
-      <SakuraRain />
-      <section className="relative overflow-hidden" style={{ background: "linear-gradient(180deg,#16382A 0%, #1C4A38 30%, #1B2A44 62%, #1A1430 82%, #0E231C 100%)" }}>
+      <SakuraBackground />
+      {/* Hero: no background of its own — the fixed sage field
+          (#435146, SakuraBackground) shows through. The glow blobs below
+          float over it. Cream/pink hero text keeps 5:1+ contrast on sage. */}
+      <section className="relative overflow-hidden">
         <div aria-hidden="true" className="hero-drift pointer-events-none absolute -left-32 top-10 h-96 w-96 rounded-full" style={{ background: "radial-gradient(circle, rgba(236,72,153,.30), transparent 65%)" }} />
         <div aria-hidden="true" className="hero-drift-slow pointer-events-none absolute -right-24 top-40 h-[28rem] w-[28rem] rounded-full" style={{ background: "radial-gradient(circle, rgba(245,158,11,.22), transparent 65%)" }} />
         <div aria-hidden="true" className="hero-drift pointer-events-none absolute bottom-0 left-1/3 h-80 w-80 rounded-full" style={{ background: "radial-gradient(circle, rgba(139,92,246,.22), transparent 65%)" }} />
         <div className="relative z-[2] mx-auto max-w-7xl px-4 py-14 md:py-20">
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
             <motion.div className="min-w-0 lg:col-span-7" variants={heroContainer} initial={reduceMotion ? false : "hidden"} animate="show">
+              {/* New brand banner: original purple logo art (swordsman, full moon,
+                  sakura, "SPYDEX DRAFTX" wordmark). Headline below is untouched. */}
+              <motion.div variants={heroItem} className="relative mb-5 w-full max-w-[560px] overflow-hidden rounded-2xl ring-1 ring-white/15 shadow-[0_0_36px_rgba(139,92,246,0.35)]">
+                <Image src="/images/logo-banner.png" alt="SPYDEX DRAFTX — original logo banner" width={2352} height={1008} loading="eager" sizes="(max-width: 1024px) 100vw, 560px" className="h-auto w-full" />
+              </motion.div>
               <motion.span variants={heroItem} className="inline-flex items-center gap-2 text-[10px] font-black tracking-[0.18em] text-[#F9A8D4] bg-[#EC4899]/15 border border-[#EC4899]/40 rounded-full px-4 py-1.5 sm:text-xs sm:tracking-[0.25em]"><Flower2 size={14} className="sakura-float" /> SAKURA SEASON IN THE MULTIVERSE</motion.span>
               <motion.h1 variants={heroContainer} className="mt-5 text-[clamp(2.75rem,12.5vw,7.25rem)] font-black uppercase leading-[0.88] tracking-tight">
                 <motion.span variants={heroLine} custom={0} className="block text-[#FFF3D6]">Draft.</motion.span>
@@ -211,10 +225,13 @@ export default function Home() {
         </div>
       </section>
 
-      <div style={{ background: "linear-gradient(180deg,#0E231C 0%, #10281F 30%, #14253A 65%, #080810 100%)" }}>
+      {/* Rest of the homepage: no background of its own — the fixed sage
+          field shows through (green-panel cards are translucent over it). */}
+      <div>
+      <ModeButtons />
       <DailyDraftCard info={dailyToday} />
       <motion.section initial={reduceMotion ? false : { opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ duration: 0.55, ease: "easeOut" }} className="mx-auto max-w-7xl px-4 py-12">
-        <div className="green-panel green-card-hover relative overflow-hidden rounded-3xl p-6 md:p-8">
+        <div className="green-panel relative overflow-hidden rounded-3xl p-6 md:p-8">
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-2 rounded-full border border-[#EC4899]/40 bg-[#EC4899]/15 px-4 py-1.5 text-[10px] font-black tracking-[0.25em] text-[#F9A8D4] sm:text-xs"><Sparkles size={14} /> TODAY&rsquo;S FEATURED BATTLE</span>
             <span className="text-xs text-[#BFD6C6]">Highest-rated legends in the draft pool</span>
@@ -325,16 +342,7 @@ export default function Home() {
 
       <motion.section initial={reduceMotion ? false : { opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ duration: 0.55, ease: "easeOut" }} className="mx-auto max-w-7xl px-4 py-12">
         <h2 className="text-2xl md:text-3xl font-black text-[#FFF3D6]">How It Works</h2>
-        <div className="grid md:grid-cols-3 gap-4 mt-6">{HOW.map((s) => <div key={s.title} className="green-panel green-card-hover rounded-2xl p-6"><s.icon className="text-[#F9A8D4]" size={28} /><h3 className="font-bold mt-3 text-[#FFF3D6]">{s.title}</h3><p className="text-sm text-[#BFD6C6] mt-1">{s.text}</p></div>)}</div>
-      </motion.section>
-
-      <motion.section initial={reduceMotion ? false : { opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ duration: 0.55, ease: "easeOut" }} className="mx-auto max-w-7xl px-4 py-12">
-        <h2 className="text-2xl md:text-3xl font-black text-[#FFF3D6]">Trending Challenges</h2>
-        <div className="grid md:grid-cols-3 gap-4 mt-6">
-          {[{ icon: Flame, t: "Speed Demon Draft", d: "Build a team averaging 90+ speed. Fastest squad wins the week." }, { icon: Shield, t: "Iron Wall Challenge", d: "Draft the highest-durability team and survive every round." }, { icon: Crown, t: "Multiverse Master", d: "Win 3 battles with characters from 5 different universes." }].map((c) => (
-            <div key={c.t} className="green-panel green-card-hover rounded-2xl p-5"><c.icon className="text-[#38BDF8]" size={24} /><h3 className="font-bold mt-3 text-[#FFF3D6]">{c.t}</h3><p className="text-sm text-[#BFD6C6] mt-1">{c.d}</p><Link href="/create" className="text-sm font-bold text-[#F9A8D4] mt-3 inline-block">Take the challenge →</Link></div>
-          ))}
-        </div>
+        <div className="grid md:grid-cols-3 gap-4 mt-6">{HOW.map((s) => <div key={s.title} className="green-panel rounded-2xl p-6"><s.icon className="text-[#F9A8D4]" size={28} /><h3 className="font-bold mt-3 text-[#FFF3D6]">{s.title}</h3><p className="text-sm text-[#BFD6C6] mt-1">{s.text}</p></div>)}</div>
       </motion.section>
 
       <motion.section initial={reduceMotion ? false : { opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ duration: 0.55, ease: "easeOut" }} className="mx-auto max-w-7xl px-4 py-12">
@@ -353,15 +361,6 @@ export default function Home() {
         </div>
       </motion.section>
 
-      <motion.section initial={reduceMotion ? false : { opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ duration: 0.55, ease: "easeOut" }} className="mx-auto max-w-7xl px-4 py-12">
-        <h2 className="text-2xl md:text-3xl font-black text-[#FFF3D6]">Community Activity</h2>
-        <div className="grid md:grid-cols-3 gap-4 mt-6">
-          <div className="green-panel green-card-hover rounded-2xl p-5"><Star className="text-[#F59E0B]" /><p className="mt-3 text-sm text-[#E4EFE4]">“Goku UI vs Saitama ended in an upset — the simulator gave Saitama the final round on a comeback surge!”</p><p className="text-xs text-[#BFD6C6] mt-2">— Draft of the day</p></div>
-          <div className="green-panel green-card-hover rounded-2xl p-5"><Zap className="text-[#38BDF8]" /><p className="mt-3 text-sm text-[#E4EFE4]">New this week: Gear 5 Luffy, Ultra Ego Vegeta and Shadow Monarch Jinwoo join the draft pool.</p><p className="text-xs text-[#BFD6C6] mt-2">— Roster update</p></div>
-          <div className="green-panel green-card-hover rounded-2xl p-5"><Users className="text-[#F9A8D4]" /><p className="mt-3 text-sm text-[#E4EFE4]">Rooms support 2–8 players with snake drafts, timers and pause/resume for the host.</p><p className="text-xs text-[#BFD6C6] mt-2">— How rooms work</p></div>
-        </div>
-      </motion.section>
-
       <motion.section initial={reduceMotion ? false : { opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ duration: 0.55, ease: "easeOut" }} className="mx-auto max-w-4xl px-4 py-12">
         <h2 className="text-2xl md:text-3xl font-black text-center text-[#FFF3D6]">Questions</h2>
         <div className="mt-6 space-y-3">{FAQS.map((f) => <details key={f.q} className="green-panel rounded-xl p-4"><summary className="font-bold cursor-pointer text-[#FFF3D6]">{f.q}</summary><p className="text-sm text-[#BFD6C6] mt-2">{f.a}</p></details>)}</div>
@@ -370,4 +369,29 @@ export default function Home() {
       </div>
     </div>
   );
+}
+
+// "/" gate (minimalist overhaul): the clean landing until Play, the full
+// homepage after. `entered` lives in sessionStorage (`sdx-entered`), so a
+// fresh tab shows the landing again while in-tab navigation keeps the
+// main app.
+export default function Home() {
+  // Start un-entered (matching the server render) and sync from
+  // sessionStorage in the effect below — reading it in the initialiser
+  // would hydrate-mismatch for an entered tab (server always renders
+  // the landing). An entered tab briefly shows the landing, then the
+  // effect swaps in the full homepage.
+  const [entered, setEntered] = useState<boolean>(false);
+  useEffect(() => {
+    const sync = () => setEntered(isEntered());
+    sync();
+    window.addEventListener("sdx-entered-change", sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener("sdx-entered-change", sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+  if (!entered) return <LandingView onEntered={() => setEntered(true)} />;
+  return <FullHome />;
 }

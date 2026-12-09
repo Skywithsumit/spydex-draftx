@@ -95,6 +95,11 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #8b5cf6; outline-
    by the reduced-motion / reduce-effects rules, like all other motion. */
 @keyframes sakura-branch-sway { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(0.7deg); } }
 .sakura-branch-sway { animation: sakura-branch-sway 9s ease-in-out infinite; }
+/* Homepage sage-background branches: the breeze sway from Sumit's spec —
+   rotate -1.5deg <-> 1.5deg, slow, infinite ease-in-out. Collapsed by the
+   reduced-motion / reduce-effects rules above, like all other motion. */
+@keyframes sakura-breeze-sway { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }
+.sakura-breeze-sway { animation: sakura-breeze-sway 9s ease-in-out infinite; }
 
 /* Whole-homepage green treatment (homepage only, .green-* classes). */
 .green-panel { background: linear-gradient(160deg, rgba(22, 56, 42, .72), rgba(16, 27, 46, .72)); border: 1px solid rgba(255, 255, 255, .09); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
@@ -144,6 +149,19 @@ html[data-reduce-effects="true"] *, html[data-reduce-effects="true"] *::before, 
   animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important;
 }
 
+/* Clean button grid (homepage ModeButtons): every mode/feature is its own
+   animated tile — hover lift + glow, press scale, shine sweep, staggered
+   entrance (framer-motion in the component). The "Enter" arrow fades in on
+   hover/focus so the tile reads as a button, not a card. Collapsed by the
+   reduced-motion / reduce-effects rules above, like all other motion. */
+.mode-tile { transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease; -webkit-tap-highlight-color: transparent; }
+.mode-tile:hover { transform: translateY(-4px); border-color: rgba(249, 168, 212, .55); box-shadow: 0 14px 44px rgba(236, 72, 153, .25); }
+.mode-tile:active { transform: translateY(-1px) scale(.98); }
+.mode-tile:hover .mode-icon, .mode-tile:focus-visible .mode-icon { transform: translateY(-2px) scale(1.08); border-color: rgba(255, 255, 255, .25); }
+.mode-tile:hover .mode-arrow, .mode-tile:focus-visible .mode-arrow { opacity: 1; }
+@keyframes mode-shine { 0% { transform: translateX(-160%) skewX(-18deg); } 55%, 100% { transform: translateX(320%) skewX(-18deg); } }
+.mode-shine { animation: mode-shine 4.2s ease-in-out infinite; }
+
 /* Collection page: dual-row universe pill marquee (collection only).
    Each row's track holds TWO copies of its pills and loops translateX(-50%)
    (top row, leftward, reusing hero-marquee) or -50% -> 0 (bottom row,
@@ -168,4 +186,99 @@ html[data-reduce-effects="true"] *, html[data-reduce-effects="true"] *::before, 
   .pill-marquee-track { flex-wrap: wrap; width: 100%; }
   .pill-marquee-dup { display: none; }
   .pill-marquee-copy { flex-wrap: wrap; }
+}
+
+/* ------------------------------------------------------------------ */
+/* Cinematic battle motion graphics (battle page only, 2026-12-08).    */
+/* Appended at the end — no existing lines touched. All of these are   */
+/* collapsed by the prefers-reduced-motion / data-reduce-effects rules */
+/* above (durations forced to 0.01ms), and the components only render  */
+/* the particle/shake/streak elements at the matching quality level.   */
+/* ------------------------------------------------------------------ */
+
+/* Brief screen shake (high quality only, special rounds + VS intro). */
+@keyframes battle-shake-kf {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-5px, 2px); }
+  40% { transform: translate(4px, -3px); }
+  60% { transform: translate(-3px, -2px); }
+  80% { transform: translate(3px, 2px); }
+}
+.battle-shake { animation: battle-shake-kf 0.4s ease-in-out 1; }
+
+/* Lightning flash over the intro overlay (high quality only). */
+@keyframes battle-lightning-kf {
+  0%, 55%, 100% { opacity: 0; }
+  8% { opacity: 0.55; }
+  14% { opacity: 0.08; }
+  20% { opacity: 0.35; }
+  30% { opacity: 0; }
+}
+.battle-lightning {
+  background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(139,92,246,.25) 45%, transparent 75%);
+  animation: battle-lightning-kf 2.8s ease-out 1;
+  pointer-events: none;
+}
+
+/* Floating intro / special-round particles (drift + fade). */
+@keyframes battle-particle-kf {
+  0% { transform: translateY(0) scale(1); opacity: 0; }
+  15% { opacity: 0.95; }
+  70% { opacity: 0.7; }
+  100% { transform: translateY(-46px) scale(0.6); opacity: 0; }
+}
+.battle-particle { animation: battle-particle-kf 2.2s ease-out infinite; }
+
+/* Floating damage number — rises from the defender (framer-motion also
+   animates it; this class keeps the glow/float legible when motion is
+   reduced to the CSS fallback). */
+.battle-damage { display: inline-block; will-change: transform, opacity; }
+
+/* Directional motion streaks toward the defender side. */
+@keyframes battle-streak-kf {
+  0% { transform: translateX(0) scaleX(0.4); opacity: 0; }
+  25% { opacity: 0.9; }
+  100% { transform: translateX(90px) scaleX(1.4); opacity: 0; }
+}
+.battle-streak { animation: battle-streak-kf 0.5s ease-out 1; }
+
+/* Shockwave ring expanding from the impact point. */
+@keyframes battle-shockwave-kf {
+  0% { transform: scale(0.4); opacity: 0.9; }
+  100% { transform: scale(2.6); opacity: 0; }
+}
+.battle-shockwave { animation: battle-shockwave-kf 0.55s ease-out 1; }
+
+/* Subtle idle float for team portraits (high quality only). */
+@keyframes battle-idle-kf {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+.battle-idle { animation: battle-idle-kf 3.2s ease-in-out infinite; }
+
+/* Special-round card: pulsing aura + wash shimmer. */
+@keyframes battle-special-kf {
+  0%, 100% { box-shadow: 0 0 18px rgba(245, 158, 11, .25); }
+  50% { box-shadow: 0 0 38px rgba(245, 158, 11, .5); }
+}
+.battle-special { animation: battle-special-kf 1.2s ease-in-out 2; }
+@keyframes battle-special-wash-kf {
+  0% { opacity: 0.35; }
+  50% { opacity: 1; }
+  100% { opacity: 0.5; }
+}
+.battle-special-wash { animation: battle-special-wash-kf 1.4s ease-in-out 1; }
+
+/* Portrait pop wrapper — the overshoot itself is framer-motion; this
+   keeps the aura glow breathing while the portrait is on screen. */
+@keyframes battle-pop-glow-kf {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.25); }
+}
+.battle-pop-wrap { animation: battle-pop-glow-kf 1.6s ease-in-out 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .battle-shake, .battle-lightning, .battle-particle, .battle-streak,
+  .battle-shockwave, .battle-idle, .battle-special, .battle-special-wash,
+  .battle-pop-wrap, .battle-confetti-piece { animation: none !important; }
 }

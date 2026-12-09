@@ -28,6 +28,10 @@ import {
 import { AVATAR_COLORS, createGuestSession, initials, uid } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
 import { fetchServerNowMs, getSupabase } from "@/lib/supabase";
+import LobbyPlayers, { type LobbyPlayer } from "@/components/qr/LobbyPlayers";
+import InviteFriendsModal from "@/components/qr/InviteFriendsModal";
+import QrScanner from "@/components/qr/QrScanner";
+import { scanTarget } from "@/lib/qr-invite";
 import type { SimResult } from "@/lib/simulator";
 
 function nowTs(): number { return Date.now(); }
@@ -62,6 +66,35 @@ function guessErrorText(err: ThemeGuessError | string | null | undefined): strin
     case "already-guessed": return "You already used your one theme guess.";
     case "empty-guess": return "Type a theme guess first.";
     default: return typeof err === "string" && err ? err : "Guess rejected.";
+  }
+}
+
+// Room RPC error codes (0025) mapped to plain language. The RPCs return
+// {ok:false, error:"code"} inside data — NOT a PostgREST error — so callers
+// must check data?.ok. Ignoring it used to swallow real failures and the
+// page then blamed the read ("No live room found") for a create/join that
+// had actually failed.
+function roomRpcErrorText(err: string | null | undefined): string {
+  switch (err) {
+    case "code-taken": return "That room code is already in use — try creating again.";
+    case "room-not-found": return "No live room with that code. Check the code and try again.";
+    case "room-full": return "That room is full (8 players).";
+    case "already-in-room": return "You are already in that room.";
+    case "already-started": return "That game already started.";
+    case "game-started": return "That game already started.";
+    case "not-host": return "Only the host can do that.";
+    case "not-a-member": return "You are not a member of that room.";
+    case "need-two-players": return "Add at least one more player to start.";
+    case "invalid-name": return "Enter a name to join.";
+    case "invalid-room-code": return "Enter the 6-character room code.";
+    case "invalid-theme": return "That theme is not available — pick another.";
+    case "invalid-theme-members": return "That theme has no characters to draft.";
+    case "invalid-character": return "One of the theme characters is missing — pick another theme.";
+    case "invalid-clue-mode": return "Pick a clue mode first.";
+    case "invalid-speed": return "Pick a game speed first.";
+    case "invalid-pool": return "The character pool could not be built — try again.";
+    case "invalid-clues": return "The clues could not be built — try again.";
+    default: return typeof err === "string" && err ? err : "The live room request was rejected.";
   }
 }
 
@@ -138,7 +171,7 @@ function MysteryArt({ revealedId }: { revealedId: string | null }) {
         className="object-cover"
         priority
       />
-      <span className="absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/55 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] text-amber-200">
+      <span className="absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/55 px-3 py-1 text-xs font-bold uppercase tracking-[0.2em] text-amber-200">
         ??? · Mystery lot
       </span>
     </div>
@@ -176,8 +209,8 @@ function MysteryPlayersPanel({ game, lot, mySeatId }: {
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-bold">
                   {p.name}
-                  {p.id === mySeatId && <span className="ml-2 rounded-full bg-[#7C3AED] px-2 py-0.5 text-[10px] font-black uppercase">You</span>}
-                  {isHigh && <span className="ml-2 rounded-full bg-[#F59E0B] px-2 py-0.5 text-[10px] font-black uppercase text-black">Winning</span>}
+                  {p.id === mySeatId && <span className="ml-2 rounded-full bg-[#7C3AED] px-2 py-0.5 text-caption font-black uppercase">You</span>}
+                  {isHigh && <span className="ml-2 rounded-full bg-[#F59E0B] px-2 py-0.5 text-caption font-black uppercase text-black">Winning</span>}
                 </p>
                 <p className="text-xs" style={{ color: GC.muted }}>
                   {game.status === "lobby" ? (p.id === game.hostId ? "Host · Ready" : "Ready") : `${wins}/${MYSTERY_TEAM_SIZE} won`}
@@ -194,7 +227,7 @@ function MysteryPlayersPanel({ game, lot, mySeatId }: {
                 </span>
               )}
               {game.status === "running" && (
-                <span className="hidden text-xs tracking-widest text-[#9AA3C7] sm:block" aria-label={`${wins} of 4 characters won`}>
+                <span className="hidden text-xs tracking-widest text-fog sm:block" aria-label={`${wins} of 4 characters won`}>
                   {"●".repeat(wins)}{"○".repeat(MYSTERY_TEAM_SIZE - wins)}
                 </span>
               )}
@@ -203,8 +236,8 @@ function MysteryPlayersPanel({ game, lot, mySeatId }: {
         })}
         {game.status === "lobby" && Array.from({ length: MYSTERY_MAX_PLAYERS - game.players.length }).map((_, i) => (
           <div key={`empty-${i}`} className="flex items-center gap-3 rounded-xl border border-dashed border-[#2A2A4A] bg-[#0B0B1E]/60 px-3 py-2">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#1A1A35] text-lg font-black text-[#6B7396]">?</div>
-            <p className="text-sm text-[#6B7396]">Waiting for player...</p>
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#1A1A35] text-lg font-black text-slate-dim">?</div>
+            <p className="text-sm text-slate-dim">Waiting for player...</p>
           </div>
         ))}
       </div>
@@ -256,7 +289,7 @@ function Panel({ children, className = "" }: { children: React.ReactNode; classN
 
 function MysteryAuctionInner() {
   const sp = useSearchParams();
-  const { user, mode } = useAuth();
+  const { user, loading, mode } = useAuth();
   const [game, setGame] = useState<MysteryAuctionState | null>(null);
   const [mySeatId, setMySeatId] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -281,6 +314,9 @@ function MysteryAuctionInner() {
   const [sbError, setSbError] = useState("");
   const [loadingRoom, setLoadingRoom] = useState(false);
   const [seatName, setSeatName] = useState("");
+  // QR invite / scan-to-join (shared components in src/components/qr/).
+  const [showInvite, setShowInvite] = useState(false);
+  const [showScanner, setShowScanner] = useState(false);
   const gameRef = useRef(game);
   const userRef = useRef<string>("");
 
@@ -307,23 +343,36 @@ function MysteryAuctionInner() {
   }, [user]);
 
   // ---------- Supabase fetch (public rows only — never the secrets) ----------
-  const fetchSbGame = useCallback(async (code: string) => {
+  // Returns true when the room loaded (the caller — e.g. an invite link
+  // for a non-member — joins first and retries when it returns false).
+  const fetchSbGame = useCallback(async (code: string): Promise<boolean> => {
     const sb = getSupabase();
     if (!sb) {
       setSbError("Live connection is not configured in this build — switch to local mode to play here.");
-      return;
+      return false;
     }
     setLoadingRoom(true);
     setSbError("");
     try {
-      const { data: room } = await sb.from("mystery_auction_rooms").select("*").eq("code", code).maybeSingle();
+      const { data: room, error: roomErr } = await sb.from("mystery_auction_rooms").select("*").eq("code", code).maybeSingle();
+      if (roomErr) {
+        // Surface the real read error (e.g. an RLS policy error) instead of
+        // blaming the code — a denied/errored read is not "room not found".
+        setSbError(`The live room could not be loaded (${roomErr.message}).`);
+        return false;
+      }
       if (!room) {
         setSbError(`No live Mystery Auction room ${code} found. Check the code and try again.`);
-        return;
+        return false;
       }
-      const { data: players } = await sb.from("mystery_auction_players").select("*").eq("room_code", code).order("joined_at");
-      const { data: lots } = await sb.from("mystery_auction_lots").select("*").eq("room_code", code).order("lot_index");
-      const { data: myGuess } = await sb.from("mystery_auction_theme_guesses").select("*").eq("room_code", code).maybeSingle();
+      const { data: players, error: playersErr } = await sb.from("mystery_auction_players").select("*").eq("room_code", code).order("joined_at");
+      const { data: lots, error: lotsErr } = await sb.from("mystery_auction_lots").select("*").eq("room_code", code).order("lot_index");
+      const { data: myGuess, error: guessErr } = await sb.from("mystery_auction_theme_guesses").select("*").eq("room_code", code).maybeSingle();
+      const readErr = playersErr ?? lotsErr ?? guessErr;
+      if (readErr) {
+        setSbError(`The live room could not be loaded (${readErr.message}).`);
+        return false;
+      }
       const lotRows = lots ?? [];
       const openIdx = lotRows.findIndex((l) => l.status === "open");
       const lastWinAt: Record<string, number> = {};
@@ -355,21 +404,49 @@ function MysteryAuctionInner() {
         startedAt: null,
       });
       setFormMsg("");
+      return true;
     } catch {
       setSbError("The live room could not be loaded — check your connection and retry.");
+      return false;
     } finally {
       setLoadingRoom(false);
     }
   }, []);
 
-  // Load ?code= on mount (invite links).
+  // Join a live room by code (Supabase mode). Called by the Join form,
+  // the QR scanner, and the ?code= invite flow — so it lives here, before
+  // the ?code= effect that uses it.
+  const joinSb = useCallback(async (codeOverride?: string) => {
+    const sb = getSupabase();
+    if (!sb || !user) { setFormMsg("Sign in to join a live Mystery Auction room."); return; }
+    const code = (codeOverride ?? joinCode).trim().toUpperCase();
+    if (!/^[A-Z0-9]{6}$/.test(code)) { setFormMsg("Enter the 6-character room code."); return; }
+    setSbBusy(true);
+    const { data, error } = await sb.rpc("join_mystery_auction_room", {
+      p_code: code, p_name: joinName.trim() || user.username, p_avatar_color: user.avatarColor ?? "#8B5CF6",
+    });
+    setSbBusy(false);
+    if (error || !data?.ok) { setFormMsg(`Could not join (${roomRpcErrorText((data?.error as string | undefined) ?? error?.message)}).`); return; }
+    await fetchSbGame(code);
+  }, [joinCode, joinName, user, fetchSbGame]);
+
+  // Load ?code= on mount (invite links). Supabase mode: a friend opening
+  // an invite is usually NOT a member yet, and RLS hides the room from
+  // non-members — so a failed read is followed by a join attempt, then a
+  // re-read. The invite link itself is the join action.
   useEffect(() => {
     const code = (sp.get("code") || "").toUpperCase();
     if (!code || !/^[A-Z0-9]{6}$/.test(code)) return;
     let cancelled = false;
     (async () => {
       if (cancelled) return;
-      if (mode === "supabase") { await fetchSbGame(code); return; }
+      if (mode === "supabase") {
+        const loaded = await fetchSbGame(code);
+        if (loaded || cancelled) return;
+        if (!user) { setFormMsg("Sign in (or continue as Guest) to join this live room, then open the invite link again."); return; }
+        await joinSb(code);
+        return;
+      }
       try {
         const raw = window.localStorage.getItem(gameKey(code));
         if (!raw) {
@@ -388,7 +465,7 @@ function MysteryAuctionInner() {
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode]);
+  }, [mode, user?.id]);
 
   // Local mode: persist the game + seat (write only when changed, so two
   // tabs in the same context don't ping-pong storage events at each other).
@@ -548,7 +625,7 @@ function MysteryAuctionInner() {
     setSbBusy(true);
     const code = genCode();
     const members = themeSourceMembers(setupTheme).map((c) => c.id);
-    const { error } = await sb.rpc("create_mystery_auction_room", {
+    const { data, error } = await sb.rpc("create_mystery_auction_room", {
       p_code: code, p_clue_mode: clueMode, p_speed: speed,
       p_theme_kind: setupTheme.kind,
       p_theme_id: setupTheme.kind === "theme" ? setupTheme.themeId : setupTheme.universeId,
@@ -557,13 +634,13 @@ function MysteryAuctionInner() {
       p_avatar_color: user.avatarColor ?? "#8B5CF6",
     });
     setSbBusy(false);
-    if (error) { setFormMsg(`Could not create the room (${error.message}).`); return; }
+    if (error || !data?.ok) { setFormMsg(`Could not create the room (${roomRpcErrorText((data?.error as string | undefined) ?? error?.message)}).`); return; }
     await fetchSbGame(code);
   };
 
-  const handleJoin = () => {
-    if (mode === "supabase") { void joinSb(); return; }
-    const code = joinCode.trim().toUpperCase();
+  const handleJoin = (codeOverride?: string) => {
+    if (mode === "supabase") { void joinSb(codeOverride); return; }
+    const code = (codeOverride ?? joinCode).trim().toUpperCase();
     if (!/^[A-Z0-9]{6}$/.test(code)) { setFormMsg("Enter the 6-character room code."); return; }
     try {
       const raw = window.localStorage.getItem(gameKey(code));
@@ -587,20 +664,6 @@ function MysteryAuctionInner() {
     } catch {
       setFormMsg("That room code could not be read in this browser.");
     }
-  };
-
-  const joinSb = async () => {
-    const sb = getSupabase();
-    if (!sb || !user) { setFormMsg("Sign in to join a live Mystery Auction room."); return; }
-    const code = joinCode.trim().toUpperCase();
-    if (!/^[A-Z0-9]{6}$/.test(code)) { setFormMsg("Enter the 6-character room code."); return; }
-    setSbBusy(true);
-    const { error } = await sb.rpc("join_mystery_auction_room", {
-      p_code: code, p_name: joinName.trim() || user.username, p_avatar_color: user.avatarColor ?? "#8B5CF6",
-    });
-    setSbBusy(false);
-    if (error) { setFormMsg(`Could not join (${error.message}).`); return; }
-    await fetchSbGame(code);
   };
 
   const handleAddSeat = () => {
@@ -634,9 +697,9 @@ function MysteryAuctionInner() {
           const cl = clueFor(c, game.clueMode, `${game.seed}-lot-${i}`);
           return { clue_type: cl.type, clue_text: cl.text };
         });
-        const { error } = await sb.rpc("start_mystery_auction", { p_room: game.code, p_pool: pool, p_clues: clues });
+        const { data, error } = await sb.rpc("start_mystery_auction", { p_room: game.code, p_pool: pool, p_clues: clues });
         setSbBusy(false);
-        if (error) { setFormMsg(`Could not start (${error.message}).`); return; }
+        if (error || !data?.ok) { setFormMsg(`Could not start (${roomRpcErrorText((data?.error as string | undefined) ?? error?.message)}).`); return; }
         await fetchSbGame(game.code);
       })();
       return;
@@ -748,12 +811,12 @@ function MysteryAuctionInner() {
       <main className={G.screen}>
         <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
           <Reveal>
-            <Link href="/" className="inline-flex items-center gap-1 text-sm font-semibold text-[#9AA3C7] transition hover:text-white">
+            <Link href="/" className="inline-flex items-center gap-1 text-sm font-semibold text-fog transition hover:text-white">
               <ArrowLeft size={16} /> Back home
             </Link>
           </Reveal>
           <Reveal delay={0.05} className="mt-4 text-center">
-            <p className="inline-flex items-center gap-2 rounded-full border border-[#A855F7]/40 bg-[#151528] px-3 py-1 text-xs font-bold uppercase tracking-[0.2em] text-[#A78BFA]">
+            <p className="inline-flex items-center gap-2 rounded-full border border-[#A855F7]/40 bg-[#151528] px-3 py-1 text-xs font-bold uppercase tracking-[0.2em] text-accent">
               <Gavel size={14} /> Mystery Auction · 2–8 players
             </p>
             <h1 className={`${G.headline} mt-3 text-4xl sm:text-5xl`}>Mystery Auction</h1>
@@ -761,11 +824,11 @@ function MysteryAuctionInner() {
               Bid on characters you cannot see. Every lot hides behind a clue, every lot shares one secret theme —
               guess it right and win +$3. $20 each, 4 characters per team, $5 minimum per slot.
             </p>
-            {!user && (
+            {!loading && !user && (
               <button
                 type="button"
                 onClick={() => { createGuestSession(); }}
-                className="mt-3 text-sm font-bold text-[#A78BFA] underline underline-offset-4 transition hover:text-white"
+                className="mt-3 text-sm font-bold text-accent underline underline-offset-4 transition hover:text-white"
               >
                 Continue as Guest to play
               </button>
@@ -774,7 +837,7 @@ function MysteryAuctionInner() {
 
           {sbError && (
             <div className={`${G.stateBox} mt-6 border-[#EF4444]/50`}>
-              <WifiOff size={24} className="mx-auto text-[#FCA5A5]" />
+              <WifiOff size={24} className="mx-auto text-rose-light" />
               <p className={`${G.stateTitle} mt-2`}>Live connection issue</p>
               <p className={G.stateText}>{sbError}</p>
               <button type="button" onClick={() => setSbError("")} className={`${G.btnGhost} mt-4`}>Dismiss</button>
@@ -879,7 +942,7 @@ function MysteryAuctionInner() {
                       aria-pressed={speed === s.id}
                     >
                       <span className="block text-sm font-bold">{s.label.split(" ")[0]}</span>
-                      <span className="block text-[11px]" style={{ color: GC.muted }}>{s.seconds}s / lot</span>
+                      <span className="block text-xs" style={{ color: GC.muted }}>{s.seconds}s / lot</span>
                     </button>
                   ))}
                 </div>
@@ -914,11 +977,30 @@ function MysteryAuctionInner() {
                   maxLength={40}
                   className={`${G.input} mt-1`}
                 />
-                <button type="button" onClick={handleJoin} disabled={sbBusy} className={`${G.btnPrimary} mt-5 w-full`}>
+                <button type="button" onClick={() => handleJoin()} disabled={sbBusy} className={`${G.btnPrimary} mt-5 w-full`}>
                   <Users size={16} /> Join room
                 </button>
+                {mode === "supabase" && (
+                  <button type="button" onClick={() => setShowScanner(true)} className={`${G.btnGhost} mt-3 w-full`}>
+                    Scan QR to Join
+                  </button>
+                )}
+                {showScanner && (
+                  <QrScanner
+                    onScan={(text) => {
+                      const target = scanTarget(text);
+                      if (!target) { setFormMsg("That QR code is not a SPYDEX room invite — it should link to a 6-character room code."); return; }
+                      setShowScanner(false);
+                      if (target.kind === "url") { window.location.assign(target.url); return; }
+                      setJoinCode(target.code);
+                      handleJoin(target.code);
+                    }}
+                    onClose={() => setShowScanner(false)}
+                    onError={(msg) => setFormMsg(msg)}
+                  />
+                )}
                 {formMsg && (
-                  <div className="mt-3 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 px-3 py-2 text-sm text-[#FCA5A5]" role="alert">
+                  <div className="mt-3 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 px-3 py-2 text-sm text-rose-light" role="alert">
                     {formMsg}
                   </div>
                 )}
@@ -984,7 +1066,7 @@ function MysteryAuctionInner() {
                     <Copy size={16} />
                   </button>
                 </div>
-                <button type="button" onClick={() => void copyText(inviteUrl, "Invite link copied!")} className={`${G.btnPrimary} mt-4 w-full`}>
+                <button type="button" onClick={() => setShowInvite(true)} className={`${G.btnPrimary} mt-4 w-full`}>
                   <Share2 size={16} /> Invite Friends
                 </button>
               </Panel>
@@ -1001,7 +1083,22 @@ function MysteryAuctionInner() {
             </Reveal>
 
             <Reveal delay={0.1}>
-              <MysteryPlayersPanel game={game} lot={null} mySeatId={mySeatId} />
+              <LobbyPlayers
+                players={game.players.map((p): LobbyPlayer => ({
+                  id: p.id,
+                  name: p.name,
+                  avatarColor: p.avatarColor,
+                  avatarUrl: mode === "supabase" && user?.id === p.id ? user.avatarUrl ?? undefined : undefined,
+                  isHost: p.id === game.hostId,
+                  isYou: p.id === mySeatId,
+                  subtitle: p.id === game.hostId ? "Host · Ready" : "Ready",
+                  // Local mode is pass-and-play on this device, so every
+                  // player is online. Live rooms have no presence
+                  // channel yet — never guess, so no pill is shown.
+                  isOnline: mode === "local" ? true : undefined,
+                }))}
+                maxPlayers={MYSTERY_MAX_PLAYERS}
+              />
             </Reveal>
 
             <Reveal delay={0.15} className="relative min-h-[280px] overflow-hidden rounded-2xl border border-[#A855F7]/35 lg:min-h-0">
@@ -1067,7 +1164,7 @@ function MysteryAuctionInner() {
             </Reveal>
           )}
           {formMsg && (
-            <div className="mt-4 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 px-3 py-2 text-sm text-[#FCA5A5]" role="alert">
+            <div className="mt-4 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 px-3 py-2 text-sm text-rose-light" role="alert">
               {formMsg}
             </div>
           )}
@@ -1088,7 +1185,9 @@ function MysteryAuctionInner() {
             </div>
             {!isHost && <p className="mt-2 text-center text-xs" style={{ color: GC.muted }}>Only the host can start the game.</p>}
             {isHost && game.players.length < 2 && <p className="mt-2 text-center text-xs" style={{ color: GC.muted }}>Add at least one more player to start.</p>}
+            {mode === "supabase" && !isHost && <p className="mt-2 text-center text-sm font-bold text-fog">Waiting for the host to start the draft…</p>}
           </Reveal>
+          <InviteFriendsModal open={showInvite} onClose={() => setShowInvite(false)} inviteUrl={inviteUrl} roomCode={game.code} />
         </div>
       </main>
     );
@@ -1101,7 +1200,7 @@ function MysteryAuctionInner() {
       <main className={G.screen}>
         <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <button type="button" onClick={leaveGame} className="inline-flex items-center gap-1 text-lg font-bold transition hover:text-[#A78BFA]" aria-label="Leave game">
+            <button type="button" onClick={leaveGame} className="inline-flex items-center gap-1 text-lg font-bold transition hover:text-accent" aria-label="Leave game">
               <ArrowLeft size={22} /> <span className={`${G.headline} text-lg`}>Mystery Auction</span>
             </button>
             <div className="flex items-center gap-4 text-sm font-bold">
@@ -1208,7 +1307,7 @@ function MysteryAuctionInner() {
                           : "Bidding is closed for you right now."}
                   </p>
                 )}
-                {bidMsg && <p className="mt-2 text-center text-sm font-semibold text-[#A78BFA]">{bidMsg}</p>}
+                {bidMsg && <p className="mt-2 text-center text-sm font-semibold text-accent">{bidMsg}</p>}
 
                 <div className="mt-5 border-t border-[#2A2A4A] pt-4">
                   <p className={G.label}>Secret theme — one guess per game, +$3 if right</p>
@@ -1236,7 +1335,7 @@ function MysteryAuctionInner() {
                       </button>
                     </div>
                   )}
-                  {guessMsg && <p className="mt-2 text-sm font-semibold text-[#A78BFA]">{guessMsg}</p>}
+                  {guessMsg && <p className="mt-2 text-sm font-semibold text-accent">{guessMsg}</p>}
                 </div>
 
                 <div className="mt-4 border-t border-[#2A2A4A] pt-3">
@@ -1246,7 +1345,7 @@ function MysteryAuctionInner() {
                   ) : (
                     <ul className="mt-1 max-h-24 space-y-1 overflow-y-auto text-sm">
                       {[...lot.bids].reverse().slice(0, 5).map((b, i) => (
-                        <li key={`${b.at}-${i}`} className="flex justify-between text-[#C7C7E0]">
+                        <li key={`${b.at}-${i}`} className="flex justify-between text-silver">
                           <span>{game.players.find((p) => p.id === b.playerId)?.name ?? "Unknown"}</span>
                           <span className={`font-bold ${G.money}`}>${b.amount}</span>
                         </li>
@@ -1304,7 +1403,7 @@ function MysteryAuctionInner() {
                     style={{ background: "linear-gradient(180deg,#151528,#1A1A35)" }}
                   >
                     {isWinner && (
-                      <span className="absolute right-4 top-4 flex items-center gap-1 rounded-full bg-[#F59E0B] px-2.5 py-1 text-xs font-black text-[#0B0B1E]">
+                      <span className="absolute right-4 top-4 flex items-center gap-1 rounded-full bg-[#F59E0B] px-2.5 py-1 text-xs font-black text-ink">
                         <Crown size={13} /> WINNER
                       </span>
                     )}
@@ -1322,15 +1421,15 @@ function MysteryAuctionInner() {
                         return (
                           <div key={cid} className="overflow-hidden rounded-xl border border-[#2A2A4A] bg-[#0B0B1E]">
                             <CharThumb id={c.id} size={160} />
-                            <p className="truncate px-1.5 py-1 text-center text-[11px] font-bold leading-tight">{c.name}</p>
-                            <p className="pb-1.5 text-center text-[11px] font-bold" style={{ color: GC.gold }}>
+                            <p className="truncate px-1.5 py-1 text-center text-xs font-bold leading-tight">{c.name}</p>
+                            <p className="pb-1.5 text-center text-xs font-bold" style={{ color: GC.gold }}>
                               Overall {ratingOf(c).toFixed(1)}
                             </p>
                           </div>
                         );
                       })}
                       {Array.from({ length: Math.max(0, MYSTERY_TEAM_SIZE - rp.characterIds.length) }).map((_, i) => (
-                        <div key={`empty-${i}`} className="flex min-h-[120px] flex-col items-center justify-center rounded-xl border border-dashed border-[#2A2A4A] text-center text-[11px] font-semibold" style={{ color: GC.muted2 }}>
+                        <div key={`empty-${i}`} className="flex min-h-[120px] flex-col items-center justify-center rounded-xl border border-dashed border-[#2A2A4A] text-center text-xs font-semibold" style={{ color: GC.muted2 }}>
                           <span className="text-xl font-black">?</span>
                           Empty slot
                         </div>
@@ -1341,7 +1440,7 @@ function MysteryAuctionInner() {
                       <span>Left <span className={`font-bold ${G.money}`}>${rp.remaining}</span></span>
                       {rp.themeBonus > 0 && <span style={{ color: GC.green }}>Theme bonus +${rp.themeBonus}</span>}
                       {rp.characterIds.length < MYSTERY_TEAM_SIZE && (
-                        <span className="font-semibold text-[#FCA5A5]">Finished with {rp.characterIds.length}/{MYSTERY_TEAM_SIZE} characters</span>
+                        <span className="font-semibold text-rose-light">Finished with {rp.characterIds.length}/{MYSTERY_TEAM_SIZE} characters</span>
                       )}
                     </div>
                     <p className="mt-2 text-xs" style={{ color: GC.muted2 }}>
@@ -1419,7 +1518,7 @@ function MysteryAuctionInner() {
     <main className={G.screen}>
       <div className="mx-auto flex min-h-screen max-w-xl items-center px-4">
         <div className={`${G.stateBox} w-full`}>
-          <AlertTriangle size={28} className="mx-auto text-[#FCA5A5]" />
+          <AlertTriangle size={28} className="mx-auto text-rose-light" />
           <p className={`${G.stateTitle} mt-3`}>Something went wrong with this game</p>
           <p className={G.stateText}>The game state could not be shown. Your room data was not changed.</p>
           <button type="button" onClick={leaveGame} className={`${G.btnPrimary} mt-4`}>Back to setup</button>

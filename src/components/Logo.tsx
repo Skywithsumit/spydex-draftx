@@ -62,17 +62,17 @@ export default function Logo({ compact = false }: { compact?: boolean }) {
         )}
       </span>
       <span className="leading-none">
-        <span className="block font-black tracking-tight text-[19px] italic -skew-x-3">
+        <span className="block font-black tracking-tight text-xl italic -skew-x-3">
           SPYDEX <span className="sakura-text not-italic">DRAFTX</span>
         </span>
         {!compact && (
-          <span className="mt-1 flex items-center gap-1.5 text-[9px] font-black tracking-[0.28em] text-[#F9A8D4]">
+          <span className="mt-1 flex items-center gap-1.5 text-caption font-black tracking-[0.28em] text-pink">
             <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#EC4899]" />
             DRAFT YOUR LEGENDS
           </span>
         )}
       </span>
-      <span className="hidden 2xl:inline text-[10px] font-bold bg-white/10 rounded px-1.5 py-0.5 text-[#A78BFA]">SDX</span>
+      <span className="hidden 2xl:inline text-caption font-bold bg-white/10 rounded px-1.5 py-0.5 text-accent">SDX</span>
     </Link>
   );
 }

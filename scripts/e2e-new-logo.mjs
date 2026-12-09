@@ -31,21 +31,19 @@ async function overflow(page) {
 async function imgOk(page, locator) {
   return await locator.evaluate((el) => el.complete && el.naturalWidth > 0).catch(() => false);
 }
-// Enter the app from the minimalist landing: the auth modal auto-opens
-// for signed-out users, so Continue as Guest there; if it is already
-// dismissed, PLAY reopens it. No-op once the tab is entered.
+// Enter the app from the minimalist landing (signed-out): PLAY NOW opens
+// the auth modal (no auto-open on load), then Continue as Guest enters.
+// No-op once the tab is entered (no PLAY NOW button on the homepage).
 async function enterApp(page) {
-  const play = page.getByRole("button", { name: "PLAY", exact: true });
+  const play = page.getByRole("button", { name: "PLAY NOW", exact: true });
   if ((await play.count()) === 0) return;
   const dialog = page.getByRole("dialog", { name: "Sign in or sign up" });
-  if (await dialog.count()) {
-    await page.getByRole("button", { name: "Continue as Guest", exact: true }).click();
-  } else {
-    await play.click();
-    await dialog.waitFor({ timeout: 5000 });
-    await page.getByRole("button", { name: "Continue as Guest", exact: true }).click();
-  }
-  await page.waitForURL("**/dashboard", { timeout: 10000 });
+  await play.click();
+  await dialog.waitFor({ timeout: 5000 });
+  await page.getByRole("button", { name: "Continue as Guest", exact: true }).click();
+  // Guest entry lands on the homepage (entered FullHome) with all
+  // options + PLAY — not the dashboard.
+  await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
   await page.goto(BASE + "/", { waitUntil: "networkidle" });
 }
 

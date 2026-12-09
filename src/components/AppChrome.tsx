@@ -34,7 +34,10 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
   return (
     <>
       {!showMinimal && <Navbar />}
-      <main className="flex-1">{children}</main>
+      {/* pt-66px offsets the fixed navbar (64px bar + 2px gradient strip)
+          so page content never hides underneath it. The minimal landing
+          has no navbar, so it gets no offset. */}
+      <main className={`flex-1 ${showMinimal ? "" : "pt-[66px]"}`}>{children}</main>
       {showMinimal ? <MinimalFooter /> : <Footer />}
     </>
   );

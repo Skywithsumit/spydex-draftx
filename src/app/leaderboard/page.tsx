@@ -95,33 +95,33 @@ export default function LeaderboardPage() {
   const globalFromStats = mode === "supabase" && tab === "global" && universe === "all";
   return (
     <div className="mx-auto max-w-4xl px-4 py-10">
-      <h1 className="text-3xl font-black flex items-center gap-2"><Trophy className="text-[#F59E0B]" /> Leaderboard</h1>
-      <p className="text-[#9CA3AF] mt-2 text-sm">{globalFromStats
+      <h1 className="text-3xl font-black flex items-center gap-2"><Trophy className="text-amber" /> Leaderboard</h1>
+      <p className="text-muted mt-2 text-sm">{globalFromStats
         ? "Top 100 from player statistics — the same XP shown on your profile and dashboard. Win = 100 XP, loss = 25 XP. Solo Role Drafts (+25, +50 extra for beating the Boss) and Daily Drafts count here too. Ties are broken by wins, then battles, then name. Live from Supabase."
         : "Computed from verified stored battle records. Win = 100 XP, loss = 25 XP. Solo Role Drafts add +25 XP (+50 extra for beating the Boss) on the global board. Ties are broken by wins, then battles, then name."}{mode === "supabase" && !globalFromStats ? " Live from Supabase (latest 200 battles)." : ""}</p>
       {tab !== "global" && (
-        <p className="text-sm text-[#A78BFA] mt-2 font-bold">Battle XP only — Solo Role Draft and Daily Draft XP are not counted in weekly/monthly boards yet. Those need a server-side windowed query (audit Phase 1.2), so this tab shows battle XP only rather than a made-up number.</p>
+        <p className="text-sm text-accent mt-2 font-bold">Battle XP only — Solo Role Draft and Daily Draft XP are not counted in weekly/monthly boards yet. Those need a server-side windowed query (audit Phase 1.2), so this tab shows battle XP only rather than a made-up number.</p>
       )}
       {universe !== "all" && (
-        <p className="text-sm text-[#A78BFA] mt-2 font-bold">Universe slice counts battle XP only — player statistics have no per-universe breakdown.</p>
+        <p className="text-sm text-accent mt-2 font-bold">Universe slice counts battle XP only — player statistics have no per-universe breakdown.</p>
       )}
-      {mode === "supabase" && globalFromStats && !sbBoardLoaded && <p className="text-sm text-[#9CA3AF] mt-4">Loading leaderboard from Supabase…</p>}
-      {mode === "supabase" && !globalFromStats && !sbLoaded && <p className="text-sm text-[#9CA3AF] mt-4">Loading battles from Supabase…</p>}
+      {mode === "supabase" && globalFromStats && !sbBoardLoaded && <p className="text-sm text-muted mt-4">Loading leaderboard from Supabase…</p>}
+      {mode === "supabase" && !globalFromStats && !sbLoaded && <p className="text-sm text-muted mt-4">Loading battles from Supabase…</p>}
       <div className="flex flex-wrap gap-2 mt-6">
         {(["global", "weekly", "monthly"] as const).map((t) => <button key={t} onClick={() => setTab(t)} className={`rounded-lg px-4 py-2 text-sm font-bold capitalize ${tab === t ? "gradient-bg" : "bg-white/10"}`}>{t}</button>)}
         <select value={universe} onChange={(e) => setUniverse(e.target.value)} className="bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm ml-auto"><option value="all">All universes</option>{UNIVERSES.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select>
       </div>
-      {universe !== "all" && <p className="text-sm text-[#A78BFA] mt-3 font-bold">{universeName(universe)} leaderboard · {tab}</p>}
+      {universe !== "all" && <p className="text-sm text-accent mt-3 font-bold">{universeName(universe)} leaderboard · {tab}</p>}
       <div className="glass rounded-2xl mt-4 divide-y divide-white/5">
-        {list.length === 0 ? <p className="p-6 text-[#9CA3AF] text-sm">No battles recorded yet for this board. <Link href="/create" className="text-[#A78BFA] font-bold">Play a battle →</Link></p> :
+        {list.length === 0 ? <p className="p-6 text-muted text-sm">No battles recorded yet for this board. <Link href="/create" className="text-accent font-bold">Play a battle →</Link></p> :
           list.map((p, i) => (
             <Link key={p.userId} href={`/profile/${encodeURIComponent(p.username)}`} className="flex items-center gap-4 p-4 hover:bg-white/5">
-              <span className={`font-black w-8 text-center text-lg ${i === 0 ? "text-[#F59E0B]" : i === 1 ? "text-gray-300" : i === 2 ? "text-amber-600" : ""}`}>{i + 1}</span>
+              <span className={`font-black w-8 text-center text-lg ${i === 0 ? "text-amber" : i === 1 ? "text-gray-300" : i === 2 ? "text-amber-600" : ""}`}>{i + 1}</span>
               <UserAvatar name={p.username} color={p.avatarColor || "#8B5CF6"} avatarUrl={p.avatarUrl} size={36} />
               <span className="font-bold flex-1">{p.username}</span>
-              <span className="hidden sm:inline rounded-full border border-[#F59E0B]/40 bg-[#F59E0B]/20 px-2 py-0.5 text-xs font-black text-[#FCD34D]">Lv {levelForXp(p.xp).level}</span>
-              <span className="text-sm text-[#9CA3AF] hidden sm:inline">{p.battles} battle{p.battles === 1 ? "" : "s"} · {p.wins}W · {p.battles ? Math.round((p.wins / p.battles) * 100) : 0}% win</span>
-              <span className="font-black text-[#A78BFA]">{p.xp} XP</span>
+              <span className="hidden sm:inline rounded-full border border-[#F59E0B]/40 bg-[#F59E0B]/20 px-2 py-0.5 text-xs font-black text-gold">Lv {levelForXp(p.xp).level}</span>
+              <span className="text-sm text-muted hidden sm:inline">{p.battles} battle{p.battles === 1 ? "" : "s"} · {p.wins}W · {p.battles ? Math.round((p.wins / p.battles) * 100) : 0}% win</span>
+              <span className="font-black text-accent">{p.xp} XP</span>
             </Link>
           ))}
       </div>

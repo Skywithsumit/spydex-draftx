@@ -65,13 +65,13 @@ async function canvasSnapshot(page) {
     return c ? c.toDataURL() : null;
   });
 }
-// Enter the app from the minimalist landing (signed-in seed): PLAY goes
-// to /dashboard; coming back home shows FullHome. No-op if already in.
+// Enter the app from the minimalist landing (signed-in seed): PLAY NOW
+// enters the homepage (entered FullHome) directly. No-op if already in.
 async function enterApp(page) {
-  const play = page.getByRole("button", { name: "PLAY", exact: true });
+  const play = page.getByRole("button", { name: "PLAY NOW", exact: true });
   if ((await play.count()) === 0) return;
   await play.click();
-  await page.waitForURL("**/dashboard", { timeout: 8000 });
+  await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
 }
 

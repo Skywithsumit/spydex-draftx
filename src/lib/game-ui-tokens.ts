@@ -34,8 +34,8 @@ export const G = {
   panelGold: "rounded-2xl border border-[#F59E0B]/50 bg-[#151528]/90 shadow-[0_0_24px_rgba(245,158,11,0.15)]",
   /** Headlines: bold white uppercase condensed-feel. */
   headline: "font-extrabold uppercase tracking-wide text-white leading-none",
-  subhead: "text-sm text-[#9AA3C7]",
-  label: "text-xs font-bold uppercase tracking-wider text-[#9AA3C7]",
+  subhead: "text-sm text-fog",
+  label: "text-xs font-bold uppercase tracking-wider text-fog",
   /** Primary action: purple gradient + glow, hover lift, press scale. */
   btnPrimary:
     "inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#7C3AED] to-[#A855F7] px-6 py-3 font-bold text-white shadow-[0_0_20px_rgba(168,85,247,0.55)] transition hover:brightness-110 hover:shadow-[0_0_28px_rgba(168,85,247,0.75)] active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none",
@@ -43,24 +43,24 @@ export const G = {
     "inline-flex items-center justify-center gap-2 rounded-xl border border-[#A855F7]/40 bg-[#1A1A35] px-5 py-2.5 font-bold text-white transition hover:border-[#A855F7] hover:bg-[#1A1A35]/80 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none",
   /** Destructive/leave: dark red outline. */
   btnDanger:
-    "inline-flex items-center justify-center gap-2 rounded-xl border border-[#EF4444]/60 bg-transparent px-5 py-2.5 font-bold text-[#FCA5A5] transition hover:bg-[#EF4444]/10 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none",
+    "inline-flex items-center justify-center gap-2 rounded-xl border border-[#EF4444]/60 bg-transparent px-5 py-2.5 font-bold text-rose-light transition hover:bg-[#EF4444]/10 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none",
   /** Timer chip (clock icon + mm:ss), top-right of game screens. */
   timer:
     "inline-flex items-center gap-1.5 rounded-lg border border-[#A855F7]/40 bg-[#151528] px-3 py-1.5 font-mono text-sm font-bold text-white",
   timerUrgent:
-    "inline-flex items-center gap-1.5 rounded-lg border border-[#EF4444]/70 bg-[#EF4444]/15 px-3 py-1.5 font-mono text-sm font-bold text-[#FCA5A5] animate-pulse",
+    "inline-flex items-center gap-1.5 rounded-lg border border-[#EF4444]/70 bg-[#EF4444]/15 px-3 py-1.5 font-mono text-sm font-bold text-rose-light animate-pulse",
   /** Gold Host badge. */
   badgeHost:
-    "inline-flex items-center rounded-md bg-[#F59E0B] px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-black",
+    "inline-flex items-center rounded-md bg-[#F59E0B] px-2 py-0.5 text-xs font-extrabold uppercase tracking-wide text-black",
   /** Green ready/online check circle. */
   check: "flex h-6 w-6 items-center justify-center rounded-full bg-[#22C55E] text-black",
   /** Money: gold, bold. */
-  money: "font-extrabold text-[#F59E0B]",
+  money: "font-extrabold text-amber",
   /** Inputs (clue / answer / code). */
   input:
-    "w-full rounded-xl border border-[#A855F7]/40 bg-[#0B0B1E] px-4 py-3 text-white placeholder:text-[#6B7396] outline-none focus:border-[#A855F7] focus:ring-2 focus:ring-[#A855F7]/40",
+    "w-full rounded-xl border border-[#A855F7]/40 bg-[#0B0B1E] px-4 py-3 text-white placeholder:text-slate-dim outline-none focus:border-[#A855F7] focus:ring-2 focus:ring-[#A855F7]/40",
   /** Empty "+" team slot. */
-  slot: "flex aspect-square items-center justify-center rounded-xl border border-dashed border-[#A855F7]/40 bg-[#0B0B1E]/60 text-2xl text-[#9AA3C7]",
+  slot: "flex aspect-square items-center justify-center rounded-xl border border-dashed border-[#A855F7]/40 bg-[#0B0B1E]/60 text-2xl text-fog",
   /** Selected option card (red glow for the $5 top tier, per reference). */
   optionSelectedRed:
     "rounded-xl border-2 border-[#EF4444] bg-[#EF4444]/15 shadow-[0_0_20px_rgba(239,68,68,0.45)]",
@@ -71,7 +71,7 @@ export const G = {
   /** State blocks: loading / empty / error / disconnected. Never blank. */
   stateBox: "rounded-2xl border border-[#A855F7]/30 bg-[#151528]/80 p-6 text-center",
   stateTitle: "font-extrabold uppercase tracking-wide text-white",
-  stateText: "mt-2 text-sm text-[#9AA3C7]",
+  stateText: "mt-2 text-sm text-fog",
 } as const;
 
 /** Game speed multipliers (spec): Fast / Normal / Relaxed 1.5x / Chill 2x. */

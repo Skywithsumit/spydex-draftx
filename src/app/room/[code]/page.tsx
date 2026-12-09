@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { Copy, Check, Play, Pause, Swords, Bot, Search, Users, Gavel, Timer, Crown, Coins, Star, Radio, Sparkles, Sword, Zap, Shield, Flame, Volume2, VolumeX } from "lucide-react";
+import { Copy, Check, Play, Pause, Swords, Bot, Search, Users, Gavel, Timer, Crown, Coins, Star, Radio, Sparkles, Sword, Zap, Shield, Flame, Volume2, VolumeX, Share2 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { getRoom, getSession, upsertRoom, saveBattles, getBattles, statsForUser, detectLevelUp, allCharacters, useBrowserValue, refreshStore, type Room, type User } from "@/lib/store";
 import { useAuth, playAsGuest } from "@/lib/auth";
@@ -20,6 +20,7 @@ import CharacterCard, { StatBar } from "@/components/CharacterCard";
 import LevelUpModal from "@/components/LevelUpModal";
 import YouGotModal from "@/components/YouGotModal";
 import SoldStamp from "@/components/SoldStamp";
+import InviteFriendsModal from "@/components/qr/InviteFriendsModal";
 import AnimatedNumber from "@/components/AnimatedNumber";
 import { usePreferences, setSound } from "@/lib/preferences";
 import { playCue, unlockAudio, cueForLotResult, shouldTick } from "@/lib/sound";
@@ -37,8 +38,8 @@ function TeamSlots({ ids, size, accent, amounts }: { ids: string[]; size: number
         if (!id) {
           return (
             <div key={`empty-${i}`} className={`rounded-xl border border-dashed ${accent === "purple" ? "border-[#8B5CF6]/40" : "border-[#FF4567]/40"} bg-white/[0.03] aspect-[3/4] flex flex-col items-center justify-center gap-1`}>
-              <Sparkles size={14} className="text-[#A5A5BC]/60" />
-              <span className="text-[10px] font-bold text-[#A5A5BC]/60">SLOT {i + 1}</span>
+              <Sparkles size={14} className="text-muted/60" />
+              <span className="text-caption font-bold text-muted/60">SLOT {i + 1}</span>
             </div>
           );
         }
@@ -51,8 +52,8 @@ function TeamSlots({ ids, size, accent, amounts }: { ids: string[]; size: number
               {c.image ? <Image src={c.image} alt={c.name} fill className="object-cover object-top" sizes="120px" /> : <div className="absolute inset-0 flex items-center justify-center font-black text-lg" style={{ background: `linear-gradient(160deg, ${universeColor(c.universe)}, #1A1A2E)` }}>{c.name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase()}</div>}
             </div>
             <div className="px-1.5 py-1.5 text-center">
-              <div className="text-[11px] font-bold leading-tight truncate">{c.name}</div>
-              <div className="text-[10px] font-num font-bold text-[#A5A5BC]">{overallRating(c.stats)}{amount !== null && amount !== undefined ? ` · $${amount}` : ""}</div>
+              <div className="text-xs font-bold leading-tight truncate">{c.name}</div>
+              <div className="text-caption font-num font-bold text-muted">{overallRating(c.stats)}{amount !== null && amount !== undefined ? ` · $${amount}` : ""}</div>
             </div>
           </div>
         );
@@ -86,6 +87,7 @@ export default function RoomPage() {
   const [sbAuction, setSbAuction] = useState<AuctionState | null>(null);
   const sbPlayerIdsRef = useRef<string[]>([]);
   const [copied, setCopied] = useState(false);
+  const [showInvite, setShowInvite] = useState(false);
   const [search, setSearch] = useState("");
   const [universe, setUniverse] = useState("all");
   const [error, setError] = useState("");
@@ -505,8 +507,8 @@ export default function RoomPage() {
 
   const roomUniverse = room?.universe;
   const pool = useMemo(() => allCharacters().filter((c) => (roomUniverse === undefined || roomUniverse === "all" || c.universe === roomUniverse) && (universe === "all" || c.universe === universe) && matchesCharacterSearch(c, search)), [roomUniverse, universe, search]);
-  if (mode === "supabase" && !sbLoaded) return <p className="text-center py-20 text-[#9CA3AF]">Loading room from Supabase…</p>;
-  if (!room) return <div className="mx-auto max-w-3xl px-4 py-20 text-center"><h1 className="text-2xl font-black">Room not found</h1><p className="text-[#9CA3AF] mt-2">{mode === "supabase" ? "Check the code — the room may not exist in the database." : "Check the code — rooms only exist in this browser in local mode."}</p><Link href="/join" className="text-[#A78BFA] font-bold">Back to Join →</Link></div>;
+  if (mode === "supabase" && !sbLoaded) return <p className="text-center py-20 text-muted">Loading room from Supabase…</p>;
+  if (!room) return <div className="mx-auto max-w-3xl px-4 py-20 text-center"><h1 className="text-2xl font-black">Room not found</h1><p className="text-muted mt-2">{mode === "supabase" ? "Check the code — the room may not exist in the database." : "Check the code — rooms only exist in this browser in local mode."}</p><Link href="/join" className="text-accent font-bold">Back to Join →</Link></div>;
   const myPicks = draft?.picks[user?.id || ""] || [];
   // In local mode draft is null in the lobby; in Supabase mode the draft
   // object exists from the start with status "lobby" (rebuilt from DB rows).
@@ -831,9 +833,10 @@ export default function RoomPage() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <h1 className="gaming-title text-3xl sm:text-4xl">{roomTitle}</h1>
                 <button onClick={copyLink} className="glass rounded-lg px-4 py-2.5 text-sm font-bold flex items-center gap-2 shrink-0">{copied ? <Check size={16} className="text-green-400" /> : <Copy size={16} />} {copied ? "Copied!" : "Copy invite link"}</button>
+                <button onClick={() => setShowInvite(true)} className="glass rounded-lg px-4 py-2.5 text-sm font-bold flex items-center gap-2 shrink-0"><Share2 size={16} /> Invite Friends</button>
               </div>
-              <p className="text-[#9CA3AF] text-sm mt-2">Room code <span className="font-mono font-bold text-white tracking-widest">{room.code}</span> · Character Auction · {room.universe === "all" ? "Multiverse" : universeName(room.universe)} · Team size {room.teamSize} · {room.timerSec}s turns</p>
-              <p className="text-xs text-[#FCD34D] mt-1 flex items-center gap-1"><Coins size={12} /> Starting balance ${auctionStartBalance} per player</p>
+              <p className="text-muted text-sm mt-2">Room code <span className="font-mono font-bold text-white tracking-widest">{room.code}</span> · Character Auction · {room.universe === "all" ? "Multiverse" : universeName(room.universe)} · Team size {room.teamSize} · {room.timerSec}s turns</p>
+              <p className="text-xs text-gold mt-1 flex items-center gap-1"><Coins size={12} /> Starting balance ${auctionStartBalance} per player</p>
               {mode === "supabase" && <p className="text-xs text-green-300 mt-1">● Live room — picks and turns sync in realtime via Supabase{onlineUsers.length > 0 ? ` · ${onlineUsers.length} online` : ""}</p>}
               {mode === "local" && <p className="text-xs text-amber-300 mt-1">Local demo room — visible only in this browser.{onlineUsers.length > 0 ? ` · ${onlineUsers.length} online` : ""}</p>}
             </div>
@@ -849,29 +852,30 @@ export default function RoomPage() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="gaming-title text-3xl sm:text-4xl">{roomTitle}</h1>
-            <p className="text-[#9CA3AF] text-sm mt-1">Room code <span className="font-mono font-bold text-white tracking-widest">{room.code}</span> · {room.mode === "draft" ? "Anime Power Draft" : room.mode === "budget" ? "$20 Draft Challenge" : room.mode === "1v1" ? "1v1 Character Battle" : "Team vs Team"} · {room.universe === "all" ? "Multiverse" : universeName(room.universe)} · Team size {room.teamSize} · {room.timerSec}s turns</p>
+            <p className="text-muted text-sm mt-1">Room code <span className="font-mono font-bold text-white tracking-widest">{room.code}</span> · {room.mode === "draft" ? "Anime Power Draft" : room.mode === "budget" ? "$20 Draft Challenge" : room.mode === "1v1" ? "1v1 Character Battle" : "Team vs Team"} · {room.universe === "all" ? "Multiverse" : universeName(room.universe)} · Team size {room.teamSize} · {room.timerSec}s turns</p>
             {mode === "supabase" && <p className="text-xs text-green-300 mt-1">● Live room — picks and turns sync in realtime via Supabase{onlineUsers.length > 0 ? ` · ${onlineUsers.length} online` : ""}</p>}
             {mode === "local" && <p className="text-xs text-amber-300 mt-1">Local demo room — visible only in this browser.{onlineUsers.length > 0 ? ` · ${onlineUsers.length} online` : ""}</p>}
           </div>
           <button onClick={copyLink} className="glass rounded-lg px-4 py-2.5 text-sm font-bold flex items-center gap-2">{copied ? <Check size={16} className="text-green-400" /> : <Copy size={16} />} {copied ? "Copied!" : "Copy invite link"}</button>
+          <button onClick={() => setShowInvite(true)} className="glass rounded-lg px-4 py-2.5 text-sm font-bold flex items-center gap-2"><Share2 size={16} /> Invite Friends</button>
         </div>
       )}
 
       {/* Players */}
       <div className="glass rounded-2xl p-5 mt-6">
         <div className="flex flex-wrap justify-between gap-3 items-center">
-          <h2 className="font-black flex items-center gap-2"><Users size={18} className="text-[#A78BFA]" /> Players ({room.players.length}/{room.playerLimit})</h2>
+          <h2 className="font-black flex items-center gap-2"><Users size={18} className="text-accent" /> Players ({room.players.length}/{room.playerLimit})</h2>
           {room.status === "lobby" && inLobby && isHost && mode === "local" && <button onClick={addBot} className="text-sm font-bold bg-white/10 rounded-lg px-3 py-2 flex items-center gap-1.5"><Bot size={16} /> Add AI opponent</button>}
-          {room.status === "lobby" && inLobby && isHost && mode === "supabase" && <p className="text-xs text-[#9CA3AF]">AI opponents are local-mode only — invite real players with the code above.</p>}
+          {room.status === "lobby" && inLobby && isHost && mode === "supabase" && <p className="text-xs text-muted">AI opponents are local-mode only — invite real players with the code above.</p>}
         </div>
         <div className="flex flex-wrap gap-2 mt-3">
           {room.players.map((p) => (
-            <span key={p.id} className={`rounded-full px-3 py-1.5 text-sm font-bold inline-flex items-center gap-1.5 ${activeId === p.id ? "gradient-bg" : p.id === room.hostId ? "bg-[#8B5CF6]/30 border border-[#8B5CF6]/50" : "bg-white/10"}`}>{p.isBot ? <Bot size={14} /> : p.id === room.hostId ? <Crown size={14} className="text-[#FCD34D]" /> : null}{p.name}{p.id === room.hostId ? " (Host)" : ""}{p.isBot ? " · AI" : ""}{activeId === p.id ? " · drafting…" : ""}{onlineUsers.some((o) => o.userId === p.id) ? " · online" : ""}</span>
+            <span key={p.id} className={`rounded-full px-3 py-1.5 text-sm font-bold inline-flex items-center gap-1.5 ${activeId === p.id ? "gradient-bg" : p.id === room.hostId ? "bg-[#8B5CF6]/30 border border-[#8B5CF6]/50" : "bg-white/10"}`}>{p.isBot ? <Bot size={14} /> : p.id === room.hostId ? <Crown size={14} className="text-gold" /> : null}{p.name}{p.id === room.hostId ? " (Host)" : ""}{p.isBot ? " · AI" : ""}{activeId === p.id ? " · drafting…" : ""}{onlineUsers.some((o) => o.userId === p.id) ? " · online" : ""}</span>
           ))}
         </div>
         {room.status === "lobby" && inLobby && (
           <div className="mt-4 flex flex-wrap gap-3 items-center">
-            {authLoading ? <p className="text-sm text-[#9CA3AF]">Loading…</p> : isHost ? <button onClick={() => { playCue("click"); void start(); }} disabled={busy} className="gradient-bg rounded-lg px-6 py-2.5 font-black flex items-center gap-2 disabled:opacity-50"><Play size={16} /> {room.mode === "auction" ? "START AUCTION" : "START DRAFT"}</button> : !isMember ? (
+            {authLoading ? <p className="text-sm text-muted">Loading…</p> : isHost ? <button onClick={() => { playCue("click"); void start(); }} disabled={busy} className="gradient-bg rounded-lg px-6 py-2.5 font-black flex items-center gap-2 disabled:opacity-50"><Play size={16} /> {room.mode === "auction" ? "START AUCTION" : "START DRAFT"}</button> : !isMember ? (
               <div className="flex flex-wrap gap-3 items-center">
                 {user ? <button onClick={() => void joinRoom()} disabled={busy} className="gradient-bg rounded-lg px-6 py-2.5 font-black flex items-center gap-2 disabled:opacity-50"><Users size={16} /> {busy ? "JOINING…" : "JOIN THIS ROOM"}</button> : (
                   <>
@@ -880,11 +884,12 @@ export default function RoomPage() {
                   </>
                 )}
               </div>
-            ) : <p className="text-sm text-[#9CA3AF]">Waiting for the host to start the {room.mode === "auction" ? "auction" : "draft"}…</p>}
+            ) : <p className="text-sm text-muted">Waiting for the host to start the {room.mode === "auction" ? "auction" : "draft"}…</p>}
             {error && <p className="text-sm text-red-400 w-full">{error}</p>}
           </div>
         )}
       </div>
+      <InviteFriendsModal open={showInvite} onClose={() => setShowInvite(false)} inviteUrl={`${typeof window !== "undefined" ? window.location.origin : ""}/room/${room.code}`} roomCode={room.code} />
 
       {/* Draft */}
       {draft && draft.status === "drafting" && room.mode !== "auction" && (
@@ -892,7 +897,7 @@ export default function RoomPage() {
           <div className="glass rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
             <div>
               <div className="font-black text-lg">{draft.paused ? "Draft paused" : isMyTurn ? "Your turn — pick a character!" : `${room.players.find((p) => p.id === activeId)?.name || ""}'s turn`}</div>
-              <p className="text-sm text-[#9CA3AF]">Round {draft.round}/{draft.totalRounds} · Snake order: {roundOrder(draft.turnOrder, draft.round).map((id) => room.players.find((p) => p.id === id)?.name).join(" → ")}</p>
+              <p className="text-sm text-muted">Round {draft.round}/{draft.totalRounds} · Snake order: {roundOrder(draft.turnOrder, draft.round).map((id) => room.players.find((p) => p.id === id)?.name).join(" → ")}</p>
             </div>
             <div className="flex items-center gap-3">
               <span className="font-mono font-bold text-xl">{Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}</span>
@@ -901,21 +906,34 @@ export default function RoomPage() {
           </div>
           {error && <p className="text-sm text-red-400 mt-3">{error}</p>}
           {room.mode === "budget" && draft && user && (
-            <div className="glass rounded-2xl p-5 mt-4">
-              <div className="flex items-baseline justify-between">
-                <h3 className="font-black tracking-wide">YOUR DRAFT BUDGET</h3>
-                <span className="text-3xl font-black text-[#A78BFA]">${BUDGET_AMOUNT}</span>
+            <>
+              <div className="glass rounded-2xl p-5 mt-4">
+                <div className="flex items-baseline justify-between">
+                  <h3 className="font-black tracking-wide">YOUR DRAFT BUDGET</h3>
+                  <span className="text-3xl font-black text-accent">${BUDGET_AMOUNT}</span>
+                </div>
+                <div className="grid grid-cols-3 gap-3 mt-4">
+                  <div className="bg-white/5 rounded-xl p-3"><div className="text-xl font-black text-green-400">${spentFor(draft, user.id)}</div><div className="text-xs text-muted font-bold mt-1">Spent</div></div>
+                  <div className="bg-white/5 rounded-xl p-3"><div className="text-xl font-black">${remainingBudgetFor(draft, user.id)}</div><div className="text-xs text-muted font-bold mt-1">Remaining</div></div>
+                  <div className="bg-white/5 rounded-xl p-3"><div className="text-xl font-black">{myPicks.length}/{room.teamSize}</div><div className="text-xs text-muted font-bold mt-1">Picks</div></div>
+                </div>
+                <p className="text-xs text-muted mt-3">Prices come from ratings ($2–$9). Picks that would break the budget — or leave too little to finish your team — are blocked.</p>
               </div>
-              <div className="grid grid-cols-3 gap-3 mt-4">
-                <div className="bg-white/5 rounded-xl p-3"><div className="text-xl font-black text-green-400">${spentFor(draft, user.id)}</div><div className="text-xs text-[#9CA3AF] font-bold mt-1">Spent</div></div>
-                <div className="bg-white/5 rounded-xl p-3"><div className="text-xl font-black">${remainingBudgetFor(draft, user.id)}</div><div className="text-xs text-[#9CA3AF] font-bold mt-1">Remaining</div></div>
-                <div className="bg-white/5 rounded-xl p-3"><div className="text-xl font-black">{myPicks.length}/{room.teamSize}</div><div className="text-xs text-[#9CA3AF] font-bold mt-1">Picks</div></div>
-              </div>
-              <p className="text-xs text-[#9CA3AF] mt-3">Prices come from ratings ($2–$9). Picks that would break the budget — or leave too little to finish your team — are blocked.</p>
+            {/* Compact sticky budget strip (usability audit): the full panel
+                above scrolls away on this long page, so Remaining / Picks /
+                the turn timer stay visible while browsing the grid. Sticks
+                just under the fixed 66px header. aria-live announces the
+                Remaining value when a pick changes it. */}
+            <div className="sticky top-[76px] z-30 glass-strong rounded-2xl px-4 py-2.5 mt-4 flex flex-wrap items-center justify-between gap-3">
+              <span className="text-sm font-bold">Remaining <b aria-live="polite" className="text-accent">${remainingBudgetFor(draft, user.id)}</b></span>
+              <span className="text-sm font-bold">Picks {myPicks.length}/{room.teamSize}</span>
+              <span className="text-sm font-bold">Spent ${spentFor(draft, user.id)} / ${BUDGET_AMOUNT}</span>
+              <span className="font-mono font-bold">{Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}</span>
             </div>
+            </>
           )}
           <div className="flex flex-col sm:flex-row gap-3 mt-4">
-            <div className="relative flex-1"><Search size={16} className="absolute left-3 top-3 text-[#9CA3AF]" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search characters…" className="w-full bg-white/5 border border-white/10 rounded-lg pl-9 pr-3 py-2.5" /></div>
+            <div className="relative flex-1"><Search size={16} className="absolute left-3 top-3 text-muted" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search characters…" className="w-full bg-white/5 border border-white/10 rounded-lg pl-9 pr-3 py-2.5" /></div>
             <select value={universe} onChange={(e) => setUniverse(e.target.value)} className="bg-white/5 border border-white/10 rounded-lg px-3 py-2.5"><option value="all">All universes</option>{[...new Set(allCharacters().map((c) => c.universe))].map((u) => <option key={u} value={u}>{universeName(u)}</option>)}</select>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
@@ -925,9 +943,9 @@ export default function RoomPage() {
               return <CharacterCard key={c.id} c={c} picked={draft.pickedCharacterIds.includes(c.id)} disabled={!isMyTurn || draft.paused || busy || unaffordable} onPick={() => pick(c.id)} />;
             })}
           </div>
-          {pool.length === 0 && <p className="text-[#9CA3AF] text-sm mt-4">No characters match that search.</p>}
+          {pool.length === 0 && <p className="text-muted text-sm mt-4">No characters match that search.</p>}
           <div className="glass rounded-2xl p-5 mt-6" style={{ borderColor: "rgba(139,92,246,0.45)" }}>
-            <h3 className="font-black flex items-center gap-2"><Users size={16} className="text-[#A78BFA]" /> Your team ({myPicks.length}/{room.teamSize}){room.mode === "budget" && draft && user ? <span className="text-sm text-[#9CA3AF] font-bold"> · Spent ${spentFor(draft, user.id)} / ${BUDGET_AMOUNT} · ${remainingBudgetFor(draft, user.id)} left</span> : ""}</h3>
+            <h3 className="font-black flex items-center gap-2"><Users size={16} className="text-accent" /> Your team ({myPicks.length}/{room.teamSize}){room.mode === "budget" && draft && user ? <span className="text-sm text-muted font-bold"> · Spent ${spentFor(draft, user.id)} / ${BUDGET_AMOUNT} · ${remainingBudgetFor(draft, user.id)} left</span> : ""}</h3>
             <TeamSlots ids={myPicks} size={room.teamSize} accent="purple" amounts={room.mode === "budget" ? (id) => allCharacters().find((x) => x.id === id)?.price ?? null : undefined} />
           </div>
         </div>
@@ -938,7 +956,7 @@ export default function RoomPage() {
         <div className="mt-6">
           <div className="relative overflow-hidden rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3 border border-[#C084FC]/60 bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#EC4899] shadow-[0_0_45px_rgba(168,85,247,0.45)]">
             <div>
-              <div className="font-black text-lg flex items-center gap-2"><Gavel size={20} className="text-[#FCD34D]" /> Lot {auction.index + 1}/{auction.pool.length} — {lotChar.name} is up for auction</div>
+              <div className="font-black text-lg flex items-center gap-2"><Gavel size={20} className="text-gold" /> Lot {auction.index + 1}/{auction.pool.length} — {lotChar.name} is up for auction</div>
               <p className="text-sm text-white/85">Highest bidder wins when the timer ends. A bid in the last 5s extends the lot by 5s. Money leaves the winner&apos;s balance only when the lot closes.</p>
             </div>
             <div className="flex items-center gap-2">
@@ -953,11 +971,11 @@ export default function RoomPage() {
                 {prefs.sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
               </button>
               <div className={`flex items-center gap-2 rounded-xl bg-[#09090F]/70 border px-4 py-2 ${auctionSecondsLeft <= 5 ? "border-[#FF4567]/70 animate-pulse" : "border-white/25"}`}>
-                <Timer size={18} className={auctionSecondsLeft <= 5 ? "text-[#FF4567]" : "text-[#F472B6]"} />
+                <Timer size={18} className={auctionSecondsLeft <= 5 ? "text-danger" : "text-blush"} />
                 <motion.span
                   animate={auctionSecondsLeft <= 5 ? { scale: [1, 1.18, 1] } : { scale: 1 }}
                   transition={auctionSecondsLeft <= 5 ? { repeat: Infinity, duration: 0.6 } : { duration: 0.2 }}
-                  className={`font-num font-bold text-3xl inline-block ${auctionSecondsLeft <= 5 ? "text-[#FF4567]" : "text-[#F472B6]"}`}
+                  className={`font-num font-bold text-3xl inline-block ${auctionSecondsLeft <= 5 ? "text-danger" : "text-blush"}`}
                 >
                   {Math.floor(auctionSecondsLeft / 60)}:{String(auctionSecondsLeft % 60).padStart(2, "0")}
                 </motion.span>
@@ -987,31 +1005,31 @@ export default function RoomPage() {
                 <div className="absolute inset-0" style={{ boxShadow: `inset 0 0 70px ${auraColor}66` }} />
               </div>
               <div className="flex-1 min-w-0 p-5 flex flex-col">
-                <div className="text-xs font-bold text-[#A78BFA] uppercase tracking-wide">{universeName(lotChar.universe)}{lotChar.form ? ` · ${lotChar.form}` : ""}</div>
+                <div className="text-xs font-bold text-accent uppercase tracking-wide">{universeName(lotChar.universe)}{lotChar.form ? ` · ${lotChar.form}` : ""}</div>
                 <h3 className="text-3xl sm:text-4xl font-black mt-1 leading-tight">{lotChar.name}</h3>
                 <div className="flex flex-wrap gap-2 mt-3">
-                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#8B5CF6]/20 border border-[#8B5CF6]/40 text-[#C4B5FD] px-2.5 py-1 text-sm font-bold"><Star size={13} /> Rating <b className="font-num text-white">{overallRating(lotChar.stats)}</b></span>
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#8B5CF6]/20 border border-[#8B5CF6]/40 text-lavender px-2.5 py-1 text-sm font-bold"><Star size={13} /> Rating <b className="font-num text-white">{overallRating(lotChar.stats)}</b></span>
                   <span className="inline-flex items-center gap-1.5 rounded-lg bg-green-400/15 border border-green-400/30 text-green-300 px-2.5 py-1 text-sm font-bold"><Coins size={13} /> Starting bid <b className="font-num text-white">${AUCTION_STARTING_BID}</b></span>
                 </div>
-                <p className="text-sm text-[#D1D5DB] mt-3">{lotChar.description}</p>
+                <p className="text-sm text-silver mt-3">{lotChar.description}</p>
                 <div className="space-y-2 mt-4">
                   <StatBar label="Attack" value={lotChar.stats.attack} color="#FF4567" icon={<Sword size={13} />} />
                   <StatBar label="Speed" value={lotChar.stats.speed} color="#38BDF8" icon={<Zap size={13} />} />
                   <StatBar label="Durability" value={lotChar.stats.durability} color="#00E89D" icon={<Shield size={13} />} />
                   <StatBar label="Abilities" value={lotChar.stats.abilities} color="#8B5CF6" icon={<Star size={13} />} />
                 </div>
-                <div className="flex flex-wrap gap-1.5 mt-4">{lotChar.abilities.slice(0, 3).map((a) => <span key={a} className="inline-flex items-center gap-1 text-[11px] bg-[#8B5CF6]/20 text-[#C4B5FD] rounded-full px-2.5 py-1">{abilityIcon(a)}{a}</span>)}</div>
+                <div className="flex flex-wrap gap-1.5 mt-4">{lotChar.abilities.slice(0, 3).map((a) => <span key={a} className="inline-flex items-center gap-1 text-xs bg-[#8B5CF6]/20 text-lavender rounded-full px-2.5 py-1">{abilityIcon(a)}{a}</span>)}</div>
               </div>
             </div>
             <div className="glass rounded-2xl p-5" style={{ background: "linear-gradient(#17172A,#17172A) padding-box, linear-gradient(135deg, rgba(139,92,246,.75), rgba(236,72,153,.25) 45%, rgba(56,189,248,.4)) border-box", border: "1px solid transparent", boxShadow: `0 0 55px ${auraColor}40` }}>
               <div className="flex items-baseline justify-between">
-                <h3 className="font-black tracking-wide flex items-center gap-2"><Coins size={18} className="text-[#A78BFA]" /> YOUR AUCTION BALANCE</h3>
+                <h3 className="font-black tracking-wide flex items-center gap-2"><Coins size={18} className="text-accent" /> YOUR AUCTION BALANCE</h3>
                 <span className="text-4xl font-bold gradient-text-pink"><AnimatedNumber value={myAuctionBalance} prefix="$" /></span>
               </div>
               <div className="grid grid-cols-3 gap-3 mt-4">
-                <div className="bg-white/5 rounded-xl p-3"><div className="text-xl font-black flex items-center gap-1.5"><Crown size={16} className="text-[#FCD34D] shrink-0" /><motion.span key={auction.highBid ? auction.highBid.amount : "none"} initial={{ scale: 1.35 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 300, damping: 15 }}>{auction.highBid ? `$${auction.highBid.amount}` : "—"}</motion.span></div><div className="text-xs text-[#9CA3AF] font-bold mt-1">Highest bid{auction.highBid ? ` · ${room.players.find((p) => p.id === auction.highBid!.playerId)?.name || "Player"}` : ""}</div></div>
-                <div className="bg-white/5 rounded-xl p-3"><div className="text-xl font-black flex items-center gap-1.5"><Coins size={16} className="text-green-400 shrink-0" />${auctionMin}</div><div className="text-xs text-[#9CA3AF] font-bold mt-1">Minimum bid</div></div>
-                <div className="bg-white/5 rounded-xl p-3"><div className="text-xl font-black flex items-center gap-1.5"><Users size={16} className="text-[#38BDF8] shrink-0" />{myAuctionWins.length}/{AUCTION_TEAM_SIZE}</div><div className="text-xs text-[#9CA3AF] font-bold mt-1">Your team</div></div>
+                <div className="bg-white/5 rounded-xl p-3"><div className="text-xl font-black flex items-center gap-1.5"><Crown size={16} className="text-gold shrink-0" /><motion.span key={auction.highBid ? auction.highBid.amount : "none"} initial={{ scale: 1.35 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 300, damping: 15 }}>{auction.highBid ? `$${auction.highBid.amount}` : "—"}</motion.span></div><div className="text-xs text-muted font-bold mt-1">Highest bid{auction.highBid ? ` · ${room.players.find((p) => p.id === auction.highBid!.playerId)?.name || "Player"}` : ""}</div></div>
+                <div className="bg-white/5 rounded-xl p-3"><div className="text-xl font-black flex items-center gap-1.5"><Coins size={16} className="text-green-400 shrink-0" />${auctionMin}</div><div className="text-xs text-muted font-bold mt-1">Minimum bid</div></div>
+                <div className="bg-white/5 rounded-xl p-3"><div className="text-xl font-black flex items-center gap-1.5"><Users size={16} className="text-secondary shrink-0" />{myAuctionWins.length}/{AUCTION_TEAM_SIZE}</div><div className="text-xs text-muted font-bold mt-1">Your team</div></div>
               </div>
               <div className="flex gap-2 mt-4">
                 <input type="number" min={auctionMin} max={myAuctionBalance} value={bidAmount} onChange={(e) => setBidAmount(e.target.value)} placeholder={`Min $${auctionMin}`} aria-label="Bid amount" className="flex-1 min-w-0 bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 font-num font-bold text-lg" />
@@ -1022,8 +1040,8 @@ export default function RoomPage() {
                 <button onClick={() => { playCue("click"); setBidAmount(String(auctionMin + 5)); }} className="text-xs font-bold bg-white/10 rounded-lg px-3 py-1.5">+ $5 (${auctionMin + 5})</button>
                 <button onClick={() => { playCue("click"); setBidAmount(String(auctionMin + 10)); }} className="text-xs font-bold bg-white/10 rounded-lg px-3 py-1.5">+ $10 (${auctionMin + 10})</button>
               </div>
-              {error && <p role="alert" className="text-sm text-[#FF4567] mt-3">{error}</p>}
-              {auction.highBid && auction.highBid.playerId === user?.id && <p className="text-sm text-[#00E89D] mt-3">You are winning this lot at ${auction.highBid.amount}.</p>}
+              {error && <p role="alert" className="text-sm text-danger mt-3">{error}</p>}
+              {auction.highBid && auction.highBid.playerId === user?.id && <p className="text-sm text-success mt-3">You are winning this lot at ${auction.highBid.amount}.</p>}
               <AnimatePresence>
                 {outbidNotice && (
                   <motion.p
@@ -1032,16 +1050,16 @@ export default function RoomPage() {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0 }}
                     role="alert"
-                    className="text-sm font-black text-[#FF4567] bg-[#FF4567]/10 border border-[#FF4567]/40 rounded-lg px-3 py-2 mt-3"
+                    className="text-sm font-black text-danger bg-[#FF4567]/10 border border-[#FF4567]/40 rounded-lg px-3 py-2 mt-3"
                   >
                     Outbid! {outbidNotice.by} bid ${outbidNotice.amount} — raise to stay in the lot.
                   </motion.p>
                 )}
               </AnimatePresence>
-              {myAuctionWins.length >= AUCTION_TEAM_SIZE && <p className="text-sm text-[#FCD34D] mt-3">Your team is full — you can&apos;t bid any more.</p>}
+              {myAuctionWins.length >= AUCTION_TEAM_SIZE && <p className="text-sm text-gold mt-3">Your team is full — you can&apos;t bid any more.</p>}
               <div className="mt-4">
-                <h4 className="text-xs font-black tracking-wide text-[#9CA3AF] flex items-center gap-1.5"><Radio size={13} className="text-[#EC4899]" /> LIVE BIDS</h4>
-                {auction.bids.length === 0 ? <p className="text-sm text-[#9CA3AF] mt-2">No bids yet — the opening bid is ${AUCTION_STARTING_BID}.</p> : (
+                <h4 className="text-xs font-black tracking-wide text-muted flex items-center gap-1.5"><Radio size={13} className="text-pink-deep" /> LIVE BIDS</h4>
+                {auction.bids.length === 0 ? <p className="text-sm text-muted mt-2">No bids yet — the opening bid is ${AUCTION_STARTING_BID}.</p> : (
                   <div className="space-y-1 mt-2 max-h-28 overflow-y-auto">
                     {[...auction.bids].reverse().slice(0, 6).map((b) => (
                       <div key={`${b.playerId}-${b.amount}-${b.at}`} className="text-sm flex justify-between"><span>{room.players.find((p) => p.id === b.playerId)?.name || "Player"}{b.playerId === user?.id ? " (you)" : ""}</span><b>${b.amount}</b></div>
@@ -1053,11 +1071,11 @@ export default function RoomPage() {
           </motion.div>
           <div className="grid md:grid-cols-2 gap-4 mt-4">
             <div className="glass rounded-2xl p-5" style={{ borderColor: "rgba(139,92,246,0.45)" }}>
-              <h3 className="font-black flex items-center gap-2"><Users size={16} className="text-[#A78BFA]" /> Your team ({myAuctionWins.length}/{AUCTION_TEAM_SIZE}) · ${auctionStartBalance - myAuctionBalance} spent</h3>
+              <h3 className="font-black flex items-center gap-2"><Users size={16} className="text-accent" /> Your team ({myAuctionWins.length}/{AUCTION_TEAM_SIZE}) · ${auctionStartBalance - myAuctionBalance} spent</h3>
               <TeamSlots ids={myAuctionWins} size={AUCTION_TEAM_SIZE} accent="purple" amounts={auctionAmountFor} />
             </div>
             <div className="glass rounded-2xl p-5" style={{ borderColor: "rgba(255,69,103,0.45)" }}>
-              <h3 className="font-black flex items-center gap-2"><Bot size={16} className="text-[#FF4567]" /> {auctionOpponent?.name || "Opponent"}&apos;s team ({auctionOpponent ? winsOf(auction, auctionOpponent.id).length : 0}/{AUCTION_TEAM_SIZE}) · ${auctionOpponent ? auctionStartBalance - balanceOf(auction, auctionOpponent.id) : 0} spent</h3>
+              <h3 className="font-black flex items-center gap-2"><Bot size={16} className="text-danger" /> {auctionOpponent?.name || "Opponent"}&apos;s team ({auctionOpponent ? winsOf(auction, auctionOpponent.id).length : 0}/{AUCTION_TEAM_SIZE}) · ${auctionOpponent ? auctionStartBalance - balanceOf(auction, auctionOpponent.id) : 0} spent</h3>
               <TeamSlots ids={auctionOpponent ? winsOf(auction, auctionOpponent.id) : []} size={AUCTION_TEAM_SIZE} accent="red" amounts={auctionAmountFor} />
             </div>
           </div>
@@ -1074,7 +1092,7 @@ export default function RoomPage() {
       {room.mode === "auction" && auction && auction.status === "done" && (
         <div className="mt-6">
           <h2 className="text-2xl font-black">Auction Complete — Team Power Analysis</h2>
-          <p className="text-sm text-[#9CA3AF] mt-1">{auction.history.filter((h) => h.winnerId).length} characters sold · {auction.unsold.length} unsold{auction.unsold.length ? ` (${auction.unsold.map((id) => allCharacters().find((c) => c.id === id)?.name || id).join(", ")})` : ""}</p>
+          <p className="text-sm text-muted mt-1">{auction.history.filter((h) => h.winnerId).length} characters sold · {auction.unsold.length} unsold{auction.unsold.length ? ` (${auction.unsold.map((id) => allCharacters().find((c) => c.id === id)?.name || id).join(", ")})` : ""}</p>
           <div className="grid md:grid-cols-2 gap-4 mt-4">
             {[room.players.slice(0, Math.ceil(room.players.length / 2)), room.players.slice(Math.ceil(room.players.length / 2))].map((group, gi) => {
               const s = teamStats(group.map((p) => p.id), auction.wins);
@@ -1097,7 +1115,7 @@ export default function RoomPage() {
           {error && <p className="text-sm text-red-400 mt-4">{error}</p>}
           {!battleReady && <p className="text-sm text-red-400 mt-4">Both teams need at least one character to battle.</p>}
           <button onClick={runBattle} disabled={busy || !battleReady} className="mt-6 gradient-bg glow rounded-xl px-8 py-3.5 font-black flex items-center gap-2 disabled:opacity-50"><Swords size={18} /> {busy ? "RECORDING BATTLE…" : "RUN BATTLE SIMULATION"}</button>
-          <p className="text-xs text-[#9CA3AF] mt-3">The simulator uses seeded rounds, speed edges, ability counters and synergy — the higher-rated team does not automatically win.{mode === "supabase" ? " The result is recorded in Supabase (create_battle → record_battle_rounds → complete_battle) and XP is awarded server-side, exactly once." : ""}</p>
+          <p className="text-xs text-muted mt-3">The simulator uses seeded rounds, speed edges, ability counters and synergy — the higher-rated team does not automatically win.{mode === "supabase" ? " The result is recorded in Supabase (create_battle → record_battle_rounds → complete_battle) and XP is awarded server-side, exactly once." : ""}</p>
         </div>
       )}
 
@@ -1125,7 +1143,7 @@ export default function RoomPage() {
           </div>
           {error && <p className="text-sm text-red-400 mt-4">{error}</p>}
           <button onClick={runBattle} disabled={busy || !battleReady} className="mt-6 gradient-bg glow rounded-xl px-8 py-3.5 font-black flex items-center gap-2 disabled:opacity-50"><Swords size={18} /> {busy ? "RECORDING BATTLE…" : "RUN BATTLE SIMULATION"}</button>
-          <p className="text-xs text-[#9CA3AF] mt-3">The simulator uses seeded rounds, speed edges, ability counters and synergy — the higher-rated team does not automatically win.{mode === "supabase" ? " The result is recorded in Supabase (create_battle → record_battle_rounds → complete_battle) and XP is awarded server-side, exactly once." : ""}</p>
+          <p className="text-xs text-muted mt-3">The simulator uses seeded rounds, speed edges, ability counters and synergy — the higher-rated team does not automatically win.{mode === "supabase" ? " The result is recorded in Supabase (create_battle → record_battle_rounds → complete_battle) and XP is awarded server-side, exactly once." : ""}</p>
         </div>
       )}
       {levelUp && <LevelUpModal level={levelUp.level} xp={levelUp.xp} onClose={() => { const id = levelUp.battleId; setLevelUp(null); router.push(`/battle/${id}`); }} />}

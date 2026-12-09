@@ -68,7 +68,7 @@ export default function AvatarUploader({ onChanged }: { onChanged?: () => void }
         <UserAvatar name={user.username} color={user.avatarColor} avatarUrl={preview || user.avatarUrl} size={64} rounded="rounded-2xl" />
         <div className="min-w-0 flex-1">
           <p className="font-bold">Profile photo</p>
-          <p className="text-xs text-[#9CA3AF]">Square-cropped to 256×256 · JPG, PNG, WebP or GIF · under 2 MB.</p>
+          <p className="text-xs text-muted">Square-cropped to 256×256 · JPG, PNG, WebP or GIF · under 2 MB.</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" onClick={() => inputRef.current?.click()} disabled={busy} className="glass rounded-lg px-4 py-2 text-sm font-bold flex items-center gap-1.5 disabled:opacity-50">
               <Camera size={15} /> {user.avatarUrl || preview ? "Replace photo" : "Upload photo"}
@@ -94,14 +94,14 @@ export default function AvatarUploader({ onChanged }: { onChanged?: () => void }
           <p className="text-sm font-bold">Preview — this is the square crop that will be saved</p>
           <div className="mt-3 flex items-center gap-4">
             <UserAvatar name={user.username} color={user.avatarColor} avatarUrl={preview} size={64} rounded="rounded-2xl" />
-            <span className="text-xs text-[#9CA3AF]">{file.name} · {(file.size / 1024).toFixed(0)} KB</span>
+            <span className="text-xs text-muted">{file.name} · {(file.size / 1024).toFixed(0)} KB</span>
           </div>
           {progress !== null && (
             <div className="mt-3">
               <div className="h-2 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Upload progress">
                 <div className="h-full rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#EC4899] transition-all" style={{ width: `${progress}%` }} />
               </div>
-              <p className="mt-1 text-xs text-[#9CA3AF]">Uploading… {progress}%</p>
+              <p className="mt-1 text-xs text-muted">Uploading… {progress}%</p>
             </div>
           )}
           <div className="mt-3 flex gap-2">

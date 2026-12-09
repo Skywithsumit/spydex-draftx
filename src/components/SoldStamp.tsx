@@ -29,12 +29,12 @@ export default function SoldStamp({ characterName, amount, winnerName, onClose }
           transition={{ type: "spring", stiffness: 380, damping: 17 }}
           className="pointer-events-auto relative rounded-2xl border-4 border-[#FF4567] bg-[#151522]/95 px-8 py-5 text-center shadow-[0_0_60px_rgba(255,69,103,0.45)]"
         >
-          <button type="button" onClick={onClose} aria-label="Dismiss" className="absolute right-2 top-2 rounded-full p-1 text-[#9CA3AF] hover:bg-white/10 hover:text-white">
+          <button type="button" onClick={onClose} aria-label="Dismiss" className="absolute right-2 top-2 rounded-full p-1 text-muted hover:bg-white/10 hover:text-white">
             <X size={16} />
           </button>
-          <p className="text-4xl font-black tracking-[0.2em] text-[#FF4567]">SOLD</p>
+          <p className="text-4xl font-black tracking-[0.2em] text-danger">SOLD</p>
           <p className="mt-1 text-sm font-bold text-white">{characterName} → {winnerName}</p>
-          <p className="mt-0.5 font-num text-lg font-bold text-[#9CA3AF]">${amount}</p>
+          <p className="mt-0.5 font-num text-lg font-bold text-muted">${amount}</p>
         </motion.div>
       </motion.div>
     </AnimatePresence>

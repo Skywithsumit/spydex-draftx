@@ -26,21 +26,26 @@ const LINKS = [
 export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, mode, signOut } = useAuth();
+  const { user, loading, mode, signOut } = useAuth();
   const [open, setOpen] = useState(false);
   const [signInOpen, setSignInOpen] = useState(false);
+  // Fixed (not sticky): sticky stops pinning when an ancestor creates a
+  // scroll container / containing block, which left the nav floating
+  // mid-page over the character grid (usability audit). Fixed always
+  // pins to the viewport top; AppChrome offsets page content by the
+  // header height (66px) so nothing hides underneath.
   return (
-    <header className="sticky top-0 z-50 glass-strong border-b border-[#8B5CF6]/30 shadow-[0_8px_30px_rgba(0,0,0,0.45)]">
+    <header className="fixed inset-x-0 top-0 z-50 glass-strong border-b border-[#8B5CF6]/30 shadow-[0_8px_30px_rgba(0,0,0,0.45)]">
       <div className="h-[2px] bg-gradient-to-r from-[#8B5CF6] via-[#E040FB] to-[#38BDF8] opacity-70" />
       <div className="mx-auto max-w-[1600px] px-4 md:px-8 h-16 flex items-center justify-between gap-4">
         <Logo />
         <span
           title={mode === "supabase" ? "Connected to Supabase — real accounts, realtime multiplayer" : "Local demo mode — accounts and rooms live only in this browser"}
-          className={`hidden 2xl:inline text-[10px] font-bold rounded-full px-2 py-0.5 ${mode === "supabase" ? "bg-green-400/15 text-green-300" : "bg-amber-400/15 text-amber-300"}`}
+          className={`hidden 2xl:inline text-caption font-bold rounded-full px-2 py-0.5 ${mode === "supabase" ? "bg-green-400/15 text-green-300" : "bg-amber-400/15 text-amber-300"}`}
         >
           {mode === "supabase" ? "● Live" : "Local demo"}
         </span>
-        <nav className="hidden xl:flex items-center gap-1 text-sm text-[#9CA3AF]" aria-label="Main">
+        <nav className="hidden xl:flex items-center gap-1 text-sm text-muted" aria-label="Main">
           {LINKS.map((l) => {
             const active = pathname === l.href || (l.href !== "/dashboard" && pathname.startsWith(l.href));
             return (
@@ -56,21 +61,27 @@ export default function Navbar() {
           })}
         </nav>
         <div className="hidden md:flex items-center gap-2">
-          {user ? (
+          {loading ? (
+            // Session still restoring: a neutral skeleton, NEVER the
+            // signed-out Log in / Sign up buttons — a signed-in user must
+            // not see login options flash before their name appears
+            // (Sumit 2026-12-09: after login, no login/signup option).
+            <span aria-hidden="true" className="h-9 w-24 animate-pulse rounded-lg bg-white/10" />
+          ) : user ? (
             <>
               <Link href="/dashboard" className="flex items-center gap-2 text-sm font-semibold">
                 <UserAvatar name={user.username} color={user.avatarColor} avatarUrl={user.avatarUrl} size={32} />
                 <span className="hidden min-[1400px]:inline">{user.username}</span>
-                {user.isGuest && <span className="text-[10px] font-black bg-amber-400/15 text-amber-300 rounded-full px-2 py-0.5">GUEST</span>}
+                {user.isGuest && <span className="text-caption font-black bg-amber-400/15 text-amber-300 rounded-full px-2 py-0.5">GUEST</span>}
               </Link>
-              {user.isGuest && <Link href="/login" className="px-3 py-2 text-sm font-bold text-[#A78BFA]">Log in</Link>}
+              {user.isGuest && <Link href="/login" className="px-3 py-2 text-sm font-bold text-accent">Log in to save progress</Link>}
               <Link href="/create" className="gradient-bg rounded-lg px-4 py-2 text-sm font-bold flex items-center gap-1.5 transition hover:-translate-y-0.5 hover:shadow-[0_8px_30px_rgba(224,64,251,0.45)]"><Swords size={16} /> Start Battle</Link>
               <Link href="/settings" className="p-2 rounded-lg hover:bg-white/10" title="Settings" aria-label="Settings"><Settings size={18} /></Link>
               <button onClick={async () => { await signOut(); router.push("/"); }} className="p-2 rounded-lg hover:bg-white/10" title="Log out"><LogOut size={18} /></button>
             </>
           ) : (
             <>
-              <button onClick={() => setSignInOpen(true)} className="px-4 py-2 text-sm font-semibold hover:text-white text-[#9CA3AF]">Log in</button>
+              <button onClick={() => setSignInOpen(true)} className="px-4 py-2 text-sm font-semibold hover:text-white text-muted">Log in</button>
               <Link href="/signup" className="gradient-bg sakura-glow rounded-lg px-4 py-2 text-sm font-bold">Sign up</Link>
               <Link href="/settings" className="p-2 rounded-lg hover:bg-white/10" title="Settings" aria-label="Settings"><Settings size={18} /></Link>
             </>
@@ -96,7 +107,7 @@ export default function Navbar() {
             className="xl:hidden overflow-hidden"
           >
             <div className="mx-4 mb-4 rounded-2xl glass p-2 border-t-2 border-t-[#EC4899]/60">
-              <div className="flex items-center gap-2 px-3 pt-2 pb-1 text-[10px] font-black tracking-[0.25em] text-[#F9A8D4]">
+              <div className="flex items-center gap-2 px-3 pt-2 pb-1 text-caption font-black tracking-[0.25em] text-pink">
                 <Flower2 size={13} /> SAKURA MENU
               </div>
               {LINKS.map((l, i) => (
@@ -106,7 +117,7 @@ export default function Navbar() {
                       <l.icon size={18} />
                     </span>
                     {l.label}
-                    <ChevronRight size={16} className="ml-auto text-[#9CA3AF]" />
+                    <ChevronRight size={16} className="ml-auto text-muted" />
                   </Link>
                 </motion.div>
               ))}
@@ -116,18 +127,22 @@ export default function Navbar() {
                     <Settings size={18} />
                   </span>
                   Settings
-                  <ChevronRight size={16} className="ml-auto text-[#9CA3AF]" />
+                  <ChevronRight size={16} className="ml-auto text-muted" />
                 </Link>
               </motion.div>
               <div className="border-t border-white/5 mt-1 pt-3 px-1 pb-1">
-                {user ? (
+                {loading ? (
+                  // Same rule as the desktop header: no Log in / Sign up
+                  // while the session is still restoring.
+                  <span aria-hidden="true" className="block h-11 animate-pulse rounded-xl bg-white/10" />
+                ) : user ? (
                   <>
                     <Link href="/dashboard" onClick={() => setOpen(false)} className="flex items-center gap-3 px-3 py-2 text-sm font-semibold">
                       <UserAvatar name={user.username} color={user.avatarColor} avatarUrl={user.avatarUrl} size={32} />
                       {user.username}
-                      {user.isGuest && <span className="text-[10px] font-black bg-amber-400/15 text-amber-300 rounded-full px-2 py-0.5">GUEST</span>}
+                      {user.isGuest && <span className="text-caption font-black bg-amber-400/15 text-amber-300 rounded-full px-2 py-0.5">GUEST</span>}
                     </Link>
-                    {user.isGuest && <Link href="/login" onClick={() => setOpen(false)} className="mt-1 block px-3 py-2 text-sm font-bold text-[#A78BFA]">Log in to save progress →</Link>}
+                    {user.isGuest && <Link href="/login" onClick={() => setOpen(false)} className="mt-1 block px-3 py-2 text-sm font-bold text-accent">Log in to save progress →</Link>}
                     <Link href="/create" onClick={() => setOpen(false)} className="mt-2 gradient-bg sakura-glow rounded-xl px-4 py-3 font-bold text-center flex items-center justify-center gap-2 text-sm"><Swords size={16} /> Start Battle</Link>
                   </>
                 ) : (

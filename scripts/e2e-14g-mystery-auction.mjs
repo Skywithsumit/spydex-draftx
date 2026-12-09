@@ -108,7 +108,10 @@ const browser = await chromium.launch({ executablePath: exe });
   check("lobby: host sees a 6-char room code", /^[A-Z0-9]{6}$/.test(code), code);
   check("lobby: Players (1/8) shows", await host.getByText("Players (1/8)").count() > 0);
   check("lobby: Game Settings shows Mystery Auction + hidden theme", await host.getByText("Hidden until the end").count() > 0);
-  check("lobby: empty slots wait for players", await host.getByText("Waiting for player...").count() === 7, `${await host.getByText("Waiting for player...").count()} empty slots`);
+  // Restyled lobby (QR task): the shared LobbyPlayers card shows real
+  // players only — no "Waiting for player..." filler rows — and a
+  // "Waiting for players…" pill until 2+ players are in.
+  check("lobby: Waiting-for-players pill shows with 1 player in", await host.getByText("Waiting for players…").count() > 0);
   await host.screenshot({ path: path.join(OUT, "02-ma-lobby-desktop.png"), fullPage: true });
   check("lobby: no horizontal overflow (desktop)", (await overflow(host)) === 0, `${await overflow(host)}px`);
 

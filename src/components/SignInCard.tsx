@@ -65,8 +65,14 @@ export default function SignInCard({ onClose, defaultEmailOpen = false, prominen
     clearGuestSession();
     window.dispatchEvent(new Event("sdx-session"));
     // Completing Play (login / sign-up) moves this tab into the main app.
+    // Land on the homepage (entered FullHome) with all options + PLAY —
+    // not the dashboard (Sumit 2026-12-09: after login, the home page
+    // must show everything). Close the modal too: it lives in the
+    // Navbar, which survives navigation, so without this it would stay
+    // open over the new page.
+    onClose?.();
     markEntered();
-    router.push("/dashboard");
+    router.push("/");
   };
 
   const oauth = async (provider: "google" | "apple") => {
@@ -146,9 +152,13 @@ export default function SignInCard({ onClose, defaultEmailOpen = false, prominen
     const res = await playAsGuest();
     setBusy(false);
     if (!res.ok) { setErr("Guest play is unavailable right now — please log in or try again."); return; }
-    // Completing Play as Guest moves this tab into the main app.
+    // Completing Play as Guest moves this tab into the main app — land
+    // on the homepage (entered FullHome), not the dashboard, and close
+    // the modal (it lives in the Navbar and would otherwise stay open
+    // over the new page).
+    onClose?.();
     markEntered();
-    router.push("/dashboard");
+    router.push("/");
   };
 
   return (
@@ -157,14 +167,14 @@ export default function SignInCard({ onClose, defaultEmailOpen = false, prominen
         <h2 className="gaming-title text-2xl">SIGN IN OR SIGN UP</h2>
         {onClose && <button onClick={onClose} aria-label="Close sign-in" className="shrink-0 rounded-lg bg-white/10 hover:bg-white/20 p-2 transition"><X size={18} /></button>}
       </div>
-      <p className="text-sm text-[#A5A5BC] mt-2">One account keeps your XP, levels and leaderboard in sync — on every device.</p>
+      <p className="text-sm text-muted mt-2">One account keeps your XP, levels and leaderboard in sync — on every device.</p>
       {mode === "local" && (
         <p className="text-xs text-amber-300 bg-amber-400/10 border border-amber-400/30 rounded-lg px-3 py-2 mt-4">
           Local demo mode — Google and Apple sign-in need Supabase. Email accounts live only in this browser; use a throwaway password.
         </p>
       )}
       <div className="space-y-3 mt-5">
-        <button type="button" onClick={() => void oauth("google")} disabled={busy || oauthBusy !== null} className="w-full flex items-center justify-center gap-3 rounded-xl bg-white text-[#111111] py-3 font-bold hover:bg-gray-100 transition disabled:opacity-60">
+        <button type="button" onClick={() => void oauth("google")} disabled={busy || oauthBusy !== null} className="w-full flex items-center justify-center gap-3 rounded-xl bg-white text-ink py-3 font-bold hover:bg-gray-100 transition disabled:opacity-60">
           <GoogleMark /> {oauthBusy === "google" ? "Redirecting to Google…" : "Continue with Google"}
         </button>
         <button type="button" onClick={() => void oauth("apple")} disabled={busy || oauthBusy !== null} className="w-full flex items-center justify-center gap-3 rounded-xl bg-black text-white border border-white/20 py-3 font-bold hover:bg-[#1A1A1A] transition disabled:opacity-60">
@@ -181,26 +191,26 @@ export default function SignInCard({ onClose, defaultEmailOpen = false, prominen
           )}
           <div><label className="text-sm font-bold">Email</label><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full mt-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2.5" placeholder="you@example.com" /></div>
           <div><label className="text-sm font-bold">Password</label><input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="w-full mt-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2.5" placeholder="Your password" /></div>
-          {showResend && <button type="button" onClick={resend} disabled={busy} className="w-full text-sm font-bold bg-[#EC4899]/15 border border-[#EC4899]/40 text-[#F9A8D4] rounded-lg py-2.5 disabled:opacity-50">Resend confirmation email</button>}
+          {showResend && <button type="button" onClick={resend} disabled={busy} className="w-full text-sm font-bold bg-[#EC4899]/15 border border-[#EC4899]/40 text-pink rounded-lg py-2.5 disabled:opacity-50">Resend confirmation email</button>}
           <button disabled={busy} className="w-full gradient-bg rounded-lg py-3 font-black disabled:opacity-50">{busy ? (authMode === "login" ? "LOGGING IN…" : "CREATING…") : (authMode === "login" ? "LOG IN" : "SIGN UP")}</button>
           {authMode === "login" ? (
             <div className="flex items-center justify-between text-sm">
-              <button type="button" onClick={reset} className="text-[#A78BFA] font-bold">Forgot password?</button>
-              <button type="button" onClick={() => { setAuthMode("signup"); setErr(""); setMsg(""); }} className="text-[#A78BFA] font-bold">No account? Sign up</button>
+              <button type="button" onClick={reset} className="text-accent font-bold">Forgot password?</button>
+              <button type="button" onClick={() => { setAuthMode("signup"); setErr(""); setMsg(""); }} className="text-accent font-bold">No account? Sign up</button>
             </div>
           ) : (
-            <p className="text-sm text-[#A5A5BC] text-center">Already have an account? <button type="button" onClick={() => { setAuthMode("login"); setErr(""); setMsg(""); }} className="text-[#A78BFA] font-bold">Log in</button></p>
+            <p className="text-sm text-muted text-center">Already have an account? <button type="button" onClick={() => { setAuthMode("login"); setErr(""); setMsg(""); }} className="text-accent font-bold">Log in</button></p>
           )}
         </form>
       )}
-      {err && <p role="alert" className="text-sm text-[#FF4567] mt-4">{err}</p>}
-      {msg && <p className="text-sm text-[#00E89D] mt-4">{msg}</p>}
+      {err && <p role="alert" className="text-sm text-danger mt-4">{err}</p>}
+      {msg && <p className="text-sm text-success mt-4">{msg}</p>}
       {prominentGuest ? (
         <button type="button" onClick={guest} disabled={busy} className="gradient-bg mt-5 flex w-full items-center justify-center gap-2 rounded-xl py-3.5 font-black disabled:opacity-50">Continue as Guest</button>
       ) : (
-        <button type="button" onClick={guest} disabled={busy} className="block mx-auto mt-5 text-sm font-black tracking-wide underline underline-offset-4 decoration-2 text-[#A78BFA] hover:text-white transition disabled:opacity-50">KEEP PLAYING AS A GUEST</button>
+        <button type="button" onClick={guest} disabled={busy} className="block mx-auto mt-5 text-sm font-black tracking-wide underline underline-offset-4 decoration-2 text-accent hover:text-white transition disabled:opacity-50">KEEP PLAYING AS A GUEST</button>
       )}
-      <p className="text-xs text-[#A5A5BC] text-center mt-4">By continuing you agree to the <Link href="/terms" className="underline text-[#C4B5FD]">Terms</Link> and <Link href="/privacy" className="underline text-[#C4B5FD]">Privacy Policy</Link>.</p>
+      <p className="text-xs text-muted text-center mt-4">By continuing you agree to the <Link href="/terms" className="underline text-lavender">Terms</Link> and <Link href="/privacy" className="underline text-lavender">Privacy Policy</Link>.</p>
     </div>
   );
 }

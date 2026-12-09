@@ -12,13 +12,16 @@
 //    opens the modal (Google / Email / Continue as Guest); (d) dismiss
 //    via Escape, X and backdrop each returns to the clean landing;
 //    (e) menu Log in opens the modal; (f) menu PLAY (signed-out) opens
-//    the modal; (c) Continue as Guest enters the app -> /dashboard;
-//    entered / shows the full homepage (gating intact).
-//  Part 2 (signed-in, same context, fresh tab): (g) no modal on load and
-//    PLAY NOW enters directly -> /dashboard, no modal.
+//    the modal; (c) Continue as Guest enters the app -> the homepage
+//    (entered FullHome); entered / shows the full homepage (gating intact).
+//  Part 2 (signed-in guest, same context, fresh tab): (g) no modal on
+//    load and PLAY NOW enters directly -> the homepage (entered FullHome),
+//    no modal; (h) the landing menu + header show NO Log in / Sign up /
+//    Continue as Guest after login — only the guest identity + the
+//    "Log in to save progress" upgrade path.
 //  Part 3 (mobile 390): clean landing on load, PLAY NOW opens the modal,
 //    X dismiss, menu Log in / PLAY open the modal, backdrop dismiss,
-//    guest entry -> /dashboard, entered home.
+//    guest entry -> the homepage (entered FullHome).
 //  Part 4 (video): records the desktop clean-landing -> PLAY NOW ->
 //    modal -> Escape -> menu Log in -> modal -> guest-entry flow to
 //    login-on-play.webm (+ .mp4 when ffmpeg exists).
@@ -137,15 +140,16 @@ const browser = await chromium.launch({ executablePath: exe });
   check("menu: PLAY opens the auth modal (signed-out)", true);
   check("menu: Escape dismisses the modal after PLAY", await dismissModalEscape(page, dialog));
 
-  // (c) Continue as Guest enters the app -> /dashboard.
+  // (c) Continue as Guest enters the app -> the homepage (entered FullHome).
   await openModalViaPlayNow(page, dialog);
   await page.getByRole("button", { name: "Continue as Guest", exact: true }).click();
-  try { await page.waitForURL("**/dashboard", { timeout: 10000 }); check("guest: Continue as Guest -> /dashboard", true); }
-  catch { check("guest: Continue as Guest -> /dashboard", false, `landed on ${page.url()}`); }
+  await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
+  check("guest: Continue as Guest -> homepage (entered FullHome)", page.url() === BASE + "/");
+  check("guest: modal closed after entry", (await dialog.count()) === 0);
   await page.waitForTimeout(800);
-  check("guest: dashboard shows full Navbar", (await page.locator("header").count()) === 1);
+  check("guest: homepage shows full Navbar", (await page.locator("header").count()) === 1);
   check("guest: entered flag set in sessionStorage", (await page.evaluate(() => sessionStorage.getItem("sdx-entered"))) === "1");
-  await page.screenshot({ path: path.join(OUT, "03-dashboard-after-guest.png") });
+  await page.screenshot({ path: path.join(OUT, "03-homepage-after-guest.png") });
 
   // Entered "/": full homepage (gating intact), no modal.
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
@@ -163,11 +167,24 @@ const browser = await chromium.launch({ executablePath: exe });
   const dialog2 = page2.getByRole("dialog", { name: "Sign in or sign up" });
   check("signed-in: landing shows in a fresh tab (no navbar)", (await page2.locator("header").count()) === 0);
   check("signed-in: NO auth modal on load in a fresh tab", (await dialog2.count()) === 0);
+  // (h) Landing menu for a signed-in guest: ACCOUNT shows the guest
+  // identity + the upgrade path only — no bare Log in / Continue as Guest.
+  await openMenu(page2);
+  const panel2 = page2.getByTestId("landing-menu-panel");
+  check("signed-in menu: upgrade path present (Log in to save progress)", (await panel2.getByTestId("menu-login").innerText()).includes("Log in to save progress"));
+  check("signed-in menu: no bare Log in option", (await panel2.getByRole("button", { name: "Log in", exact: true }).count()) === 0);
+  check("signed-in menu: no Continue as Guest option", (await panel2.getByTestId("menu-guest").count()) === 0);
+  check("signed-in menu: GUEST badge shown in ACCOUNT", (await panel2.getByText("GUEST").count()) >= 1);
+  await page2.keyboard.press("Escape"); // the menu closes on Escape
+  await page2.waitForTimeout(400);
   await page2.screenshot({ path: path.join(OUT, "05-signed-in-landing.png") });
   await page2.getByRole("button", { name: "PLAY NOW", exact: true }).click();
-  try { await page2.waitForURL("**/dashboard", { timeout: 10000 }); check("signed-in: PLAY NOW goes straight to /dashboard (no modal)", true); }
-  catch { check("signed-in: PLAY NOW goes straight to /dashboard (no modal)", false, `landed on ${page2.url()}`); }
+  await page2.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
+  check("signed-in: PLAY NOW goes straight to the homepage (no modal)", page2.url() === BASE + "/");
   check("signed-in: no modal appeared during PLAY NOW", (await dialog2.count()) === 0);
+  check("signed-in: header shows the GUEST badge", (await page2.getByText("GUEST").count()) >= 1);
+  check("signed-in: header has no Log in / Sign up after login", (await page2.locator("header").getByRole("button", { name: "Log in", exact: true }).count()) === 0 && (await page2.locator('header a[href="/signup"]').count()) === 0);
+  check("signed-in: footer shows the upgrade path, no Sign up", (await page2.locator("footer").getByText("Log in to save progress").count()) === 1 && (await page2.locator('footer a[href="/signup"]').count()) === 0);
   await ctx.close();
 }
 
@@ -208,13 +225,13 @@ const browser = await chromium.launch({ executablePath: exe });
   check("mobile menu: PLAY opens the auth modal (signed-out)", true);
   check("mobile modal: backdrop dismisses it", await dismissModalBackdrop(page, dialog));
 
-  // Guest entry -> /dashboard, then entered home.
+  // Guest entry -> the homepage (entered FullHome), then entered home.
   await openModalViaPlayNow(page, dialog);
   await page.getByRole("button", { name: "Continue as Guest", exact: true }).click();
-  try { await page.waitForURL("**/dashboard", { timeout: 10000 }); check("mobile guest: Continue as Guest -> /dashboard", true); }
-  catch { check("mobile guest: Continue as Guest -> /dashboard", false, `landed on ${page.url()}`); }
+  await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
+  check("mobile guest: Continue as Guest -> homepage (entered FullHome)", page.url() === BASE + "/");
   await page.waitForTimeout(600);
-  check("mobile: dashboard shows full Navbar", (await page.locator("header").count()) === 1);
+  check("mobile: homepage shows full Navbar", (await page.locator("header").count()) === 1);
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
   check("mobile entered: / shows full homepage", true);
@@ -251,8 +268,8 @@ const browser = await chromium.launch({ executablePath: exe });
   await openModalViaPlayNow(page, dialog);
   await page.waitForTimeout(500);
   await page.getByRole("button", { name: "Continue as Guest", exact: true }).click();
-  try { await page.waitForURL("**/dashboard", { timeout: 10000 }); check("video: guest entry -> /dashboard", true); }
-  catch { check("video: guest entry -> /dashboard", false, `landed on ${page.url()}`); }
+  await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
+  check("video: guest entry -> homepage (entered FullHome)", page.url() === BASE + "/");
   await page.waitForTimeout(800);
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });

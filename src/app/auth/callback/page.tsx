@@ -3,6 +3,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { getSupabase } from "@/lib/supabase";
+import { markEntered } from "@/lib/entered";
 
 /** OAuth return page: Supabase redirects here after Google / Apple sign-in.
  *
@@ -33,7 +34,10 @@ function CallbackInner() {
       if (done) return;
       done = true;
       window.dispatchEvent(new Event("sdx-session"));
-      router.push("/dashboard");
+      // OAuth sign-in lands on the homepage (entered FullHome) with all
+      // options + PLAY — not the dashboard (Sumit 2026-12-09).
+      markEntered();
+      router.push("/");
     };
     // Triggers the automatic code exchange (if a code is in the URL) and
     // returns the session once it is established.
@@ -50,15 +54,15 @@ function CallbackInner() {
   return (
     <div className="mx-auto max-w-md px-4 py-20 text-center">
       <h1 className="gaming-title text-2xl">Signing you in…</h1>
-      <p className="text-sm text-[#A5A5BC] mt-3">{msg}</p>
-      <Link href="/login" className="inline-block mt-6 text-sm font-bold text-[#A78BFA]">Back to login →</Link>
+      <p className="text-sm text-muted mt-3">{msg}</p>
+      <Link href="/login" className="inline-block mt-6 text-sm font-bold text-accent">Back to login →</Link>
     </div>
   );
 }
 
 export default function AuthCallbackPage() {
   return (
-    <Suspense fallback={<div className="mx-auto max-w-md px-4 py-20 text-center"><p className="text-sm text-[#A5A5BC]">Signing you in…</p></div>}>
+    <Suspense fallback={<div className="mx-auto max-w-md px-4 py-20 text-center"><p className="text-sm text-muted">Signing you in…</p></div>}>
       <CallbackInner />
     </Suspense>
   );

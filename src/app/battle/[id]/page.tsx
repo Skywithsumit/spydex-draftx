@@ -38,7 +38,7 @@ function TeamCol({ title, ids, winner, from, quality }: { title: string; ids: st
       transition={{ type: "spring", stiffness: 160, damping: 20 }}
       className={`glass rounded-2xl p-5 flex-1 ${winner ? "border-[#F59E0B]/60" : ""}`}
     >
-      <h3 className="font-black flex items-center gap-2">{title} {winner && <Crown size={18} className="text-[#F59E0B]" />}</h3>
+      <h3 className="font-black flex items-center gap-2">{title} {winner && <Crown size={18} className="text-amber" />}</h3>
       <div className="space-y-3 mt-4">{ids.map((id, i) => { const c = allCharacters().find((x) => x.id === id); if (!c) return null; const aura = rarityOf(overallRating(c.stats)).color; return (
         <motion.div
           key={id}
@@ -50,7 +50,7 @@ function TeamCol({ title, ids, winner, from, quality }: { title: string; ids: st
           <span className="rounded-full shrink-0" style={{ boxShadow: `0 0 14px ${aura}55, 0 0 0 2px ${aura}44` }}>
             <Avatar name={c.name} color={aura} size={44} image={c.image} />
           </span>
-          <div className="min-w-0"><div className="font-bold text-sm truncate">{c.name}</div><div className="text-xs text-[#A5A5BC]">{c.form}</div></div>
+          <div className="min-w-0"><div className="font-bold text-sm truncate">{c.name}</div><div className="text-xs text-muted">{c.form}</div></div>
           <span className="ml-auto font-num font-bold text-lg gradient-text">{overallRating(c.stats)}</span>
         </motion.div>
       ); })}</div>
@@ -157,8 +157,8 @@ export default function BattlePage() {
     setPhase(reduce ? "rounds" : "intro");
   };
 
-  if (mode === "supabase" && !sbLoaded) return <p className="text-center py-20 text-[#9CA3AF]">Loading battle from Supabase…</p>;
-  if (!battle) return <div className="mx-auto max-w-3xl px-4 py-20 text-center"><h1 className="text-2xl font-black">Battle not found</h1><Link href="/history" className="text-[#A78BFA] font-bold">View history →</Link></div>;
+  if (mode === "supabase" && !sbLoaded) return <p className="text-center py-20 text-muted">Loading battle from Supabase…</p>;
+  if (!battle) return <div className="mx-auto max-w-3xl px-4 py-20 text-center"><h1 className="text-2xl font-black">Battle not found</h1><Link href="/history" className="text-accent font-bold">View history →</Link></div>;
 
   const winnerName = battle.winner === "A" ? battle.teamA.name : battle.teamB.name;
   // In Supabase mode mvp is a character id (battle_results.mvp_character_id);
@@ -196,7 +196,7 @@ export default function BattlePage() {
       </AnimatePresence>
 
       <div className="text-center">
-        <span className="text-xs font-black tracking-[0.25em] text-[#A78BFA]">BATTLE ARENA · SEED {battle.seed.slice(0, 18)}</span>
+        <span className="text-xs font-black tracking-[0.25em] text-accent">BATTLE ARENA · SEED {battle.seed.slice(0, 18)}</span>
         {/* VS clash intro: the two names slam in from the sides, VS bursts in the middle. */}
         <motion.h1
           initial={reduce ? { opacity: 1 } : { scale: 0.8, opacity: 0 }}
@@ -215,7 +215,7 @@ export default function BattlePage() {
           </motion.span>{" "}
           <motion.span initial={reduce ? undefined : { x: 40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 0.05 }} className="inline-block">{battle.teamB.name}</motion.span>
         </motion.h1>
-        <p className="text-[#9CA3AF] mt-2 text-sm flex items-center justify-center gap-2"><Swords size={16} /> {battle.mode} · {new Date(battle.createdAt).toLocaleString()}</p>
+        <p className="text-muted mt-2 text-sm flex items-center justify-center gap-2"><Swords size={16} /> {battle.mode} · {new Date(battle.createdAt).toLocaleString()}</p>
       </div>
 
       <BattleControls
@@ -245,21 +245,21 @@ export default function BattlePage() {
         >
           <span className="text-3xl font-black gradient-text">VS</span>
           <span className="font-num font-bold text-xl"><AnimatedNumber value={cum.a} /> – <AnimatedNumber value={cum.b} /></span>
-          <span className="text-[11px] font-bold text-[#9CA3AF]">FINAL {battle.aPoints} – {battle.bPoints}</span>
+          <span className="text-xs font-bold text-muted">FINAL {battle.aPoints} – {battle.bPoints}</span>
         </motion.div>
         <TeamCol title={`Team B — ${battle.teamB.name}`} ids={battle.teamB.characterIds} winner={done && battle.winner === "B"} from="right" quality={quality} />
       </div>
       <div className="flex items-baseline justify-between mt-10">
         <h2 className="text-xl font-black">Battle Rounds</h2>
         {!done ? (
-          <button type="button" onClick={skipAnimation} className="text-sm font-bold text-[#A78BFA] hover:text-white flex items-center gap-1.5">
+          <button type="button" onClick={skipAnimation} className="text-sm font-bold text-accent hover:text-white flex items-center gap-1.5">
             <FastForward size={15} /> Skip to result
           </button>
         ) : (
-          <span className="text-sm font-bold text-[#9CA3AF]">Round {battle.rounds.length} of {battle.rounds.length} — complete</span>
+          <span className="text-sm font-bold text-muted">Round {battle.rounds.length} of {battle.rounds.length} — complete</span>
         )}
       </div>
-      <p className="text-xs text-[#9CA3AF] mt-1">{!done ? `Revealing round ${Math.min(revealed + 1, battle.rounds.length)} of ${battle.rounds.length}…` : "All rounds revealed."}</p>
+      <p className="text-xs text-muted mt-1">{!done ? `Revealing round ${Math.min(revealed + 1, battle.rounds.length)} of ${battle.rounds.length}…` : "All rounds revealed."}</p>
       <div className="space-y-3 mt-4">
         <AnimatePresence initial={false}>
           {battle.rounds.slice(0, revealed).map((r) => {
@@ -285,7 +285,7 @@ export default function BattlePage() {
             );
           })}
         </AnimatePresence>
-        {!done && <p className="text-[#9CA3AF] text-sm pulse-glow">Simulating rounds…</p>}
+        {!done && <p className="text-muted text-sm pulse-glow">Simulating rounds…</p>}
       </div>
       {done && (
         <motion.div
@@ -301,7 +301,7 @@ export default function BattlePage() {
             <motion.span
               key={i}
               aria-hidden
-              className="absolute top-2 text-[#FCD34D]"
+              className="absolute top-2 text-gold"
               style={{ left: `${left}%` }}
               initial={{ y: 0, opacity: 0, rotate: 0 }}
               animate={{ y: [0, -14, 0], opacity: [0, 1, 0.4], rotate: 180 }}
@@ -315,10 +315,10 @@ export default function BattlePage() {
             animate={{ rotate: 0, scale: 1 }}
             transition={{ type: "spring", stiffness: 220, damping: 11, delay: 0.1 }}
           >
-            <Trophy className="mx-auto text-[#F59E0B]" size={40} />
+            <Trophy className="mx-auto text-amber" size={40} />
           </motion.div>
           <h2 className="text-3xl font-black mt-3">Team {battle.winner} Wins — {winnerName}</h2>
-          {viewerLost && <p className="text-sm font-bold text-[#FF6B81] mt-1">Your team fell this time — rematch and take it back.</p>}
+          {viewerLost && <p className="text-sm font-bold text-coral mt-1">Your team fell this time — rematch and take it back.</p>}
           {/* Winning team portraits, popping in with their rarity aura. */}
           <div className="flex flex-wrap justify-center gap-4 mt-5">
             {(battle.winner === "A" ? teamAChars : teamBChars).map((c, i) => {
@@ -339,12 +339,12 @@ export default function BattlePage() {
               );
             })}
           </div>
-          <p className="text-[#9CA3AF] mt-4 text-sm">MVP: <b className="text-white">{mvpName}</b> · Final score {battle.aPoints}–{battle.bPoints}</p>
-          <p className="text-sm text-[#9CA3AF] mt-2">
+          <p className="text-muted mt-4 text-sm">MVP: <b className="text-white">{mvpName}</b> · Final score {battle.aPoints}–{battle.bPoints}</p>
+          <p className="text-sm text-muted mt-2">
             Team power {aPower} – {bPower} · Synergy {aSyn}/10 – {bSyn}/10 · Rounds {battle.aPoints}–{battle.bPoints}
           </p>
-          <p className="text-sm text-[#9CA3AF] mt-3 max-w-2xl mx-auto">{battle.explanation}</p>
-          <p className="text-xs text-[#9CA3AF] mt-3">Fictional simulation for fun — cross-universe battles are not objective canonical outcomes.</p>
+          <p className="text-sm text-muted mt-3 max-w-2xl mx-auto">{battle.explanation}</p>
+          <p className="text-xs text-muted mt-3">Fictional simulation for fun — cross-universe battles are not objective canonical outcomes.</p>
           <div className="flex flex-wrap justify-center gap-3 mt-6">
             <Link href={`/results/${battle.id}`} className="gradient-bg rounded-lg px-6 py-3 font-black">VIEW RESULTS & VOTE</Link>
             <Link href="/create" className="glass rounded-lg px-6 py-3 font-bold">Rematch — New Room</Link>

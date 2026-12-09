@@ -66,7 +66,7 @@ function RankEmblem({ rank, active, earned, size = 56 }: { rank: RankDef; active
         <path d="M32 2 L58 10 V36 C58 54 46 66 32 70 C18 66 6 54 6 36 V10 Z" fill={`url(#eclipse-rank-${rank.id})`} stroke="rgba(255,255,255,.35)" strokeWidth="1.5" />
         <path d="M32 8 L52 14 V36 C52 50 44 60 32 64 C20 60 12 50 12 36 V14 Z" fill="none" stroke="rgba(0,0,0,.35)" strokeWidth="1" />
       </svg>
-      <span className="absolute inset-0 flex items-center justify-center pb-1 text-[#080612]"><Icon size={Math.round(size * 0.42)} strokeWidth={2.4} /></span>
+      <span className="absolute inset-0 flex items-center justify-center pb-1 text-ink"><Icon size={Math.round(size * 0.42)} strokeWidth={2.4} /></span>
       {active && <span className="eclipse-rank-glow absolute inset-0 rounded-full" aria-hidden="true" />}
     </div>
   );
@@ -92,7 +92,7 @@ function AchievementBadge({ icon, earned, tone }: { icon: string; earned: boolea
         </defs>
         <path d="M32 2 L58 10 V36 C58 54 46 66 32 70 C18 66 6 54 6 36 V10 Z" fill={`url(#eclipse-ach-${tone})`} stroke="rgba(255,255,255,.3)" strokeWidth="1.5" />
       </svg>
-      <span className="absolute inset-0 flex items-center justify-center pb-0.5 text-[#080612]"><Icon size={18} strokeWidth={2.4} /></span>
+      <span className="absolute inset-0 flex items-center justify-center pb-0.5 text-ink"><Icon size={18} strokeWidth={2.4} /></span>
     </div>
   );
 }
@@ -218,8 +218,8 @@ export default function DashboardPage() {
     return allCharacters().find((c) => c.id === oppIds[0]);
   };
 
-  if (loading) return <p className="text-center py-20 text-[#B8B0CC]">Loading…</p>;
-  if (!user) return <p className="text-center py-20 text-[#B8B0CC]">Redirecting to login…</p>;
+  if (loading) return <p className="text-center py-20 text-eclipse-muted">Loading…</p>;
+  if (!user) return <p className="text-center py-20 text-eclipse-muted">Redirecting to login…</p>;
 
   const statCards = [
     { label: "Total Battles", value: stats.battles, icon: Swords, tint: "#B04CFF", bg: "linear-gradient(135deg, rgba(147,51,234,.38), rgba(8,6,18,.94) 62%)", motif: "torii" },
@@ -230,7 +230,7 @@ export default function DashboardPage() {
   ] as const;
 
   return (
-    <div className="relative bg-[#080612] text-[#F8F7FF] overflow-x-clip">
+    <div className="relative bg-[#080612] text-text overflow-x-clip">
       {/* Eclipse field glows (translucent — the falling petals from
           SakuraRain stay visible through them). */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[520px] overflow-hidden">
@@ -253,11 +253,11 @@ export default function DashboardPage() {
             <UserAvatar name={user.username} color={user.avatarColor} avatarUrl={user.avatarUrl} size={72} rounded="rounded-2xl" className="ring-2 ring-white/25 shadow-[0_0_24px_rgba(176,76,255,0.5)]" />
             <div className="min-w-0">
               <h1 className="text-3xl md:text-4xl font-black leading-tight">Welcome back, <span className="bg-gradient-to-r from-[#B04CFF] to-[#60A5FA] bg-clip-text text-transparent">{user.username}</span></h1>
-              <p className="text-[#B8B0CC] text-sm mt-1">Member since {new Date(user.createdAt).toLocaleDateString()}{mode === "supabase" ? " · Supabase account" : ""}</p>
+              <p className="text-eclipse-muted text-sm mt-1">Member since {new Date(user.createdAt).toLocaleDateString()}{mode === "supabase" ? " · Supabase account" : ""}</p>
               {user.isGuest ? (
                 <p className="text-xs font-bold text-amber-300 mt-2">{mode === "supabase" ? "Guest player — progress lives under a temporary anonymous account." : "Guest player — progress stays in this browser only."}</p>
               ) : sbStatsLoading ? (
-                <p className="text-xs text-[#B8B0CC] mt-2">Loading your XP…</p>
+                <p className="text-xs text-eclipse-muted mt-2">Loading your XP…</p>
               ) : lvl ? (
                 <div className="mt-2 max-w-sm"><XpProgress xp={stats.xp} /></div>
               ) : null}
@@ -272,10 +272,9 @@ export default function DashboardPage() {
         {/* ---------- Guest notification ---------- */}
         {user.isGuest && (
           <div className="mt-4 rounded-2xl border border-[#E8C477]/40 bg-[#E8C477]/10 p-4 flex flex-wrap items-center gap-3">
-            <Info size={18} className="text-[#E8C477] shrink-0" />
-            <p className="text-sm flex-1 min-w-52"><b className="text-amber-300">Playing as Guest.</b> <span className="text-[#D1D5DB]">{mode === "supabase" ? "Your battles are saved under a temporary guest account — no saved XP, no levels, no leaderboard." : "Your battles stay in this browser only — no saved XP, no levels, no leaderboard."}</span></p>
+            <Info size={18} className="text-gold-soft shrink-0" />
+            <p className="text-sm flex-1 min-w-52"><b className="text-amber-300">Playing as Guest.</b> <span className="text-silver">{mode === "supabase" ? "Your battles are saved under a temporary guest account — no saved XP, no levels, no leaderboard." : "Your battles stay in this browser only — no saved XP, no levels, no leaderboard."}</span></p>
             <Link href="/login" className="rounded-lg bg-gradient-to-r from-[#9333EA] to-[#B04CFF] px-4 py-2 text-sm font-bold shadow-[0_0_18px_rgba(147,51,234,0.5)]">Log in to save progress</Link>
-            <Link href="/signup" className="rounded-lg bg-white/5 border border-[#E8C477]/40 px-4 py-2 text-sm font-bold">Sign up free</Link>
           </div>
         )}
 
@@ -297,7 +296,7 @@ export default function DashboardPage() {
               {sbStatsLoading
                 ? <div className="mt-2 h-8 w-16 animate-pulse rounded bg-white/10" aria-label={`Loading ${s.label}`} />
                 : <div className="text-3xl font-black mt-2 font-num"><AnimatedNumber value={s.value} />{"suffix" in s ? s.suffix : ""}</div>}
-              <div className="text-xs text-[#B8B0CC] mt-1">{s.label}</div>
+              <div className="text-xs text-eclipse-muted mt-1">{s.label}</div>
             </div>
           ))}
         </div>
@@ -310,25 +309,25 @@ export default function DashboardPage() {
             <div className="absolute inset-0 bg-gradient-to-t from-[#080612]/95 via-[#080612]/55 to-[#080612]/25" />
             <div className="relative p-5 flex flex-col h-full">
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F472B6]/20 border border-[#F472B6]/50 px-3 py-1 text-[11px] font-black tracking-widest text-[#F9A8D4]"><Sparkles size={12} /> SEASONAL EVENT</span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-black/50 border border-white/15 px-2.5 py-1 text-[11px] font-bold text-white"><Clock size={12} /> New deck in {midnightIn}</span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F472B6]/20 border border-[#F472B6]/50 px-3 py-1 text-xs font-black tracking-widest text-pink"><Sparkles size={12} /> SEASONAL EVENT</span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-black/50 border border-white/15 px-2.5 py-1 text-xs font-bold text-white"><Clock size={12} /> New deck in {midnightIn}</span>
               </div>
-              <h2 className="font-cinematic text-3xl md:text-4xl font-bold leading-tight mt-4">Sakura Eclipse<br /><span className="italic text-[#F472B6]">Draft Festival</span></h2>
-              <p className="text-sm text-[#E5E0F2] mt-2 max-w-md">Daily Draft Season 1 — a new seeded deck every day. Today is <b className="text-white">Day #{daily.dayNumber}</b>, featuring the <b className="text-white">{universeName(daily.universe.id)}</b> universe. Win <b className="text-white">+100 XP</b>, loss <b className="text-white">+25 XP</b>.</p>
+              <h2 className="font-cinematic text-3xl md:text-4xl font-bold leading-tight mt-4">Sakura Eclipse<br /><span className="italic text-blush">Draft Festival</span></h2>
+              <p className="text-sm text-lilac mt-2 max-w-md">Daily Draft Season 1 — a new seeded deck every day. Today is <b className="text-white">Day #{daily.dayNumber}</b>, featuring the <b className="text-white">{universeName(daily.universe.id)}</b> universe. Win <b className="text-white">+100 XP</b>, loss <b className="text-white">+25 XP</b>.</p>
               <div className="flex flex-wrap gap-2 mt-4">
                 <Link href="/daily" className="rounded-xl bg-gradient-to-r from-[#9333EA] to-[#B04CFF] px-4 py-2.5 text-sm font-bold flex items-center gap-1.5 shadow-[0_0_20px_rgba(147,51,234,0.5)] transition hover:-translate-y-0.5"><Gift size={15} /> Join Event</Link>
-                <button onClick={() => setShowRewards((v) => !v)} aria-expanded={showRewards} className="rounded-xl bg-white/5 border border-[#E8C477]/50 px-4 py-2.5 text-sm font-bold flex items-center gap-1.5 backdrop-blur transition hover:bg-white/10"><Crown size={15} className="text-[#E8C477]" /> Event Rewards</button>
+                <button onClick={() => setShowRewards((v) => !v)} aria-expanded={showRewards} className="rounded-xl bg-white/5 border border-[#E8C477]/50 px-4 py-2.5 text-sm font-bold flex items-center gap-1.5 backdrop-blur transition hover:bg-white/10"><Crown size={15} className="text-gold-soft" /> Event Rewards</button>
               </div>
               {showRewards && (
                 <div className="mt-3 rounded-xl bg-black/55 border border-[#E8C477]/30 p-3 text-sm space-y-1 backdrop-blur">
-                  <p className="font-bold text-[#E8C477]">Season 1 — real rewards, nothing invented</p>
-                  <p className="text-[#D1D5DB]">Daily Draft win <b className="text-white">+100 XP</b> · loss <b className="text-white">+25 XP</b> · one try per day · season started 2026-10-09.</p>
-                  <p className="text-[#D1D5DB]">There are no exclusive cards or frames to unlock — the reward is XP and the daily leaderboard.</p>
-                  <Link href="/daily" className="inline-block text-[#A78BFA] font-bold">Today&apos;s leaderboard →</Link>
+                  <p className="font-bold text-gold-soft">Season 1 — real rewards, nothing invented</p>
+                  <p className="text-silver">Daily Draft win <b className="text-white">+100 XP</b> · loss <b className="text-white">+25 XP</b> · one try per day · season started 2026-10-09.</p>
+                  <p className="text-silver">There are no exclusive cards or frames to unlock — the reward is XP and the daily leaderboard.</p>
+                  <Link href="/daily" className="inline-block text-accent font-bold">Today&apos;s leaderboard →</Link>
                 </div>
               )}
               <div className="mt-auto pt-4">
-                <p className="text-[11px] font-black tracking-widest text-[#B8B0CC]">TODAY&apos;S DECK — {universeName(daily.universe.id).toUpperCase()}</p>
+                <p className="text-xs font-black tracking-widest text-eclipse-muted">TODAY&apos;S DECK — {universeName(daily.universe.id).toUpperCase()}</p>
                 <div className="flex gap-2 mt-2">
                   {daily.deck.slice(0, 3).map(({ character: c }) => (
                     <Link key={c.id} href={`/character/${c.id}`} className="flex items-center gap-2 rounded-xl bg-black/45 border border-white/10 pl-1 pr-3 py-1 hover:border-[#B04CFF]/60 transition" title={c.name}>
@@ -344,8 +343,8 @@ export default function DashboardPage() {
           {/* Rank Progression — honest XP ladder, never a rank not earned. */}
           <section className="eclipse-panel p-5" aria-label="Rank progression">
             <div className="flex items-center justify-between">
-              <h2 className="font-black flex items-center gap-2"><Medal size={18} className="text-[#E8C477]" /> Rank Progression</h2>
-              <button onClick={() => setShowRanks((v) => !v)} aria-expanded={showRanks} className="text-xs text-[#A78BFA] font-bold hover:text-white">View Ranks →</button>
+              <h2 className="font-black flex items-center gap-2"><Medal size={18} className="text-gold-soft" /> Rank Progression</h2>
+              <button onClick={() => setShowRanks((v) => !v)} aria-expanded={showRanks} className="text-xs text-accent font-bold hover:text-white">View Ranks →</button>
             </div>
             <div className="relative mt-5">
               <div aria-hidden="true" className="absolute left-[8%] right-[8%] top-[26px] h-[2px] bg-gradient-to-r from-[#9333EA]/40 via-[#B04CFF]/60 to-[#60A5FA]/40" />
@@ -356,7 +355,7 @@ export default function DashboardPage() {
                   return (
                     <div key={r.id} className="flex flex-col items-center gap-1.5 w-1/5">
                       <RankEmblem rank={r} active={active} earned={earned} size={rank && active ? 60 : 52} />
-                      <span className={`text-[11px] font-bold ${active ? "text-[#E8C477]" : "text-[#B8B0CC]"}`}>{r.name}</span>
+                      <span className={`text-xs font-bold ${active ? "text-gold-soft" : "text-eclipse-muted"}`}>{r.name}</span>
                     </div>
                   );
                 })}
@@ -365,22 +364,22 @@ export default function DashboardPage() {
             {rank ? (
               <div className="mt-4">
                 <div className="flex items-center justify-between text-sm">
-                  <span className="font-bold flex items-center gap-2"><span className="text-[#E8C477]">●</span> {rank.rank.name} Rank</span>
-                  <span className="text-[#B8B0CC] font-num">{rank.next ? `${rank.xpIntoRank.toLocaleString()} / ${rank.xpForNext.toLocaleString()} XP` : `${stats.xp.toLocaleString()} XP`}</span>
+                  <span className="font-bold flex items-center gap-2"><span className="text-gold-soft">●</span> {rank.rank.name} Rank</span>
+                  <span className="text-eclipse-muted font-num">{rank.next ? `${rank.xpIntoRank.toLocaleString()} / ${rank.xpForNext.toLocaleString()} XP` : `${stats.xp.toLocaleString()} XP`}</span>
                 </div>
                 <div className="h-2.5 rounded-full bg-white/10 mt-2 overflow-hidden">
                   <div className="h-full rounded-full bg-gradient-to-r from-[#9333EA] via-[#B04CFF] to-[#F472B6] transition-all duration-700" style={{ width: `${Math.round(rank.progress * 100)}%` }} />
                 </div>
-                <p className="text-xs text-[#B8B0CC] mt-2">{rank.next ? `Play battles, earn XP, and climb the ranks. Next: ${rank.next.name} at ${rank.next.minXp.toLocaleString()} XP.` : "Max rank — Diamond. You dominate the multiverse."}</p>
+                <p className="text-xs text-eclipse-muted mt-2">{rank.next ? `Play battles, earn XP, and climb the ranks. Next: ${rank.next.name} at ${rank.next.minXp.toLocaleString()} XP.` : "Max rank — Diamond. You dominate the multiverse."}</p>
               </div>
             ) : (
               <div className="mt-4">
                 <div className="flex items-center justify-between text-sm">
                   <span className="font-bold">Guest Rank (Unranked)</span>
-                  <span className="text-[#B8B0CC] font-num">0 XP</span>
+                  <span className="text-eclipse-muted font-num">0 XP</span>
                 </div>
                 <div className="h-2.5 rounded-full bg-white/10 mt-2 overflow-hidden"><div className="h-full w-0 bg-gradient-to-r from-[#9333EA] to-[#B04CFF]" /></div>
-                <p className="text-xs text-[#B8B0CC] mt-2">Play battles, earn XP, and climb the ranks. Log in to save rank progression — guests stay Unranked.</p>
+                <p className="text-xs text-eclipse-muted mt-2">Play battles, earn XP, and climb the ranks. Log in to save rank progression — guests stay Unranked.</p>
               </div>
             )}
             {showRanks && (
@@ -392,8 +391,8 @@ export default function DashboardPage() {
                     <div key={r.id} className={`flex items-center gap-2 text-sm rounded-lg px-2 py-1.5 ${current ? "bg-[#9333EA]/20" : ""}`}>
                       <RankEmblem rank={r} active={current} earned={held} size={28} />
                       <span className="font-bold">{r.name}</span>
-                      <span className="text-[#B8B0CC] text-xs">{r.minXp.toLocaleString()}+ XP</span>
-                      <span className={`ml-auto text-xs font-black ${current ? "text-[#E8C477]" : held ? "text-green-400" : "text-[#B8B0CC]"}`}>{current ? "CURRENT" : held ? "EARNED" : "LOCKED"}</span>
+                      <span className="text-eclipse-muted text-xs">{r.minXp.toLocaleString()}+ XP</span>
+                      <span className={`ml-auto text-xs font-black ${current ? "text-gold-soft" : held ? "text-green-400" : "text-eclipse-muted"}`}>{current ? "CURRENT" : held ? "EARNED" : "LOCKED"}</span>
                     </div>
                   );
                 })}
@@ -416,16 +415,16 @@ export default function DashboardPage() {
                   <div className="flex flex-col md:flex-row">
                     <div className="p-5 md:w-[58%] order-2 md:order-1">
                       <div className="flex items-center justify-between">
-                        <h2 className="font-black flex items-center gap-2"><Star size={18} className="text-[#E8C477]" /> Featured Character</h2>
-                        <span className="text-xs text-[#B8B0CC] font-num">{(featuredIdx % featured.length) + 1} / {featured.length}</span>
+                        <h2 className="font-black flex items-center gap-2"><Star size={18} className="text-gold-soft" /> Featured Character</h2>
+                        <span className="text-xs text-eclipse-muted font-num">{(featuredIdx % featured.length) + 1} / {featured.length}</span>
                       </div>
                       <p className="font-cinematic text-3xl font-bold leading-tight mt-4">{featuredChar.name}</p>
-                      <p className="text-xs text-[#B8B0CC] mt-1">{featuredChar.form} · {featuredChar.description}</p>
+                      <p className="text-xs text-eclipse-muted mt-1">{featuredChar.form} · {featuredChar.description}</p>
                       <div className="flex flex-wrap gap-2 mt-3">
-                        <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-black" style={{ background: `${fMeta.rarity.color}22`, color: fMeta.rarity.color, border: `1px solid ${fMeta.rarity.color}55` }}><Star size={11} /> {fMeta.rarity.label} · {fMeta.rarity.letter}</span>
-                        <span className="inline-flex items-center gap-1 rounded-full bg-white/5 border border-white/15 px-2.5 py-1 text-[11px] font-bold text-white"><Globe size={11} /> {universeName(featuredChar.universe)}</span>
-                        <span className="inline-flex items-center gap-1 rounded-full bg-white/5 border border-white/15 px-2.5 py-1 text-[11px] font-bold text-white"><Swords size={11} /> {fMeta.role}</span>
-                        <span className="inline-flex items-center gap-1 rounded-full bg-white/5 border border-white/15 px-2.5 py-1 text-[11px] font-bold text-white font-num">Rating {fMeta.rating.toFixed(1)}</span>
+                        <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-black" style={{ background: `${fMeta.rarity.color}22`, color: fMeta.rarity.color, border: `1px solid ${fMeta.rarity.color}55` }}><Star size={11} /> {fMeta.rarity.label} · {fMeta.rarity.letter}</span>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-white/5 border border-white/15 px-2.5 py-1 text-xs font-bold text-white"><Globe size={11} /> {universeName(featuredChar.universe)}</span>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-white/5 border border-white/15 px-2.5 py-1 text-xs font-bold text-white"><Swords size={11} /> {fMeta.role}</span>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-white/5 border border-white/15 px-2.5 py-1 text-xs font-bold text-white font-num">Rating {fMeta.rating.toFixed(1)}</span>
                       </div>
                       <Link href={`/character/${featuredChar.id}`} className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#9333EA] to-[#B04CFF] px-4 py-2.5 text-sm font-bold shadow-[0_0_18px_rgba(147,51,234,0.5)] transition hover:-translate-y-0.5">View Details →</Link>
                       <div className="flex items-center gap-2 mt-5">
@@ -459,10 +458,10 @@ export default function DashboardPage() {
           {/* Recent Battles */}
           <section className="eclipse-panel p-5" aria-label="Recent battles">
             <div className="flex items-center justify-between">
-              <h2 className="font-black flex items-center gap-2"><Swords size={18} className="text-[#E8C477]" /> Recent Battles</h2>
-              <Link href="/history" className="text-xs text-[#A78BFA] font-bold hover:text-white">View All →</Link>
+              <h2 className="font-black flex items-center gap-2"><Swords size={18} className="text-gold-soft" /> Recent Battles</h2>
+              <Link href="/history" className="text-xs text-accent font-bold hover:text-white">View All →</Link>
             </div>
-            {sbStatsLoading ? <p className="text-sm text-[#B8B0CC] mt-3">Loading your battles…</p>
+            {sbStatsLoading ? <p className="text-sm text-eclipse-muted mt-3">Loading your battles…</p>
               : myBattles.length === 0 ? (
                 <div className="mt-3 text-center">
                   <svg aria-hidden="true" className="mx-auto" width="120" height="72" viewBox="0 0 120 72" fill="none">
@@ -473,9 +472,9 @@ export default function DashboardPage() {
                     <circle cx="50" cy="30" r="3" fill="#F472B6" /><circle cx="70" cy="30" r="3" fill="#B04CFF" />
                   </svg>
                   <p className="font-bold mt-2">No battles yet.</p>
-                  <p className="text-sm text-[#B8B0CC]">Start your first battle and build your record!</p>
+                  <p className="text-sm text-eclipse-muted">Start your first battle and build your record!</p>
                   <Link href="/create" className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#9333EA] to-[#B04CFF] px-4 py-2.5 text-sm font-bold shadow-[0_0_18px_rgba(147,51,234,0.5)]"><Swords size={15} /> Start Your First Battle</Link>
-                  <Link href="/history" className="block text-sm text-[#A78BFA] font-bold mt-3">Full History →</Link>
+                  <Link href="/history" className="block text-sm text-accent font-bold mt-3">Full History →</Link>
                 </div>
               ) : (
                 <div className="space-y-2 mt-3">{myBattles.map((b) => {
@@ -486,7 +485,7 @@ export default function DashboardPage() {
                       {opp && <Avatar name={opp.name} color="#8B5CF6" size={36} image={opp.image} />}
                       <span className="min-w-0">
                         <span className="block text-sm font-bold truncate">vs {b.teamA.playerIds.includes(user.id) ? b.teamB.name : b.teamA.name}</span>
-                        <span className="block text-[11px] text-[#B8B0CC]">{b.mode} · {new Date(b.createdAt).toLocaleDateString()}</span>
+                        <span className="block text-xs text-eclipse-muted">{b.mode} · {new Date(b.createdAt).toLocaleDateString()}</span>
                       </span>
                       <span className={`ml-auto text-sm font-black whitespace-nowrap ${won ? "text-green-400" : "text-red-400"}`}>{won ? "WIN" : "LOSS"} {b.aPoints}–{b.bPoints}</span>
                     </Link>);
@@ -497,8 +496,8 @@ export default function DashboardPage() {
           {/* Daily Missions — real progress only; claims locked until 0023. */}
           <section className="eclipse-panel p-5" aria-label="Daily missions">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-black flex items-center gap-2"><Target size={18} className="text-[#E8C477]" /> Missions ({missionsDone}/{missions.length})</h2>
-              <span className="text-[11px] text-[#B8B0CC] font-bold">Daily · Refreshes in {midnightIn}</span>
+              <h2 className="font-black flex items-center gap-2"><Target size={18} className="text-gold-soft" /> Missions ({missionsDone}/{missions.length})</h2>
+              <span className="text-xs text-eclipse-muted font-bold">Daily · Refreshes in {midnightIn}</span>
             </div>
             <div className="space-y-3 mt-3">
               {missions.map((m) => {
@@ -506,19 +505,19 @@ export default function DashboardPage() {
                 return (
                   <div key={m.id} className="rounded-xl bg-white/5 border border-white/5 p-3">
                     <div className="flex items-center gap-2">
-                      <span className="w-8 h-8 rounded-lg bg-[#9333EA]/25 text-[#B04CFF] flex items-center justify-center shrink-0"><Icon size={16} /></span>
+                      <span className="w-8 h-8 rounded-lg bg-[#9333EA]/25 text-violet flex items-center justify-center shrink-0"><Icon size={16} /></span>
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-bold leading-tight">{m.title}</span>
-                        <span className="block text-[11px] text-[#B8B0CC] leading-tight">{m.desc}</span>
+                        <span className="block text-xs text-eclipse-muted leading-tight">{m.desc}</span>
                       </span>
-                      <span className="text-xs font-black text-[#B8B0CC] font-num whitespace-nowrap">{m.progress}/{m.target}</span>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#E8C477]/15 border border-[#E8C477]/40 px-2 py-0.5 text-[11px] font-black text-[#E8C477] whitespace-nowrap">+{m.rewardXp} XP</span>
+                      <span className="text-xs font-black text-eclipse-muted font-num whitespace-nowrap">{m.progress}/{m.target}</span>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#E8C477]/15 border border-[#E8C477]/40 px-2 py-0.5 text-xs font-black text-gold-soft whitespace-nowrap">+{m.rewardXp} XP</span>
                     </div>
                     <div className="h-1.5 rounded-full bg-white/10 mt-2 overflow-hidden">
                       <div className="h-full rounded-full bg-gradient-to-r from-[#9333EA] to-[#F472B6] transition-all duration-500" style={{ width: `${Math.round((m.progress / m.target) * 100)}%` }} />
                     </div>
                     {m.done && (
-                      <button disabled className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-bold text-[#B8B0CC] cursor-not-allowed" title="Reward claims need the server update (migration 0023, drafted — not live yet). XP is never awarded from the browser.">
+                      <button disabled className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-bold text-eclipse-muted cursor-not-allowed" title="Reward claims need the server update (migration 0023, drafted — not live yet). XP is never awarded from the browser.">
                         <Lock size={12} /> Claim · Locked
                       </button>
                     )}
@@ -526,14 +525,14 @@ export default function DashboardPage() {
                 );
               })}
             </div>
-            <p className="text-[11px] text-[#B8B0CC] mt-3 flex items-start gap-1.5"><Info size={13} className="shrink-0 mt-0.5" /> Reward claims need a server update (migration 0023, drafted — not live yet). Completed missions stay locked until then; XP is never awarded from the browser.</p>
+            <p className="text-xs text-eclipse-muted mt-3 flex items-start gap-1.5"><Info size={13} className="shrink-0 mt-0.5" /> Reward claims need a server update (migration 0023, drafted — not live yet). Completed missions stay locked until then; XP is never awarded from the browser.</p>
           </section>
 
           {/* Achievements — existing 7 definitions, real derived progress. */}
           <section className="eclipse-panel p-5" aria-label="Achievements">
             <div className="flex items-center justify-between">
-              <h2 className="font-black flex items-center gap-2"><Award size={18} className="text-[#E8C477]" /> Achievements ({earned.length}/{ACHIEVEMENTS.length})</h2>
-              <button onClick={() => setShowAllAchievements((v) => !v)} aria-expanded={showAllAchievements} className="text-xs text-[#A78BFA] font-bold hover:text-white">View All →</button>
+              <h2 className="font-black flex items-center gap-2"><Award size={18} className="text-gold-soft" /> Achievements ({earned.length}/{ACHIEVEMENTS.length})</h2>
+              <button onClick={() => setShowAllAchievements((v) => !v)} aria-expanded={showAllAchievements} className="text-xs text-accent font-bold hover:text-white">View All →</button>
             </div>
             <div className="space-y-3 mt-3">
               {ACHIEVEMENTS.slice(0, showAllAchievements ? ACHIEVEMENTS.length : 4).map((a, i) => {
@@ -544,33 +543,33 @@ export default function DashboardPage() {
                     <AchievementBadge icon={a.icon} earned={has} tone={i} />
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-bold leading-tight">{has ? "✓ " : ""}{a.name}</span>
-                      <span className="block text-[11px] text-[#B8B0CC] leading-tight">{a.desc}</span>
+                      <span className="block text-xs text-eclipse-muted leading-tight">{a.desc}</span>
                       <span className="block h-1 rounded-full bg-white/10 mt-1.5 overflow-hidden"><span className="block h-full bg-gradient-to-r from-[#E8C477] to-[#F472B6]" style={{ width: `${Math.round((p.current / p.target) * 100)}%` }} /></span>
                     </span>
-                    <span className="text-xs font-black text-[#B8B0CC] font-num whitespace-nowrap">{p.current}/{p.target}</span>
+                    <span className="text-xs font-black text-eclipse-muted font-num whitespace-nowrap">{p.current}/{p.target}</span>
                   </div>
                 );
               })}
             </div>
-            <p className="text-[11px] text-[#B8B0CC] mt-3">{user.isGuest ? "Log in to earn achievements — guests play for fun only." : "Achievements are badges of honour — XP comes from battles only. No purchases, no money prizes."}</p>
+            <p className="text-xs text-eclipse-muted mt-3">{user.isGuest ? "Log in to earn achievements — guests play for fun only." : "Achievements are badges of honour — XP comes from battles only. No purchases, no money prizes."}</p>
           </section>
 
           {/* Live Activity — real recent public battles only. */}
           <section className="eclipse-panel p-5" aria-label="Live activity">
             <div className="flex items-center justify-between">
-              <h2 className="font-black flex items-center gap-2"><Activity size={18} className="text-[#34D399]" /> Live Activity</h2>
+              <h2 className="font-black flex items-center gap-2"><Activity size={18} className="text-mint" /> Live Activity</h2>
               {liveStatus === "live" ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-green-400/15 border border-green-400/40 px-2.5 py-1 text-[11px] font-black text-green-300"><span className="h-1.5 w-1.5 rounded-full bg-green-400 animate-pulse" /> Live</span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-green-400/15 border border-green-400/40 px-2.5 py-1 text-xs font-black text-green-300"><span className="h-1.5 w-1.5 rounded-full bg-green-400 animate-pulse" /> Live</span>
               ) : liveStatus === "polling" ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/15 border border-amber-400/40 px-2.5 py-1 text-[11px] font-black text-amber-300">● Updating</span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/15 border border-amber-400/40 px-2.5 py-1 text-xs font-black text-amber-300">● Updating</span>
               ) : (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/5 border border-white/15 px-2.5 py-1 text-[11px] font-black text-[#B8B0CC]">Local demo</span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/5 border border-white/15 px-2.5 py-1 text-xs font-black text-eclipse-muted">Local demo</span>
               )}
             </div>
             {liveBattles.length === 0 ? (
               <div className="mt-4 text-center">
                 <p className="font-bold">No live activity yet.</p>
-                <p className="text-sm text-[#B8B0CC] mt-1">Be the first to battle — your win shows up here.</p>
+                <p className="text-sm text-eclipse-muted mt-1">Be the first to battle — your win shows up here.</p>
                 <Link href="/create" className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#9333EA] to-[#B04CFF] px-4 py-2.5 text-sm font-bold shadow-[0_0_18px_rgba(147,51,234,0.5)]"><Swords size={15} /> Start a Battle</Link>
               </div>
             ) : (
@@ -579,18 +578,18 @@ export default function DashboardPage() {
                   const winnerTeam = b.winner === "A" ? b.teamA : b.teamB;
                   return (
                     <Link key={b.id} href={`/results/${b.id}`} className="flex items-center gap-3 bg-white/5 rounded-xl px-3 py-2.5 hover:bg-white/10 transition">
-                      <span className="w-8 h-8 rounded-lg bg-[#E8C477]/15 text-[#E8C477] flex items-center justify-center shrink-0"><Trophy size={15} /></span>
+                      <span className="w-8 h-8 rounded-lg bg-[#E8C477]/15 text-gold-soft flex items-center justify-center shrink-0"><Trophy size={15} /></span>
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm leading-snug"><b>{winnerTeam.name}</b> won a battle</span>
-                        <span className="block text-[11px] text-[#B8B0CC]">{b.mode} · {b.aPoints}–{b.bPoints}</span>
+                        <span className="block text-xs text-eclipse-muted">{b.mode} · {b.aPoints}–{b.bPoints}</span>
                       </span>
-                      <span className="text-[11px] text-[#B8B0CC] whitespace-nowrap">{relTime(b.createdAt, now.getTime())}</span>
+                      <span className="text-xs text-eclipse-muted whitespace-nowrap">{relTime(b.createdAt, now.getTime())}</span>
                     </Link>
                   );
                 })}
               </div>
             )}
-            <p className="text-[11px] text-[#B8B0CC] mt-3">{mode === "supabase" ? "Live feed from recent public battles — real players only." : "Local demo — activity from battles in this browser only."}</p>
+            <p className="text-xs text-eclipse-muted mt-3">{mode === "supabase" ? "Live feed from recent public battles — real players only." : "Local demo — activity from battles in this browser only."}</p>
           </section>
         </div>
       </div>

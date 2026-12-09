@@ -66,7 +66,7 @@ export default function YouGotModal({ character, amount, onClose }: { character:
           transition={{ type: "spring", stiffness: 300, damping: 18 }}
           className="pointer-events-auto relative w-full max-w-sm rounded-3xl border border-[#FCD34D]/60 bg-[#151522] p-6 text-center shadow-[0_0_80px_rgba(252,211,77,0.4)]"
         >
-          <button type="button" onClick={onClose} aria-label="Dismiss celebration" className="absolute right-4 top-4 rounded-full p-1 text-[#9CA3AF] hover:bg-white/10 hover:text-white">
+          <button type="button" onClick={onClose} aria-label="Dismiss celebration" className="absolute right-4 top-4 rounded-full p-1 text-muted hover:bg-white/10 hover:text-white">
             <X size={18} />
           </button>
           <motion.div
@@ -77,7 +77,7 @@ export default function YouGotModal({ character, amount, onClose }: { character:
           >
             <PartyPopper size={30} className="text-white" />
           </motion.div>
-          <p className="mt-4 text-sm font-black tracking-[0.35em] text-[#FCD34D]">YOU GOT!</p>
+          <p className="mt-4 text-sm font-black tracking-[0.35em] text-gold">YOU GOT!</p>
           <div className="relative mx-auto mt-4 h-36 w-36 overflow-hidden rounded-2xl border border-white/15" style={{ boxShadow: `0 0 40px ${universeColor(character.universe)}66` }}>
             {character.image ? (
               <Image src={character.image} alt={character.name} fill className="object-cover object-top" sizes="144px" />
@@ -88,7 +88,7 @@ export default function YouGotModal({ character, amount, onClose }: { character:
             )}
           </div>
           <p className="mt-3 text-2xl font-black">{character.name}</p>
-          <p className="mt-1 text-sm text-[#9CA3AF]">won for <b className="font-num text-2xl text-white">${amount}</b> — they&apos;re on your team now.</p>
+          <p className="mt-1 text-sm text-muted">won for <b className="font-num text-2xl text-white">${amount}</b> — they&apos;re on your team now.</p>
           <button type="button" onClick={onClose} className="gradient-bg mt-5 w-full rounded-xl px-6 py-3 font-black text-white transition hover:-translate-y-0.5">
             Next lot →
           </button>

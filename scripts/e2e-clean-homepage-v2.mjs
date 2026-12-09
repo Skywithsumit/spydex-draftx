@@ -4,12 +4,13 @@
 //   node scripts/e2e-clean-homepage-v2.mjs                                     (another)
 //   mv .env.local.keep .env.local && npm run build   (restore Supabase mode)
 // Verifies, in a real browser:
-//  - navbar (desktop + mobile menu) shows ONLY Leaderboard + Settings links
+//  - navbar (desktop + mobile menu) shows the 6 section links + Settings
 //  - dead bottom sections are gone (Trending Challenges, Community Activity)
 //  - no hover-lift card on the homepage is non-clickable (every
 //    .green-card-hover element is a link/button or inside one)
 //  - no dead anchors on the homepage (no "#", empty or javascript: hrefs)
-//  - all 16 Choose-Your-Battle tiles render and navigate to real pages
+//  - 15 Choose-Your-Battle tiles render for a signed-in account (the
+//    Play as Guest tile only shows while signed out)
 //  - footer links, marquee tile, universe tile and a Popular Character card
 //    all land on real pages
 //  - animations provably run, reduced-motion collapses, 0 overflow +
@@ -48,13 +49,13 @@ async function overflow(page) {
   return page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 }
 const tile = (page, id) => page.locator(`[data-mode-tile="${id}"]`);
-// Enter the app from the minimalist landing (signed-in seed): PLAY goes
-// to /dashboard; coming back home shows FullHome. No-op if already in.
+// Enter the app from the minimalist landing (signed-in seed): PLAY NOW
+// enters the homepage (entered FullHome) directly. No-op if already in.
 async function enterApp(page) {
-  const play = page.getByRole("button", { name: "PLAY", exact: true });
+  const play = page.getByRole("button", { name: "PLAY NOW", exact: true });
   if ((await play.count()) === 0) return;
   await play.click();
-  await page.waitForURL("**/dashboard", { timeout: 8000 });
+  await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
 }
 
@@ -90,10 +91,11 @@ const browser = await chromium.launch({ executablePath: exe });
   await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
   await page.waitForTimeout(800);
 
-  // Navbar: exactly one nav link (Leaderboard) + Settings icon button.
+  // Navbar: the Sakura Eclipse nav — Dashboard, Games, Draft,
+  // Characters, Universes, Leaderboard — + Settings icon button.
   const navLinks = await page.locator("header nav a").allTextContents();
-  check("navbar: desktop nav has ONLY the Leaderboard link", navLinks.length === 1 && /Leaderboard/.test(navLinks[0] ?? ""), JSON.stringify(navLinks));
-  check("navbar: no Characters/Universes/How to Play links in the header", (await page.locator('header a[href="/characters"], header a[href="/anime"], header a[href="/how-to-play"]').count()) === 0);
+  check("navbar: desktop nav has the 6 section links", navLinks.length === 6 && ["Dashboard", "Games", "Draft", "Characters", "Universes", "Leaderboard"].every((l) => navLinks.join(" ").includes(l)), JSON.stringify(navLinks));
+  check("navbar: Characters + Universes links present in the header", (await page.locator('header a[href="/characters"], header a[href="/anime"]').count()) === 2);
   check("navbar: Settings icon button present", (await page.locator('header a[aria-label="Settings"]').count()) === 1);
   check("navbar: Start Battle CTA still present", (await page.locator('header a[href="/create"]', { hasText: "Start Battle" }).count()) === 1);
 
@@ -126,8 +128,10 @@ const browser = await chromium.launch({ executablePath: exe });
   });
   check("clean: no dead anchors on the homepage (#, empty, javascript:)", deadAnchors.length === 0, deadAnchors.join(" | "));
 
-  // Tiles still render and navigate.
-  check("grid: 16 tiles render", (await page.locator("[data-mode-tile]").count()) === 16, `${await page.locator("[data-mode-tile]").count()} tiles`);
+  // Tiles still render and navigate (15 for a signed-in account — the
+  // Play as Guest tile is hidden after login).
+  check("grid: 15 tiles render for a signed-in account", (await page.locator("[data-mode-tile]").count()) === 15, `${await page.locator("[data-mode-tile]").count()} tiles`);
+  check("grid: no Play as Guest tile after login", (await tile(page, "play-as-guest").count()) === 0);
   check("grid: all 15 link tiles point at real routes", (await Promise.all(EXPECTED.map(async ([id, href]) => (await tile(page, id).getAttribute("href")) === href))).every(Boolean));
   const shine = await page.evaluate(() => {
     const el = document.querySelector(".mode-shine");
@@ -209,7 +213,7 @@ const browser = await chromium.launch({ executablePath: exe });
   const menuText = await page.locator("header").innerText();
   check("mobile menu: shows Leaderboard", /Leaderboard/.test(menuText));
   check("mobile menu: shows Settings", /Settings/.test(menuText));
-  check("mobile menu: NO Characters/Universes/How to Play rows", !/Characters/.test(menuText) && !/Universes/.test(menuText) && !/How to Play/.test(menuText));
+  check("mobile menu: shows Characters + Universes rows", /Characters/.test(menuText) && /Universes/.test(menuText));
   // :visible picks the mobile-menu row, not the hidden desktop nav link.
   await page.locator('header a[href="/leaderboard"]:visible').click();
   try {

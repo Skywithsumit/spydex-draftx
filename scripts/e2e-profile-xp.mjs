@@ -85,8 +85,8 @@ await page.fill('input[placeholder*="ShadowDrafter"]', username);
 await page.fill('input[type="email"]', `xp-${stamp}@sdx.gg`);
 await page.fill('input[type="password"]', "secret123");
 await page.click('button:has-text("SIGN UP")');
-await page.waitForURL("**/dashboard", { timeout: 15000 });
-check("signup -> dashboard", page.url().includes("/dashboard"));
+await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 15000 });
+check("signup -> homepage (entered FullHome)", page.url() === BASE + "/");
 const userId = await page.evaluate(() => JSON.parse(localStorage.getItem("sdx_session") || "null")?.id);
 check("session user id captured", typeof userId === "string" && userId.length > 0, String(userId));
 
@@ -154,7 +154,7 @@ await page.waitForTimeout(800);
 body = await page.textContent("body");
 check("leaderboard shows Lv 2 for the test user", (body || "").includes("Lv 2"));
 check("leaderboard shows 100 XP for the test user", (body || "").includes("100 XP"));
-check("leaderboard row links to the test profile", (await page.locator(`a[href="/profile/${userId}"]`).count()) === 1);
+check("leaderboard row links to the test profile (by username)", (await page.locator(`a[href="/profile/${encodeURIComponent(username)}"]`).count()) === 1);
 await page.screenshot({ path: `${SHOTS}/04-leaderboard-levels.png` });
 check("desktop leaderboard 0 overflow", await overflow(page));
 

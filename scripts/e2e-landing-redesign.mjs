@@ -12,7 +12,8 @@
 //    login-on-play (2026-12-09): NO modal on landing load — PLAY NOW /
 //    menu PLAY / Log in open it, dismiss returns to the clean landing;
 //    redesigned menu panel
-//    (emblem header, hexagon PLAY, 8 rows each with an original portrait
+//    (emblem header, hexagon PLAY, 9 rows each with an original portrait
+//    — the 9th row, Play Games, was added by 14-games Phase 1 in 9b6591f),
 //    + real route, Log in / Guest, no social icons); EVERY row navigates
 //    to its real route; feature cards navigate; menu PLAY/Log in open the
 //    modal; menu Guest enters the app -> /dashboard; entered / shows the
@@ -122,8 +123,8 @@ const NAV_ROWS = [
   for (const row of NAV_ROWS) {
     check(`menu: row "${row.label}" present with real href ${row.href}`, (await panel.getByTestId(row.testid).count()) === 1 && (await panel.getByTestId(row.testid).getAttribute("href")) === row.href);
   }
-  check("menu: all 8 rows carry an original portrait image", (await panel.locator('img[src*="%2Fcharacters%2F"]').count()) === 8, `${await panel.locator('img[src*="%2Fcharacters%2F"]').count()} portraits`);
-  check("menu: all 8 portraits loaded", await panel.locator('img[src*="%2Fcharacters%2F"]').evaluateAll((imgs) => imgs.every((i) => i.complete && i.naturalWidth > 0)));
+  check("menu: all 9 rows carry an original portrait image", (await panel.locator('img[src*="%2Fcharacters%2F"]').count()) === 9, `${await panel.locator('img[src*="%2Fcharacters%2F"]').count()} portraits`);
+  check("menu: all 9 portraits loaded", await panel.locator('img[src*="%2Fcharacters%2F"]').evaluateAll((imgs) => imgs.every((i) => i.complete && i.naturalWidth > 0)));
   check("menu: Log in present (menu-login)", (await page.getByTestId("menu-login").count()) === 1);
   check("menu: Continue as Guest present (menu-guest)", (await page.getByTestId("menu-guest").count()) === 1);
   check("menu: NO social icons/links in panel", (await panel.locator('a[href*="discord"], a[href*="youtube"], a[href*="instagram"], a[href*="x.com"]').count()) === 0);
@@ -167,22 +168,22 @@ const NAV_ROWS = [
   check("menu: Log in opens the auth modal", true);
   check("menu: modal dismisses after Log in", await dismissModal(page, dialog));
 
-  // Menu Guest enters the app directly -> /dashboard with full chrome.
+  // Menu Guest enters the app directly -> the homepage (entered FullHome).
   await openMenu(page);
   await page.getByTestId("menu-guest").click();
-  try { await page.waitForURL("**/dashboard", { timeout: 10000 }); check("menu: Continue as Guest -> /dashboard", true); }
-  catch { check("menu: Continue as Guest -> /dashboard", false, `landed on ${page.url()}`); }
+  await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
+  check("menu: Continue as Guest -> homepage (entered FullHome)", page.url() === BASE + "/");
   await page.waitForTimeout(800);
-  check("guest: dashboard shows full Navbar", (await page.locator("header").count()) === 1);
-  check("guest: dashboard shows full Footer with links", (await page.locator("footer a").count()) > 0, `${await page.locator("footer a").count()} links`);
+  check("guest: homepage shows full Navbar", (await page.locator("header").count()) === 1);
+  check("guest: homepage shows full Footer with links", (await page.locator("footer a").count()) > 0, `${await page.locator("footer a").count()} links`);
   check("guest: entered flag set in sessionStorage", (await page.evaluate(() => sessionStorage.getItem("sdx-entered"))) === "1");
-  await page.screenshot({ path: path.join(OUT, "03-dashboard-after-guest.png") });
+  await page.screenshot({ path: path.join(OUT, "03-homepage-after-guest.png") });
 
   // Entered "/": full homepage + full chrome (gating intact).
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
   check("entered: / shows full homepage (Choose Your Battle)", true);
-  check("entered: ModeButtons grid present (16 tiles)", (await page.locator("[data-mode-tile]").count()) === 16, `${await page.locator("[data-mode-tile]").count()} tiles`);
+  check("entered: ModeButtons grid present (15 tiles — guest tile hidden after login)", (await page.locator("[data-mode-tile]").count()) === 15, `${await page.locator("[data-mode-tile]").count()} tiles`);
   check("entered: no auth modal on load", (await dialog.count()) === 0);
   check("desktop: no horizontal overflow after entry", (await overflow(page)) === 0, `${await overflow(page)}px`);
   await page.screenshot({ path: path.join(OUT, "04-entered-homepage-desktop.png") });
@@ -196,8 +197,8 @@ const NAV_ROWS = [
   check("signed-in: landing shows in a fresh tab (no navbar)", (await page2.locator("header").count()) === 0);
   check("signed-in: auth modal does NOT open on load for a logged-in user", (await dialog2.count()) === 0);
   await page2.getByRole("button", { name: "PLAY NOW", exact: true }).click();
-  try { await page2.waitForURL("**/dashboard", { timeout: 10000 }); check("signed-in: PLAY NOW goes straight to /dashboard (no modal)", true); }
-  catch { check("signed-in: PLAY NOW goes straight to /dashboard (no modal)", false, `landed on ${page2.url()}`); }
+  await page2.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
+  check("signed-in: PLAY NOW goes straight to the homepage (no modal)", page2.url() === BASE + "/");
   check("signed-in: no modal appeared during PLAY NOW", (await dialog2.count()) === 0);
   await ctx.close();
 }
@@ -230,8 +231,8 @@ const NAV_ROWS = [
   const panel = page.getByTestId("landing-menu-panel");
   const panelBox = await panel.boundingBox();
   check("mobile menu: drawer fits the viewport (<= 390px wide)", !!panelBox && panelBox.width <= 390, panelBox ? `${panelBox.width}px` : "no box");
-  check("mobile menu: full nav present (8 rows)", (await panel.locator('a[href]').count()) === 8, `${await panel.locator('a[href]').count()} links`);
-  check("mobile menu: 8 original portraits", (await panel.locator('img[src*="%2Fcharacters%2F"]').count()) === 8);
+  check("mobile menu: full nav present (9 rows)", (await panel.locator('a[href]').count()) === 9, `${await panel.locator('a[href]').count()} links`);
+  check("mobile menu: 9 original portraits", (await panel.locator('img[src*="%2Fcharacters%2F"]').count()) === 9);
   check("mobile menu: PLAY / Log in / Guest present", (await page.getByTestId("menu-play").count()) === 1 && (await page.getByTestId("menu-login").count()) === 1 && (await page.getByTestId("menu-guest").count()) === 1);
   await page.screenshot({ path: path.join(OUT, "06-menu-mobile.png") });
   await panel.getByTestId("menu-nav-settings").click();
@@ -241,10 +242,10 @@ const NAV_ROWS = [
   await page.waitForTimeout(700);
   await openMenu(page);
   await page.getByTestId("menu-guest").click();
-  try { await page.waitForURL("**/dashboard", { timeout: 10000 }); check("mobile menu guest: Continue as Guest -> /dashboard", true); }
-  catch { check("mobile menu guest: Continue as Guest -> /dashboard", false, `landed on ${page.url()}`); }
+  await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
+  check("mobile menu guest: Continue as Guest -> homepage (entered FullHome)", page.url() === BASE + "/");
   await page.waitForTimeout(600);
-  check("mobile: dashboard shows full Navbar", (await page.locator("header").count()) === 1);
+  check("mobile: homepage shows full Navbar", (await page.locator("header").count()) === 1);
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
   check("mobile entered: / shows full homepage", true);
@@ -269,13 +270,13 @@ const NAV_ROWS = [
   check("reduced-motion: PLAY NOW opens the auth modal", true);
   check("reduced-motion: Escape dismisses the modal", await dismissModal(page, dialog));
   await openMenu(page);
-  check("reduced-motion: menu opens with full nav", (await page.getByTestId("landing-menu-panel").locator("a[href]").count()) === 8, `${await page.getByTestId("landing-menu-panel").locator("a[href]").count()} links`);
+  check("reduced-motion: menu opens with full nav", (await page.getByTestId("landing-menu-panel").locator("a[href]").count()) === 9, `${await page.getByTestId("landing-menu-panel").locator("a[href]").count()} links`);
   await closeMenu(page);
   await page.getByRole("button", { name: "PLAY NOW", exact: true }).click();
   await dialog.waitFor({ timeout: 5000 });
   await page.getByRole("button", { name: "Continue as Guest", exact: true }).click();
-  try { await page.waitForURL("**/dashboard", { timeout: 10000 }); check("reduced-motion: guest entry -> /dashboard", true); }
-  catch { check("reduced-motion: guest entry -> /dashboard", false, `landed on ${page.url()}`); }
+  await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
+  check("reduced-motion: guest entry -> homepage (entered FullHome)", page.url() === BASE + "/");
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
   check("reduced-motion: entered / shows full homepage", true);
@@ -310,8 +311,8 @@ const NAV_ROWS = [
   await dialog.waitFor({ timeout: 5000 });
   await page.waitForTimeout(500);
   await page.getByRole("button", { name: "Continue as Guest", exact: true }).click();
-  try { await page.waitForURL("**/dashboard", { timeout: 10000 }); check("video: guest entry -> /dashboard", true); }
-  catch { check("video: guest entry -> /dashboard", false, `landed on ${page.url()}`); }
+  await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
+  check("video: guest entry -> homepage (entered FullHome)", page.url() === BASE + "/");
   await page.waitForTimeout(800);
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });

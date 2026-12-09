@@ -6,16 +6,59 @@
   --color-primary: #8b5cf6;
   --color-magenta: #e040fb;
   --color-secondary: #38bdf8;
+  --color-sky: #7dd3fc;
   --color-accent: #a78bfa;
-  --color-muted: #a5a5bc;
+  /* Named text tokens (WCAG audit fix 2026-12-09): every text colour used
+     in the app maps to one of these — no more one-off text-[#...] hexes.
+     Muted is #9ca3af (the value actually used 162x), not #a5a5bc. */
+  --color-text: #f8fafc;
+  --color-muted: #9ca3af;
+  --color-cream: #fff3d6;
+  --color-sage: #bfd6c6;
+  --color-sage-light: #cfe3d6;
+  --color-mist: #e4efe4;
+  --color-pink: #f9a8d4;
+  --color-pink-light: #fbcfe8;
+  --color-rose: #ff7eb6;
+  --color-blush: #f472b6;
+  --color-pink-deep: #ec4899;
+  --color-lavender: #c4b5fd;
+  --color-lilac: #e9d5ff;
+  --color-violet: #a855f7;
+  --color-grape: #c084fc;
+  --color-gold: #fcd34d;
+  --color-gold-light: #fde68a;
+  --color-gold-soft: #e8c477;
+  --color-amber: #f59e0b;
+  --color-amber-light: #fbbf24;
+  --color-ink: #231a1e;
+  --color-steel: #a8c4d4;
+  --color-fog: #9aa3c7;
+  --color-eclipse-muted: #b8b0cc;
+  --color-slate: #cbd5e1;
+  --color-silver: #d1d5db;
+  --color-slate-dim: #6b7396;
+  --color-leaf: #22c55e;
+  --color-coral: #ff6b81;
+  --color-rose-light: #fca5a5;
+  --color-mint: #34d399;
+  --color-mint-soft: #86efac;
+  --color-jade: #06281c;
+  --color-forest: #4a6b57;
+  --color-pine: #1c4a38;
+  --color-cocoa: #4a2e10;
+  --color-wine: #4a2e38;
   --color-success: #00e89d;
   --color-danger: #ff4567;
   --font-sans: var(--font-inter), system-ui, sans-serif;
   --font-display: var(--font-sora), system-ui, sans-serif;
   --font-num: var(--font-rajdhani), system-ui, sans-serif;
+  /* Type scale (usability audit fix): 10px caption for uppercase eyebrow
+     labels only; everything else uses the Tailwind scale. */
+  --text-caption: 0.625rem;
 }
 
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; scroll-padding-top: 66px; }
 body { background: var(--sdx-bg, #080810); color: var(--sdx-text, #f8fafc); font-family: var(--font-sans), system-ui, sans-serif; }
 h1, h2, h3 { font-family: var(--font-display), system-ui, sans-serif; }
 ::selection { background: #8b5cf6; color: #fff; }
@@ -23,10 +66,15 @@ h1, h2, h3 { font-family: var(--font-display), system-ui, sans-serif; }
 /* Premium glassmorphism: rgba(25,22,45,0.65) panels, 20px blur, 18px radius. */
 .glass { background: rgba(25,22,45,.65); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,.08); }
 .glass-strong { background: rgba(25,22,45,.85); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid rgba(255,255,255,.10); }
-.gradient-text { background: linear-gradient(90deg,#a78bfa,#8b5cf6,#38bdf8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* Gradient text: every stop is >=4.5:1 on the dark card/page backgrounds
+   (the old #8b5cf6 middle stop was 4.16:1 on #17172A). Rating numbers are
+   also large text (24px+ bold), so they pass the 3:1 large-text bar too. */
+.gradient-text { background: linear-gradient(90deg,#a78bfa,#a78bfa,#38bdf8); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .gradient-text-pink { background: linear-gradient(90deg,#ec4899,#c084fc,#a78bfa); -webkit-background-clip: text; background-clip: text; color: transparent; }
-/* Primary buttons: purple -> magenta -> cyan. */
-.gradient-bg { background: linear-gradient(135deg,#8b5cf6,#e040fb,#38bdf8); }
+/* Primary buttons: purple -> magenta -> cyan. Stops deepened 2026-12-09 so
+   white bold button text is >=4.5:1 on EVERY stop (old #38bdf8 stop was
+   2.14:1 for white). Same hues, deeper grade. */
+.gradient-bg { background: linear-gradient(135deg,#7c3aed,#c026d3,#0369a1); }
 /* Bold, slightly italic gaming-style headings. */
 .gaming-title { font-family: var(--font-display), system-ui, sans-serif; font-style: italic; font-weight: 800; letter-spacing: -0.01em; }
 /* Team slot reveal: character pops in when a lot is won. */
@@ -74,7 +122,9 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #8b5cf6; outline-
    Collapsed by the reduced-motion rule above; framer-motion entrances are
    additionally gated with useReducedMotion in page.tsx. */
 @keyframes hero-dominate-shimmer { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
-.dominate-shimmer { background: linear-gradient(90deg, #FF7EB6, #FF9EC7, #F472B6, #EC4899, #FF7EB6); background-size: 200% auto; -webkit-background-clip: text; background-clip: text; color: transparent; }
+.dominate-shimmer { background: linear-gradient(90deg, #FF7EB6, #FF9EC7, #F472B6, #FF9EC7, #FF7EB6); background-size: 200% auto; -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* Shimmer stops: every stop is >=3:1 on the sage hero field for this huge
+   display text (the old #EC4899 stop was 2.38:1). */
 @keyframes hero-dominate-glow { 0%, 100% { filter: drop-shadow(0 0 6px rgba(255, 126, 182, .35)); } 50% { filter: drop-shadow(0 0 18px rgba(255, 126, 182, .65)); } }
 /* One animation declaration carrying BOTH keyframes — two classes each setting
    the `animation` shorthand would override each other and kill the shimmer. */

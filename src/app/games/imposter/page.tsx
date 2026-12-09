@@ -272,10 +272,13 @@ function ImposterInner() {
       setViewerId(g.players[0].id);
       update(g);
       if (mode === "supabase") {
-        // Live role fetch (works once migration 0027 runs): the caller's own
-        // row only, via SECURITY DEFINER RPC — never a direct table read.
+        // Live role fetch: the caller's own row only, via SECURITY DEFINER
+        // RPC — never a direct table read. This room is local
+        // pass-and-play, so no live secret exists for it and the fetch
+        // returns not-ok; the note says so honestly instead of blaming
+        // the migration (0027 IS live — the room itself is what is local).
         void getSupabase()?.rpc("imposter_my_role", { p_code: g.code, p_round_no: g.roundNo }).then(({ data, error }) => {
-          if (error || !data?.ok) setSupabaseNote("Live role fetch is not available yet (migration 0027 not run live) — role cards are local pass-and-play.");
+          if (error || !data?.ok) setSupabaseNote("This room is local pass-and-play, so roles come from this device — the live role fetch has no live room to read.");
         });
       }
     } catch (e) { setError(e instanceof Error ? e.message : "Could not start the round."); }
@@ -377,7 +380,7 @@ function ImposterInner() {
               <Avatar name={p.name} color={p.avatarColor} size={32} />
               <span className="min-w-0 flex-1 truncate text-sm font-semibold text-white">{p.name}</span>
               {p.id === game.hostId && <span className={G.badgeHost}><Crown className="mr-1 inline h-3 w-3" />Host</span>}
-              {isImposter && <span className="rounded-full bg-fuchsia-600 px-2 py-0.5 text-[10px] font-bold uppercase text-white">Imposter</span>}
+              {isImposter && <span className="rounded-full bg-fuchsia-600 px-2 py-0.5 text-caption font-bold uppercase text-white">Imposter</span>}
               {game.phase === "clue" && clueIn && <span className={G.check}><Check className="h-4 w-4" /></span>}
               {game.phase === "vote" && voted && <span className={G.check}><Check className="h-4 w-4" /></span>}
             </li>
@@ -399,7 +402,7 @@ function ImposterInner() {
         <MotionStyles />
         <main className="mx-auto flex w-full max-w-3xl flex-col items-center px-4 py-16">
           <div className={G.stateBox}>
-            <LoaderCircle className="mx-auto h-8 w-8 animate-spin text-[#A855F7]" />
+            <LoaderCircle className="mx-auto h-8 w-8 animate-spin text-violet" />
             <p className={`${G.stateTitle} mt-3`}>Loading Anime Imposter…</p>
             <p className={G.stateText}>Setting up your secret roles.</p>
           </div>
@@ -994,7 +997,7 @@ function ImposterInner() {
           <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
             <Panel title="Final results">
               <div className="sdx-pop py-4 text-center">
-                <Trophy className="mx-auto h-14 w-14 text-[#F59E0B]" />
+                <Trophy className="mx-auto h-14 w-14 text-amber" />
                 <p className="mt-2 text-3xl font-extrabold uppercase text-white">
                   {winner === "group" ? "The group wins the game!" : "The Imposter wins the game!"}
                 </p>
@@ -1037,7 +1040,7 @@ function ImposterInner() {
       <MotionStyles />
       <main className="mx-auto w-full max-w-3xl px-4 py-8">
         <div className={G.stateBox}>
-          <LoaderCircle className="mx-auto h-8 w-8 animate-spin text-[#A855F7]" />
+          <LoaderCircle className="mx-auto h-8 w-8 animate-spin text-violet" />
           <p className={`${G.stateTitle} mt-3`}>Loading your Imposter game…</p>
           <p className={G.stateText}>If this takes more than a few seconds, go back and create a new room.</p>
           <Link href="/games/imposter" className={`${G.btnGhost} mt-4`}>Back to setup</Link>

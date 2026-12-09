@@ -31,7 +31,7 @@ function UniversePill({ name, color, collected, total, active, tabbable, onToggl
       className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-3.5 py-2 text-xs font-black transition ${
         active
           ? "gradient-bg border-transparent text-white shadow-[0_0_20px_rgba(139,92,246,0.45)]"
-          : "border-white/15 bg-[#17172A]/90 text-[#F8FAFC] hover:border-[#8B5CF6]/60"
+          : "border-white/15 bg-[#17172A]/90 text-text hover:border-[#8B5CF6]/60"
       }`}
     >
       <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: color }} />
@@ -120,27 +120,27 @@ function CollectionInner() {
     />
   ));
 
-  if (loading) return <p className="py-20 text-center text-[#BFD6C6]">Loading your collection…</p>;
+  if (loading) return <p className="py-20 text-center text-sage">Loading your collection…</p>;
 
   return (
     <div className="relative">
       <SakuraRain />
       <div className="relative z-[2] mx-auto max-w-7xl px-4 pb-12 pt-8">
-        <Link href="/" className="inline-flex items-center gap-1 text-sm font-bold text-[#F9A8D4] hover:text-white"><ArrowLeft size={16} /> Back home</Link>
+        <Link href="/" className="inline-flex items-center gap-1 text-sm font-bold text-pink hover:text-white"><ArrowLeft size={16} /> Back home</Link>
 
         <div className="mt-4">
-          <h1 className="text-3xl font-black text-[#FFF3D6] md:text-4xl">Collection</h1>
-          <p className="mt-1 text-sm text-[#BFD6C6]">Everyone you&rsquo;ve had on a finished team</p>
+          <h1 className="text-3xl font-black text-cream md:text-4xl">Collection</h1>
+          <p className="mt-1 text-sm text-sage">Everyone you&rsquo;ve had on a finished team</p>
         </div>
 
         {/* Real-roster count + progress (never draftparty's counts). */}
         <div className="glass mt-6 rounded-3xl p-5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p className="text-lg font-black text-white">
-              <span className="font-num text-3xl text-[#F9A8D4]">{collected.size}</span>
-              <span className="text-[#BFD6C6]"> of {CHARACTERS.length} characters</span>
+              <span className="font-num text-3xl text-pink">{collected.size}</span>
+              <span className="text-sage"> of {CHARACTERS.length} characters</span>
             </p>
-            <p className="text-sm font-bold text-[#BFD6C6]">{pct}% collected</p>
+            <p className="text-sm font-bold text-sage">{pct}% collected</p>
           </div>
           <div className="mt-3 h-3 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuenow={collected.size} aria-valuemin={0} aria-valuemax={CHARACTERS.length} aria-label={`${collected.size} of ${CHARACTERS.length} characters collected`}>
             <div className="gradient-bg h-full rounded-full transition-all" style={{ width: `${pct}%` }} />
@@ -161,8 +161,8 @@ function CollectionInner() {
               <div className="pill-marquee-copy pill-marquee-dup" aria-hidden="true">{renderPills(bottomRow, false)}</div>
             </div>
           </div>
-          <p className="pt-1 text-center text-xs text-[#BFD6C6]">
-            {filter ? <>Showing {universeName(filter)} — <button type="button" onClick={() => setFilter(null)} className="font-bold text-[#F9A8D4] hover:text-white">show all {UNIVERSES.length} universes</button></> : "Tap a universe pill to filter — tap it again to clear."}
+          <p className="pt-1 text-center text-xs text-sage">
+            {filter ? <>Showing {universeName(filter)} — <button type="button" onClick={() => setFilter(null)} className="font-bold text-pink hover:text-white">show all {UNIVERSES.length} universes</button></> : "Tap a universe pill to filter — tap it again to clear."}
           </p>
         </div>
 
@@ -171,8 +171,8 @@ function CollectionInner() {
           <div className="glass mt-6 rounded-3xl p-6 text-center">
             <p className="text-base font-bold text-white">Your collection is empty yet — finish a battle with characters on your team to collect them.{isGuest ? " Guests don't save progress: log in to keep your collection." : ""}</p>
             <div className="mt-4 flex flex-wrap justify-center gap-3">
-              <Link href="/create" className="rounded-xl bg-[#F9A8D4] px-5 py-2.5 font-black text-[#231A1E] transition hover:-translate-y-0.5">Start a draft</Link>
-              {isGuest && <Link href="/login" className="rounded-xl border border-white/20 px-5 py-2.5 font-bold text-white hover:bg-white/10">Log in</Link>}
+              <Link href="/create" className="rounded-xl bg-[#F9A8D4] px-5 py-2.5 font-black text-ink transition hover:-translate-y-0.5">Start a draft</Link>
+              {isGuest && <Link href="/login" className="rounded-xl border border-white/20 px-5 py-2.5 font-bold text-white hover:bg-white/10">Log in to save progress</Link>}
             </div>
           </div>
         )}
@@ -198,7 +198,7 @@ function CollectionInner() {
                     <span className="absolute inset-0 flex items-center justify-center font-black text-2xl" style={{ background: `linear-gradient(160deg, ${universeColor(c.universe)}, #1A1A2E)` }}>{c.name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase()}</span>
                   )}
                   {isCollected ? (
-                    <span className="absolute left-2 top-2 rounded-md px-2 py-0.5 text-xs font-black text-[#231A1E]" style={{ background: r.color }}>{r.letter} · {r.label}</span>
+                    <span className="absolute left-2 top-2 rounded-md px-2 py-0.5 text-xs font-black text-ink" style={{ background: r.color }}>{r.letter} · {r.label}</span>
                   ) : (
                     <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/45 text-white">
                       <Lock size={22} />
@@ -206,13 +206,13 @@ function CollectionInner() {
                     </span>
                   )}
                 </span>
-                <span className="block truncate px-3 pb-1 pt-2 text-sm font-bold text-[#FFF3D6]">{isCollected ? c.name : "???"}</span>
-                <span className="block px-3 pb-3 text-xs text-[#BFD6C6]">{isCollected ? `${c.form} · ${universeName(c.universe)}` : universeName(c.universe)}</span>
+                <span className="block truncate px-3 pb-1 pt-2 text-sm font-bold text-cream">{isCollected ? c.name : "???"}</span>
+                <span className="block px-3 pb-3 text-xs text-sage">{isCollected ? `${c.form} · ${universeName(c.universe)}` : universeName(c.universe)}</span>
               </button>
             );
           })}
         </div>
-        {visible.length === 0 && <p className="mt-6 text-[#9CA3AF]">No characters in this universe yet.</p>}
+        {visible.length === 0 && <p className="mt-6 text-muted">No characters in this universe yet.</p>}
       </div>
 
       {/* Character modal: fade+scale entry, dimmed/blurred backdrop. */}
@@ -230,7 +230,7 @@ function CollectionInner() {
                 <span className="absolute inset-0 flex items-center justify-center font-black text-3xl" style={{ background: "#1A1A2E" }}>{selected.name.slice(0, 2).toUpperCase()}</span>
               )}
               {selectedRarity && (
-                <span className="absolute left-3 top-3 rounded-md px-2.5 py-1 text-sm font-black text-[#231A1E]" style={{ background: selectedRarity.color }}>{selectedRarity.letter} · {selectedRarity.label}</span>
+                <span className="absolute left-3 top-3 rounded-md px-2.5 py-1 text-sm font-black text-ink" style={{ background: selectedRarity.color }}>{selectedRarity.letter} · {selectedRarity.label}</span>
               )}
               {!selectedCollected && (
                 <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/45 text-white">
@@ -241,8 +241,8 @@ function CollectionInner() {
             </span>
             <div className="p-5">
               <h2 className="text-2xl font-black text-white">{selectedCollected ? selected.name : "???"}</h2>
-              <p className="mt-0.5 text-sm font-bold text-[#BFD6C6]">{selectedCollected ? `${selected.form} · ${universeName(selected.universe)} · ${ratingOf(selected).toFixed(1)} rating` : universeName(selected.universe)}</p>
-              <p className="mt-3 rounded-xl border border-white/10 bg-white/5 p-3 text-sm text-[#E4EFE4]">
+              <p className="mt-0.5 text-sm font-bold text-sage">{selectedCollected ? `${selected.form} · ${universeName(selected.universe)} · ${ratingOf(selected).toFixed(1)} rating` : universeName(selected.universe)}</p>
+              <p className="mt-3 rounded-xl border border-white/10 bg-white/5 p-3 text-sm text-mist">
                 {selectedCollected
                   ? "Unlocked — played on your finished team."
                   : "Win a game with them on your team to unlock."}
@@ -257,7 +257,7 @@ function CollectionInner() {
 
 export default function CollectionPage() {
   return (
-    <Suspense fallback={<p className="py-20 text-center text-[#BFD6C6]">Loading your collection…</p>}>
+    <Suspense fallback={<p className="py-20 text-center text-sage">Loading your collection…</p>}>
       <CollectionInner />
     </Suspense>
   );

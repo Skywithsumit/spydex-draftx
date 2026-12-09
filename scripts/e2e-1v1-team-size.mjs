@@ -27,8 +27,8 @@ async function runDesktop() {
   await page.fill('input[type="email"]', "onevone@sdx.gg");
   await page.fill('input[type="password"]', "secret123");
   await page.click('button:has-text("SIGN UP")');
-  await page.waitForURL("**/dashboard", { timeout: 8000 });
-  check("desktop: signup -> dashboard", page.url().includes("/dashboard"));
+  await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
+  check("desktop: signup -> homepage (entered FullHome)", page.url() === BASE + "/");
 
   // Create page, pick 1v1 mode
   await page.goto(`${BASE}/create`, { waitUntil: "networkidle" });
@@ -71,7 +71,7 @@ async function runMobile() {
   await page.fill('input[type="email"]', "onevone-m@sdx.gg");
   await page.fill('input[type="password"]', "secret123");
   await page.click('button:has-text("SIGN UP")');
-  await page.waitForURL("**/dashboard", { timeout: 8000 });
+  await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
   await page.goto(`${BASE}/create`, { waitUntil: "networkidle" });
   await page.locator("select").first().selectOption("1v1");
   await page.waitForTimeout(300);

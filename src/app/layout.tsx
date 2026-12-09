@@ -26,7 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             default grade). EffectsProvider re-applies on every change. */}
         <script dangerouslySetInnerHTML={{ __html: `(function(){try{var t=localStorage.getItem('sdx-theme');if(t)document.documentElement.setAttribute('data-theme',t);var r=localStorage.getItem('sdx-reduce-effects');if(r==='true'||(r===null&&window.matchMedia('(prefers-reduced-motion: reduce)').matches))document.documentElement.setAttribute('data-reduce-effects','true');}catch(e){}})();` }} />
       </head>
-      <body className="min-h-full flex flex-col text-[#F8FAFC]">
+      <body className="min-h-full flex flex-col text-text">
         <EffectsProvider>
           <AppChrome>{children}</AppChrome>
         </EffectsProvider>

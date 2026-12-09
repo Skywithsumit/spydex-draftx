@@ -30,12 +30,12 @@ function IntroPortrait({ c, from, delay, quality }: { c: Character; from: "left"
     >
       <span className="battle-pop-wrap relative rounded-full" style={{ boxShadow: `0 0 22px ${aura}66, 0 0 0 2px ${aura}` }}>
         <Avatar name={c.name} color={aura} size={64} image={c.image} />
-        <span className="absolute -bottom-1 -right-1 rounded-full px-1.5 py-0.5 text-[10px] font-black text-white" style={{ background: aura }}>
+        <span className="absolute -bottom-1 -right-1 rounded-full px-1.5 py-0.5 text-caption font-black text-white" style={{ background: aura }}>
           {rarityOf(overallRating(c.stats)).letter}
         </span>
       </span>
       <span className="text-xs font-bold text-center leading-tight max-w-[88px]">{c.name}</span>
-      <span className="text-[11px] font-num font-bold" style={{ color: aura }}>{overallRating(c.stats)}</span>
+      <span className="text-xs font-num font-bold" style={{ color: aura }}>{overallRating(c.stats)}</span>
     </motion.div>
   );
 }
@@ -84,7 +84,7 @@ export default function BattleIntro({ teamAName, teamBName, teamA, teamB, qualit
       ))}
 
       <div className="relative z-10 flex w-full max-w-4xl flex-col items-center px-4">
-        <p className="text-[11px] font-black tracking-[0.35em] text-[#A78BFA] flex items-center gap-2"><Swords size={14} /> BATTLE ARENA</p>
+        <p className="text-xs font-black tracking-[0.35em] text-accent flex items-center gap-2"><Swords size={14} /> BATTLE ARENA</p>
         <div className="mt-6 flex w-full items-center justify-between gap-3">
           <motion.div
             initial={reduce || quality === "low" ? { opacity: 1 } : { opacity: 0, x: -120 }}
@@ -92,7 +92,7 @@ export default function BattleIntro({ teamAName, teamBName, teamA, teamB, qualit
             transition={{ type: "spring", stiffness: 90, damping: 16 }}
             className="flex-1 text-center"
           >
-            <h2 className="gaming-title text-2xl md:text-4xl text-[#FF6B81]">{teamAName}</h2>
+            <h2 className="gaming-title text-2xl md:text-4xl text-coral">{teamAName}</h2>
             <div className="mt-4 flex flex-wrap justify-center gap-3">
               {teamA.map((c, i) => <IntroPortrait key={c.id} c={c} from="left" delay={0.15 + i * 0.12} quality={quality} />)}
             </div>
@@ -113,13 +113,13 @@ export default function BattleIntro({ teamAName, teamBName, teamA, teamB, qualit
             transition={{ type: "spring", stiffness: 90, damping: 16 }}
             className="flex-1 text-center"
           >
-            <h2 className="gaming-title text-2xl md:text-4xl text-[#5AC8FA]">{teamBName}</h2>
+            <h2 className="gaming-title text-2xl md:text-4xl text-secondary">{teamBName}</h2>
             <div className="mt-4 flex flex-wrap justify-center gap-3">
               {teamB.map((c, i) => <IntroPortrait key={c.id} c={c} from="right" delay={0.15 + i * 0.12} quality={quality} />)}
             </div>
           </motion.div>
         </div>
-        <p className="mt-8 text-xs font-bold tracking-[0.25em] text-[#9CA3AF]">THE BATTLE BEGINS</p>
+        <p className="mt-8 text-xs font-bold tracking-[0.25em] text-muted">THE BATTLE BEGINS</p>
       </div>
 
       <button

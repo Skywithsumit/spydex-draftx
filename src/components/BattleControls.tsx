@@ -54,7 +54,7 @@ export default function BattleControls({ phase, sound, music, quality, sfxVol, m
       <span className="w-px h-6 bg-white/10 mx-1 hidden sm:block" aria-hidden />
 
       <div className="flex items-center gap-1.5" role="group" aria-label="Animation quality">
-        <span className="text-xs font-bold text-[#9CA3AF] mr-1">Quality</span>
+        <span className="text-xs font-bold text-muted mr-1">Quality</span>
         {QUALITIES.map((q) => (
           <button
             key={q.id} type="button" onClick={() => onQuality(q.id)} aria-pressed={quality === q.id}
@@ -66,10 +66,10 @@ export default function BattleControls({ phase, sound, music, quality, sfxVol, m
       </div>
 
       <div className="flex items-center gap-2 ml-auto">
-        <label className="text-xs font-bold text-[#9CA3AF]" htmlFor="battle-sfx-vol">Effects {sfxVol}%</label>
+        <label className="text-xs font-bold text-muted" htmlFor="battle-sfx-vol">Effects {sfxVol}%</label>
         <input id="battle-sfx-vol" aria-label="Effects volume" type="range" min={0} max={100} value={sfxVol}
           onChange={(e) => onSfxVol(Number(e.target.value))} className="w-24 accent-[#EC4899]" />
-        <label className="text-xs font-bold text-[#9CA3AF]" htmlFor="battle-music-vol">Music {musicVol}%</label>
+        <label className="text-xs font-bold text-muted" htmlFor="battle-music-vol">Music {musicVol}%</label>
         <input id="battle-music-vol" aria-label="Music volume" type="range" min={0} max={100} value={musicVol}
           onChange={(e) => onMusicVol(Number(e.target.value))} className="w-24 accent-[#8B5CF6]" />
       </div>

@@ -5,12 +5,12 @@
 export default function MinimalFooter() {
   return (
     <footer className="relative z-10 border-t border-white/10 py-5 text-center">
-      <p className="flex items-center justify-center gap-3 text-[11px] font-black tracking-[0.3em] text-[#E9D5FF]/80">
+      <p className="flex items-center justify-center gap-3 text-xs font-black tracking-[0.3em] text-lilac/80">
         <span aria-hidden="true" className="h-px w-10 bg-gradient-to-r from-transparent to-[#A855F7]/70" />
         <span><span aria-hidden="true">✦ </span>SPYDEX DRAFTX<span aria-hidden="true"> ✦</span></span>
         <span aria-hidden="true" className="h-px w-10 bg-gradient-to-l from-transparent to-[#A855F7]/70" />
       </p>
-      <p className="mt-2 text-xs text-[#EDE9FE]">© 2026 SPYDEX DRAFTX. Made for Anime Fans.</p>
+      <p className="mt-2 text-xs text-lilac">© 2026 SPYDEX DRAFTX. Made for Anime Fans.</p>
     </footer>
   );
 }

@@ -1,14 +1,13 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { motion, useReducedMotion, type Variants } from "framer-motion";
 import {
   Swords, Zap, Users, Coins, Gavel, CalendarDays, Bot, Layers, Trophy,
   Star, Globe, BookOpen, Settings, Wifi, Smartphone, UserRound, ArrowRight,
   type LucideIcon,
 } from "lucide-react";
-import { playAsGuest } from "@/lib/auth";
+import { playAsGuest, useAuth } from "@/lib/auth";
 
 // Clean button grid for the homepage: every game mode and feature gets its
 // OWN tile — icon + label + one-line description — instead of hiding them
@@ -63,30 +62,35 @@ function TileInner({ tile, index }: { tile: Tile; index: number }) {
       </span>
       <span className="relative mt-3 block min-w-0">
         <span className="flex items-center gap-2">
-          <span className="truncate text-[15px] font-black leading-tight text-[#FFF3D6]">{tile.label}</span>
-          {tile.primary && <span className="shrink-0 rounded-full bg-[#EC4899] px-2 py-0.5 text-[9px] font-black tracking-wider text-white">PLAY</span>}
-          {tile.roomMode && <span className="shrink-0 rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[9px] font-black tracking-wider text-[#BFD6C6]">ON CREATE PAGE</span>}
+          <span className="truncate text-base font-black leading-tight text-cream">{tile.label}</span>
+          {tile.primary && <span className="shrink-0 rounded-full bg-[#D6336C] px-2 py-0.5 text-caption font-black tracking-wider text-white">PLAY</span>}
+          {tile.roomMode && <span className="shrink-0 rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-caption font-black tracking-wider text-sage">ON CREATE PAGE</span>}
         </span>
-        <span className="mt-1 block text-[13px] leading-snug text-[#BFD6C6]">{tile.desc}</span>
+        <span className="mt-1 block text-sm leading-snug text-sage">{tile.desc}</span>
       </span>
-      <span className="mode-arrow relative mt-3 inline-flex items-center gap-1 text-[13px] font-black text-[#F9A8D4] opacity-0 transition-opacity duration-200">Enter <ArrowRight size={14} /></span>
+      <span className="mode-arrow relative mt-3 inline-flex items-center gap-1 text-sm font-black text-pink opacity-0 transition-opacity duration-200">Enter <ArrowRight size={14} /></span>
     </>
   );
 }
 
 export default function ModeButtons() {
-  const router = useRouter();
   const reduceMotion = useReducedMotion();
+  const { user } = useAuth();
   const [guestErr, setGuestErr] = useState("");
   const [guestBusy, setGuestBusy] = useState(false);
   const goGuest = async () => {
     if (guestBusy) return;
+    // Already signed in — never mint a second (guest) session over a
+    // real account; the tile below is hidden for signed-in users, so
+    // this is only a guard.
+    if (user) return;
     setGuestBusy(true);
     setGuestErr("");
     const res = await playAsGuest();
     setGuestBusy(false);
     if (!res.ok) setGuestErr("Guest play is unavailable right now — please log in or try again.");
-    else router.push("/dashboard");
+    // Already on the homepage (entered) — stay here with all options +
+    // PLAY; do not navigate away to the dashboard.
   };
   return (
     <motion.section
@@ -99,10 +103,10 @@ export default function ModeButtons() {
     >
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 className="text-2xl font-black text-[#FFF3D6] md:text-3xl">Choose Your Battle</h2>
-          <p className="mt-1 text-[#BFD6C6]">Every mode and feature, one tap away — no menus to dig through.</p>
+          <h2 className="text-2xl font-black text-cream md:text-3xl">Choose Your Battle</h2>
+          <p className="mt-1 text-sage">Every mode and feature, one tap away — no menus to dig through.</p>
         </div>
-        <span className="text-sm font-bold text-[#F9A8D4]">7 game modes · 9 ways to play</span>
+        <span className="text-sm font-bold text-pink">7 game modes · {user ? "8" : "9"} ways to play</span>
       </div>
       <motion.div
         variants={gridContainer}
@@ -127,19 +131,26 @@ export default function ModeButtons() {
             </Link>
           </motion.div>
         ))}
-        <motion.div variants={gridItem}>
-          <button
-            type="button"
-            onClick={goGuest}
-            disabled={guestBusy}
-            data-mode-tile="play-as-guest"
-            aria-label="Play as Guest — no account needed. Enters the dashboard as a guest."
-            className="mode-tile group relative flex h-full min-h-[132px] w-full flex-col overflow-hidden rounded-2xl border border-[#38BDF8]/30 bg-[#0E2233] p-4 text-left focus-visible:outline-2 focus-visible:outline-[#E040FB] disabled:opacity-60"
-          >
-            <TileInner tile={{ id: "play-as-guest", label: "Play as Guest", desc: guestBusy ? "Starting your guest session…" : "No account needed — jump straight in.", href: "", icon: UserRound, accent: "#38BDF8" }} index={TILES.length} />
-          </button>
-          {guestErr && <p className="mt-2 text-sm text-red-400" role="alert">{guestErr}</p>}
-        </motion.div>
+        {/* Play as Guest tile: an auth entry, so it renders only while
+            signed out. After login (guest or full account) it must not
+            appear (Sumit 2026-12-09) — a guest is already in, and minting
+            a guest session over a real account would drop that account's
+            session. */}
+        {!user && (
+          <motion.div variants={gridItem}>
+            <button
+              type="button"
+              onClick={goGuest}
+              disabled={guestBusy}
+              data-mode-tile="play-as-guest"
+              aria-label="Play as Guest — no account needed. Starts a guest session on the homepage."
+              className="mode-tile group relative flex h-full min-h-[132px] w-full flex-col overflow-hidden rounded-2xl border border-[#38BDF8]/30 bg-[#0E2233] p-4 text-left focus-visible:outline-2 focus-visible:outline-[#E040FB] disabled:opacity-60"
+            >
+              <TileInner tile={{ id: "play-as-guest", label: "Play as Guest", desc: guestBusy ? "Starting your guest session…" : "No account needed — jump straight in.", href: "", icon: UserRound, accent: "#38BDF8" }} index={TILES.length} />
+            </button>
+            {guestErr && <p className="mt-2 text-sm text-red-400" role="alert">{guestErr}</p>}
+          </motion.div>
+        )}
       </motion.div>
     </motion.section>
   );

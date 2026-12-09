@@ -1,10 +1,12 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { z } from "zod";
 import { getUsers, saveUsers, setSession, uid, AVATAR_COLORS, clearGuestSession } from "@/lib/store";
 import { getBackendMode, signUpWithSupabase, friendlyAuthError } from "@/lib/supabase";
+import { markEntered } from "@/lib/entered";
+import { useAuth } from "@/lib/auth";
 
 const schema = z.object({
   username: z.string().min(3, "Username needs at least 3 characters").max(20),
@@ -14,6 +16,13 @@ const schema = z.object({
 
 export default function SignupPage() {
   const router = useRouter();
+  const { user, loading } = useAuth();
+  // Already signed in? Don't leave a signed-in user sitting on the
+  // sign-up form — same rule as /login (Sumit 2026-12-09: after login,
+  // no login/signup option anywhere). Send them to the homepage.
+  useEffect(() => {
+    if (!loading && user) router.replace("/");
+  }, [router, user, loading]);
   const mode = getBackendMode();
   const [err, setErr] = useState("");
   const [msg, setMsg] = useState("");
@@ -32,7 +41,10 @@ export default function SignupPage() {
       if (res.needsConfirmation) { setMsg("Account created — check your email to confirm it, then log in."); return; }
       clearGuestSession();
       window.dispatchEvent(new Event("sdx-session"));
-      router.push("/dashboard");
+      // New account: land on the homepage (entered FullHome) with all
+      // options + PLAY — not the dashboard (Sumit 2026-12-09).
+      markEntered();
+      router.push("/");
       return;
     }
     const users = getUsers();
@@ -42,17 +54,27 @@ export default function SignupPage() {
     users.push(user); saveUsers(users); setSession(user);
     setBusy(false);
     window.dispatchEvent(new Event("sdx-session"));
-    router.push("/dashboard");
+    // New account: land on the homepage (entered FullHome) — not the
+    // dashboard (Sumit 2026-12-09).
+    markEntered();
+    router.push("/");
   };
+  if (loading || user) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-16">
+        <p className="text-sm text-muted text-center">Loading…</p>
+      </div>
+    );
+  }
   return (
     <div className="mx-auto max-w-2xl px-4 py-16">
       <h1 className="text-3xl font-black">Create your <span className="gradient-text">account</span></h1>
-      <p className="text-[#9CA3AF] mt-2 text-sm">
+      <p className="text-muted mt-2 text-sm">
         {mode === "supabase"
           ? "Free forever. Your account is a real Supabase Auth account — password hashed server-side, session persists across devices."
           : "Free forever. Local demo mode stores your account in this browser until Supabase is connected."}
       </p>
-      <p className="text-xs text-[#A78BFA] bg-[#8B5CF6]/10 border border-[#8B5CF6]/30 rounded-lg px-3 py-2 mt-4">
+      <p className="text-xs text-accent bg-[#8B5CF6]/10 border border-[#8B5CF6]/30 rounded-lg px-3 py-2 mt-4">
         An account saves your XP, levels and win stats, and puts you on the leaderboard. Guests can play too — but their progress stays in their browser only.
       </p>
       {mode === "local" && (
@@ -67,7 +89,7 @@ export default function SignupPage() {
         {err && <p className="text-sm text-red-400">{err}</p>}
         {msg && <p className="text-sm text-green-400">{msg}</p>}
         <button disabled={busy} className="w-full gradient-bg rounded-lg py-3 font-black disabled:opacity-50">{busy ? "CREATING…" : "SIGN UP"}</button>
-        <p className="text-sm text-[#9CA3AF] text-center">Already have an account? <Link href="/login" className="text-[#A78BFA] font-bold">Log in</Link></p>
+        <p className="text-sm text-muted text-center">Already have an account? <Link href="/login" className="text-accent font-bold">Log in</Link></p>
       </form>
     </div>
   );

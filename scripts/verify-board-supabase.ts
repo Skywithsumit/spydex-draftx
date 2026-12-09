@@ -15,7 +15,7 @@
 //  solo XP the two disagree, and the board must show the player_statistics
 //  number (== profile/dashboard XP).
 //  Defect 6 — fetchProfileByUsername(): exact match, case-insensitive
-//  fallback ("testdrafter1208" finds "TestDrafter1208"), and null for an
+//  fallback ("jack" finds "JACK"), and null for an
 //  unknown name; UUID lookup still works.
 //  Defect 5 — fetchDailyLeaderboardResult(): returns rows (or an honest
 //  error string) — never a swallowed failure.
@@ -55,14 +55,14 @@ async function main() {
 // --- Defect 3: board XP == player_statistics XP, != old battle math ---
 const board = await fetchLeaderboard();
 check("fetchLeaderboard() returns rows", board.length > 0, `rows=${board.length}`);
-const withSolo = board.find((r) => r.username === "TestDrafter1208");
+const withSolo = board.find((r) => r.username === "JACK");
 if (withSolo) {
-  check("TestDrafter1208 is on the player_statistics board", true, `xp=${withSolo.xp}`);
+  check("JACK is on the player_statistics board", true, `xp=${withSolo.xp}`);
   const battles = await fetchBattlesForUser(withSolo.userId);
   const oldMath = computeStatsForBattles(battles).find((s) => s.userId === withSolo.userId);
   const oldXp = oldMath ? oldMath.xp : 0;
-  // Live-test record (2026-12-08): 125 XP solo + 200 battle (double-counted
-  // auction battle) = 325 in player_statistics; battle-only math gives 200.
+  // Live-test record (2026-12-09 deploy check): JACK (renamed from
+  // TestDrafter1208) at 225 XP, solo-inclusive; battle-only math gives less.
   check(
     "player_statistics XP (board) differs from old battle-derived XP for a solo-XP player — the old board was wrong",
     withSolo.xp !== oldXp,
@@ -70,14 +70,14 @@ if (withSolo) {
   );
   check("player_statistics XP is the larger, solo-inclusive number", withSolo.xp > oldXp, `+${withSolo.xp - oldXp} solo XP now counted`);
 } else {
-  check("TestDrafter1208 is on the player_statistics board (live test account present)", false, "account not found — live data changed?");
+  check("JACK is on the player_statistics board (live test account present)", false, "account not found — live data changed?");
 }
 
 // --- Defect 6: profile by username ---
-const byName = await fetchProfileByUsername("TestDrafter1208");
-check("fetchProfileByUsername('TestDrafter1208') resolves", byName !== null, byName ? `id=${byName.id}` : "");
-const byLower = await fetchProfileByUsername("testdrafter1208");
-check("fetchProfileByUsername('testdrafter1208') resolves case-insensitively to the same profile", byLower?.id === byName?.id);
+const byName = await fetchProfileByUsername("JACK");
+check("fetchProfileByUsername('JACK') resolves", byName !== null, byName ? `id=${byName.id}` : "");
+const byLower = await fetchProfileByUsername("jack");
+check("fetchProfileByUsername('jack') resolves case-insensitively to the same profile", byLower?.id === byName?.id);
 const byMissing = await fetchProfileByUsername("no-such-player-xyz");
 check("fetchProfileByUsername('no-such-player-xyz') returns null", byMissing === null);
 if (byName) {

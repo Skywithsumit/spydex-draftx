@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { fetchBattlesForUser } from "@/lib/supabase";
 
 export default function HistoryPage() {
-  const { user: authUser, mode } = useAuth();
+  const { user: authUser, loading, mode } = useAuth();
   const localBattles: BattleRecord[] = useBrowserValue("battles", () => getBattles(), []);
   const localUserId: string | null = useBrowserValue("session-id", () => getSession()?.id || null, null);
   const [sbBattles, setSbBattles] = useState<BattleRecord[]>([]);
@@ -24,11 +24,11 @@ export default function HistoryPage() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-10">
       <h1 className="text-3xl font-black">Battle <span className="gradient-text">History</span></h1>
-      <p className="text-[#9CA3AF] mt-2 text-sm">{mode === "supabase" ? "Your battles from Supabase, newest first." : "Every battle stored in this browser, newest first."}</p>
-      {mode === "supabase" && !sbLoaded && <p className="text-sm text-[#9CA3AF] mt-6">Loading your battles from Supabase…</p>}
-      {mode === "supabase" && !authUser && <p className="text-sm text-amber-300 mt-6">Log in to see your battle history. <Link href="/login" className="font-bold underline">Log in →</Link></p>}
+      <p className="text-muted mt-2 text-sm">{mode === "supabase" ? "Your battles from Supabase, newest first." : "Every battle stored in this browser, newest first."}</p>
+      {mode === "supabase" && !sbLoaded && <p className="text-sm text-muted mt-6">Loading your battles from Supabase…</p>}
+      {mode === "supabase" && !loading && !authUser && <p className="text-sm text-amber-300 mt-6">Log in to see your battle history. <Link href="/login" className="font-bold underline">Log in →</Link></p>}
       {battles.length === 0 ? (
-        <div className="glass rounded-2xl p-8 mt-6 text-center"><p className="text-[#9CA3AF]">No battles yet.</p><Link href="/create" className="gradient-bg rounded-lg px-6 py-3 font-black inline-block mt-4">Create your first battle</Link></div>
+        <div className="glass rounded-2xl p-8 mt-6 text-center"><p className="text-muted">No battles yet.</p><Link href="/create" className="gradient-bg rounded-lg px-6 py-3 font-black inline-block mt-4">Create your first battle</Link></div>
       ) : (
         <div className="space-y-3 mt-6">{battles.map((b) => {
           const mine = userId ? [...b.teamA.playerIds, ...b.teamB.playerIds].includes(userId) : false;
@@ -37,7 +37,7 @@ export default function HistoryPage() {
             <div key={b.id} className="glass rounded-2xl p-5 flex flex-wrap items-center gap-4">
               <div className="flex-1 min-w-52">
                 <div className="font-bold">{b.teamA.name} <span className="gradient-text">vs</span> {b.teamB.name}</div>
-                <div className="text-xs text-[#9CA3AF] mt-1">{new Date(b.createdAt).toLocaleString()} · Room {b.roomCode} · MVP {mvpName(b)}</div>
+                <div className="text-xs text-muted mt-1">{new Date(b.createdAt).toLocaleString()} · Room {b.roomCode} · MVP {mvpName(b)}</div>
               </div>
               <span className="font-black text-lg">{b.aPoints}–{b.bPoints}</span>
               {mine && <span className={`text-sm font-black ${won ? "text-green-400" : "text-red-400"}`}>{won ? "WIN" : "LOSS"}</span>}

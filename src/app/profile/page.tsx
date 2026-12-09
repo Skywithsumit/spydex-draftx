@@ -14,5 +14,5 @@ export default function ProfileIndexPage() {
     if (user) router.replace(`/profile/${encodeURIComponent(user.username)}`);
     else router.replace("/login");
   }, [router, user, loading]);
-  return <p className="text-center py-20 text-[#9CA3AF]">Loading profile…</p>;
+  return <p className="text-center py-20 text-muted">Loading profile…</p>;
 }

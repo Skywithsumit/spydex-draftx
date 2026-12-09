@@ -80,7 +80,10 @@ const browser = await chromium.launch({ executablePath: exe });
   check("lobby: Invite Friends button shows", await page.getByRole("button", { name: "Invite Friends" }).count() > 0);
   check("lobby: Game Settings shows Game/Anime/Mode/Rounds/Speed", await page.getByText("Game Settings").count() > 0 && await page.getByText("Naruto", { exact: true }).count() > 0 && await page.getByText("Rounds:").count() > 0);
   check("lobby: Players (2/8) shows host + Player 2 + Host badge", await page.getByText("Players (2/8)").count() > 0 && await page.getByText("Host", { exact: true }).count() > 0 && await page.getByText("Player 2").count() > 0);
-  check("lobby: empty slots show Waiting for player...", await page.getByText("Waiting for player...").count() > 0);
+  // Restyled lobby (QR task): the shared LobbyPlayers card shows real
+  // players only — no "Waiting for player..." filler rows — and a green
+  // "Lobby Active" pill once 2+ players are in.
+  check("lobby: Lobby Active pill shows with 2 players in", await page.getByText("Lobby Active").count() > 0);
   check("lobby: Leave Room + Start Game show", await page.getByRole("button", { name: "Leave Room" }).count() > 0 && await page.getByRole("button", { name: /Start Game/ }).count() > 0);
   await page.screenshot({ path: path.join(OUT, "02-lobby-desktop.png"), fullPage: true });
   check("lobby: no horizontal overflow (desktop)", (await overflow(page)) === 0, `${await overflow(page)}px`);

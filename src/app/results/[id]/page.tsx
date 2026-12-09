@@ -28,7 +28,7 @@ export default function ResultsPage() {
   const params = useParams(); const id = String(params.id || "");
   // All hooks before any early return (rules-of-hooks). State is initialised
   // lazily from localStorage so the page never needs a setState-in-effect.
-  const { user: authUser, mode } = useAuth();
+  const { user: authUser, loading, mode } = useAuth();
   const localBattle: BattleRecord | null = useBrowserValue(`battle-${id}`, () => getBattle(id) || null, null);
   const localVotes: Vote[] = useBrowserValue("votes", () => getVotes(), []);
   const localUserId: string | null = useBrowserValue("session-id", () => getSession()?.id || null, null);
@@ -50,8 +50,8 @@ export default function ResultsPage() {
   const battle: BattleRecord | null = mode === "supabase" ? sbData?.battle || null : localBattle;
   const votes: Vote[] = mode === "supabase" ? sbData?.votes || [] : localVotes;
   const userId: string | null = mode === "supabase" ? authUser?.id || null : localUserId;
-  if (mode === "supabase" && !sbLoaded) return <p className="text-center py-20 text-[#9CA3AF]">Loading results from Supabase…</p>;
-  if (!battle) return <div className="mx-auto max-w-3xl px-4 py-20 text-center"><h1 className="text-2xl font-black">Results not found</h1><Link href="/history" className="text-[#A78BFA] font-bold">View history →</Link></div>;
+  if (mode === "supabase" && !sbLoaded) return <p className="text-center py-20 text-muted">Loading results from Supabase…</p>;
+  if (!battle) return <div className="mx-auto max-w-3xl px-4 py-20 text-center"><h1 className="text-2xl font-black">Results not found</h1><Link href="/history" className="text-accent font-bold">View history →</Link></div>;
   const closed = battle.votesClosed || false;
   const isParticipant = userId ? [...battle.teamA.playerIds, ...battle.teamB.playerIds].includes(userId) : false;
   const myTeam: "A" | "B" | null = userId ? (battle.teamA.playerIds.includes(userId) ? "A" : battle.teamB.playerIds.includes(userId) ? "B" : null) : null;
@@ -88,16 +88,16 @@ export default function ResultsPage() {
       <h1 className="text-3xl font-black">Battle Results</h1>
       {mode === "supabase" && <p className="text-xs text-green-300 mt-2">● Live from Supabase — votes are enforced server-side (cast_vote RPC).</p>}
       <div className="glass rounded-2xl p-6 mt-6 text-center">
-        <p className="text-sm text-[#9CA3AF]">Simulator winner (official result)</p>
+        <p className="text-sm text-muted">Simulator winner (official result)</p>
         <p className="text-2xl font-black mt-1">Team {battle.winner} — {battle.winner === "A" ? battle.teamA.name : battle.teamB.name} <span className="gradient-text">({battle.aPoints}–{battle.bPoints})</span></p>
-        <p className="text-sm text-[#9CA3AF] mt-2">MVP: <b className="text-white">{battle.mvp}</b></p>
-        <p className="text-sm text-[#9CA3AF] mt-3">{battle.explanation}</p>
-        <Link href={`/battle/${battle.id}`} className="text-[#A78BFA] font-bold text-sm mt-3 inline-block">Replay the battle arena →</Link>
+        <p className="text-sm text-muted mt-2">MVP: <b className="text-white">{battle.mvp}</b></p>
+        <p className="text-sm text-muted mt-3">{battle.explanation}</p>
+        <Link href={`/battle/${battle.id}`} className="text-accent font-bold text-sm mt-3 inline-block">Replay the battle arena →</Link>
       </div>
       <h2 className="text-xl font-black mt-10">Community Voting</h2>
-      <p className="text-sm text-[#9CA3AF] mt-1">Community votes are separate from the simulator winner. No self-voting, one vote per category. Results stay hidden until voting closes.</p>
-      {!userId && <p className="text-sm text-amber-300 mt-3">Log in to vote. <Link href="/login" className="font-bold underline">Log in →</Link></p>}
-      {isParticipant && <p className="text-sm text-[#9CA3AF] mt-3">You played on Team {myTeam} — you can vote for the other team only.</p>}
+      <p className="text-sm text-muted mt-1">Community votes are separate from the simulator winner. No self-voting, one vote per category. Results stay hidden until voting closes.</p>
+      {!loading && !userId && <p className="text-sm text-amber-300 mt-3">Log in to vote. <Link href="/login" className="font-bold underline">Log in →</Link></p>}
+      {isParticipant && <p className="text-sm text-muted mt-3">You played on Team {myTeam} — you can vote for the other team only.</p>}
       {err && <p className="text-sm text-red-400 mt-3">{err}</p>}
       <div className="space-y-4 mt-4">
         {CATEGORIES.map((cat) => {
@@ -105,14 +105,14 @@ export default function ResultsPage() {
           const myVote = votes.find((v) => v.battleId === battle.id && v.category === cat.id && v.voterId === userId);
           return (
             <div key={cat.id} className="glass rounded-2xl p-5">
-              <h3 className="font-black">{cat.label}</h3><p className="text-xs text-[#9CA3AF]">{cat.desc}</p>
+              <h3 className="font-black">{cat.label}</h3><p className="text-xs text-muted">{cat.desc}</p>
               {closed ? (
                 <div className="mt-3 space-y-2">
                   <div className="flex justify-between text-sm"><span>Team A — {battle.teamA.name}</span><b>{c.A} vote{c.A === 1 ? "" : "s"}</b></div>
                   <div className="h-2 rounded bg-white/10 overflow-hidden"><div className="h-full bg-[#8B5CF6]" style={{ width: `${c.total ? (c.A / c.total) * 100 : 0}%` }} /></div>
                   <div className="flex justify-between text-sm"><span>Team B — {battle.teamB.name}</span><b>{c.B} vote{c.B === 1 ? "" : "s"}</b></div>
                   <div className="h-2 rounded bg-white/10 overflow-hidden"><div className="h-full bg-[#38BDF8]" style={{ width: `${c.total ? (c.B / c.total) * 100 : 0}%` }} /></div>
-                  <p className="text-xs text-[#9CA3AF]">{c.total} total votes · Winner: {c.A === c.B ? "Tie" : c.A > c.B ? "Team A" : "Team B"}</p>
+                  <p className="text-xs text-muted">{c.total} total votes · Winner: {c.A === c.B ? "Tie" : c.A > c.B ? "Team A" : "Team B"}</p>
                 </div>
               ) : (
                 <div className="flex flex-wrap gap-3 mt-3">
@@ -128,7 +128,7 @@ export default function ResultsPage() {
         })}
       </div>
       {!closed && isParticipant && <button onClick={doClose} disabled={busy} className="mt-6 glass rounded-lg px-6 py-3 font-bold disabled:opacity-50">Close voting & reveal results</button>}
-      {!closed && !isParticipant && <p className="text-sm text-[#9CA3AF] mt-6">Results are revealed when a participant closes voting.</p>}
+      {!closed && !isParticipant && <p className="text-sm text-muted mt-6">Results are revealed when a participant closes voting.</p>}
       {closed && <p className="text-sm text-green-400 mt-4">Voting is closed — results above are final.</p>}
     </div>
   );

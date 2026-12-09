@@ -100,11 +100,11 @@ function saveState(s: BacState) {
 function BrandRow() {
   return (
     <div className="flex items-center gap-2.5" aria-label="SPYDEX DRAFTX">
-      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#7C3AED] to-[#A855F7] text-[11px] font-black tracking-wide text-white shadow-[0_0_16px_rgba(168,85,247,0.6)]">SDX</span>
+      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#7C3AED] to-[#A855F7] text-xs font-black tracking-wide text-white shadow-[0_0_16px_rgba(168,85,247,0.6)]">SDX</span>
       <span className="text-lg font-black uppercase tracking-wide">
         <span className="bg-gradient-to-r from-[#A855F7] via-[#E879F9] to-[#38BDF8] bg-clip-text text-transparent">SPYDEX DRAFTX</span>
       </span>
-      <span className="hidden rounded-full border border-[#A855F7]/40 px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider text-[#9AA3C7] sm:inline">Build a Character</span>
+      <span className="hidden rounded-full border border-[#A855F7]/40 px-2.5 py-0.5 text-xs font-black uppercase tracking-wider text-fog sm:inline">Build a Character</span>
     </div>
   );
 }
@@ -113,7 +113,7 @@ function BrandRow() {
 function ErrorBox({ message }: { message: string }) {
   return (
     <div className={`${G.stateBox} mt-4 border-[#EF4444]/50 bg-[#EF4444]/10`} role="alert">
-      <p className={`${G.stateTitle} text-[#FCA5A5]`}>Something needs attention</p>
+      <p className={`${G.stateTitle} text-rose-light`}>Something needs attention</p>
       <p className={G.stateText}>{message}</p>
     </div>
   );
@@ -472,7 +472,7 @@ function BuildACharacterInner() {
       <div className="mx-auto max-w-6xl px-4 py-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <BrandRow />
-          <Link href="/" className="inline-flex items-center gap-1 text-sm font-bold text-[#A78BFA] hover:text-white">
+          <Link href="/" className="inline-flex items-center gap-1 text-sm font-bold text-accent hover:text-white">
             <ArrowLeft size={16} /> Back home
           </Link>
         </div>
@@ -502,8 +502,8 @@ function BuildACharacterInner() {
                 <label className={`${G.label} mt-4 block`} htmlFor="bac-name">Your name</label>
                 <input id="bac-name" value={myName} onChange={(e) => setMyName(e.target.value)} placeholder="Player 1" className={`${G.input} mt-1`} />
                 <div className="mt-4 grid grid-cols-2 gap-2" role="group" aria-label="Players">
-                  <button type="button" onClick={() => setSolo(true)} aria-pressed={solo} className={`rounded-xl border-2 px-3 py-2.5 text-sm font-black transition hover:-translate-y-0.5 ${solo ? "border-[#A855F7] bg-[#A855F7]/15 text-white shadow-[0_0_16px_rgba(168,85,247,0.35)]" : "border-white/15 bg-[#1A1A35] text-[#9AA3C7]"}`}>Solo · 1 player</button>
-                  <button type="button" onClick={() => setSolo(false)} aria-pressed={!solo} className={`rounded-xl border-2 px-3 py-2.5 text-sm font-black transition hover:-translate-y-0.5 ${!solo ? "border-[#A855F7] bg-[#A855F7]/15 text-white shadow-[0_0_16px_rgba(168,85,247,0.35)]" : "border-white/15 bg-[#1A1A35] text-[#9AA3C7]"}`}>Multiplayer · 2–6</button>
+                  <button type="button" onClick={() => setSolo(true)} aria-pressed={solo} className={`rounded-xl border-2 px-3 py-2.5 text-sm font-black transition hover:-translate-y-0.5 ${solo ? "border-[#A855F7] bg-[#A855F7]/15 text-white shadow-[0_0_16px_rgba(168,85,247,0.35)]" : "border-white/15 bg-[#1A1A35] text-fog"}`}>Solo · 1 player</button>
+                  <button type="button" onClick={() => setSolo(false)} aria-pressed={!solo} className={`rounded-xl border-2 px-3 py-2.5 text-sm font-black transition hover:-translate-y-0.5 ${!solo ? "border-[#A855F7] bg-[#A855F7]/15 text-white shadow-[0_0_16px_rgba(168,85,247,0.35)]" : "border-white/15 bg-[#1A1A35] text-fog"}`}>Multiplayer · 2–6</button>
                 </div>
                 {!solo && (
                   <label className={`${G.label} mt-4 block`} htmlFor="bac-count">Players (room size)
@@ -541,11 +541,11 @@ function BuildACharacterInner() {
                   <button key={s.id} type="button" onClick={() => setScenarioId(s.id)} aria-pressed={selected} style={{ animationDelay: `${i * 40}ms` }} className={`bac-fade-up rounded-2xl border-2 p-4 text-left transition hover:-translate-y-0.5 ${selected ? "border-[#A855F7] bg-[#A855F7]/10 shadow-[0_0_20px_rgba(168,85,247,0.3)]" : "border-white/10 bg-[#151528] hover:border-white/30"}`}>
                     <span className="flex items-center justify-between gap-2">
                       <span className="text-base font-black text-white">{s.name}</span>
-                      <span className="rounded-full bg-[#F59E0B]/15 px-2 py-0.5 text-xs font-black text-[#F59E0B]">Budget ${s.budget}</span>
+                      <span className="rounded-full bg-[#F59E0B]/15 px-2 py-0.5 text-xs font-black text-amber">Budget ${s.budget}</span>
                     </span>
-                    <span className="mt-1 block text-sm leading-relaxed text-[#CBD5E1]">{s.objective}</span>
-                    <span className="mt-2 block text-xs font-bold leading-relaxed text-[#F59E0B]">Restriction: {s.restrictionText}</span>
-                    <span className="mt-1 block text-xs font-bold leading-relaxed text-[#22C55E]">Scoring: {s.scoringText}</span>
+                    <span className="mt-1 block text-sm leading-relaxed text-slate">{s.objective}</span>
+                    <span className="mt-2 block text-xs font-bold leading-relaxed text-amber">Restriction: {s.restrictionText}</span>
+                    <span className="mt-1 block text-xs font-bold leading-relaxed text-leaf">Scoring: {s.scoringText}</span>
                   </button>
                 );
               })}
@@ -567,7 +567,7 @@ function BuildACharacterInner() {
             </div>
             {shareText && (
               <div className={`${G.panel} mt-3 p-3`}>
-                <p className="text-xs font-bold text-[#9AA3C7]">Automatic copy isn&apos;t available — copy this link manually:</p>
+                <p className="text-xs font-bold text-fog">Automatic copy isn&apos;t available — copy this link manually:</p>
                 <p className="mt-1 break-all text-sm font-bold text-white">{shareText}</p>
               </div>
             )}
@@ -587,23 +587,23 @@ function BuildACharacterInner() {
             <div className="mt-5 grid gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,5fr)_minmax(0,5fr)_240px]">
               <div className="space-y-4">
                 <div className={`${G.panel} p-5`}>
-                  <div className="flex items-center gap-2 text-sm font-black text-[#9AA3C7]"><Users size={16} /> Room Code</div>
+                  <div className="flex items-center gap-2 text-sm font-black text-fog"><Users size={16} /> Room Code</div>
                   <div className="mt-2 flex items-center gap-3">
                     <span className="text-4xl font-black tracking-[0.15em] text-white" data-testid="bac-room-code">{room.code}</span>
-                    <button type="button" onClick={copyLink} aria-label="Copy room code" className="rounded-lg border border-white/15 p-2 text-[#9AA3C7] transition hover:text-white"><Copy size={18} /></button>
+                    <button type="button" onClick={copyLink} aria-label="Copy room code" className="rounded-lg border border-white/15 p-2 text-fog transition hover:text-white"><Copy size={18} /></button>
                   </div>
                   <button type="button" onClick={copyLink} className={`${G.btnPrimary} mt-4 w-full py-3 text-sm`}>Invite Friends</button>
                 </div>
                 <div className={`${G.panel} p-5`}>
                   <h2 className="text-base font-black text-white">Game Settings</h2>
                   <ul className="mt-3 space-y-2.5 text-sm">
-                    <li className="flex items-center gap-2 text-[#CBD5E1]"><Users size={16} style={{ color: GC.primary2 }} /> Game: <b className="text-white">Build a Character</b></li>
-                    <li className="flex items-center gap-2 text-[#CBD5E1]"><Trophy size={16} style={{ color: GC.gold }} /> Scenario: <b className="text-white">{scenario.name}</b></li>
-                    <li className="flex items-center gap-2 text-[#CBD5E1]"><Zap size={16} style={{ color: GC.cyan }} /> Speed: <b className="text-white">{BUILD_SPEED_LABELS[room.speed]} · {formatTimer(buildDurationSec(room.speed))}</b></li>
-                    <li className="flex items-center gap-2 text-[#CBD5E1]"><Coins size={16} style={{ color: GC.gold }} /> Budget: <b className="text-white">${scenario.budget}</b></li>
-                    <li className="flex items-center gap-2 text-[#CBD5E1]"><Timer size={16} style={{ color: GC.green }} /> Mode: <b className="text-white">{room.solo ? "Solo" : "Multiplayer · two tabs / pass-and-play"}</b></li>
+                    <li className="flex items-center gap-2 text-slate"><Users size={16} style={{ color: GC.primary2 }} /> Game: <b className="text-white">Build a Character</b></li>
+                    <li className="flex items-center gap-2 text-slate"><Trophy size={16} style={{ color: GC.gold }} /> Scenario: <b className="text-white">{scenario.name}</b></li>
+                    <li className="flex items-center gap-2 text-slate"><Zap size={16} style={{ color: GC.cyan }} /> Speed: <b className="text-white">{BUILD_SPEED_LABELS[room.speed]} · {formatTimer(buildDurationSec(room.speed))}</b></li>
+                    <li className="flex items-center gap-2 text-slate"><Coins size={16} style={{ color: GC.gold }} /> Budget: <b className="text-white">${scenario.budget}</b></li>
+                    <li className="flex items-center gap-2 text-slate"><Timer size={16} style={{ color: GC.green }} /> Mode: <b className="text-white">{room.solo ? "Solo" : "Multiplayer · two tabs / pass-and-play"}</b></li>
                   </ul>
-                  <p className="mt-3 rounded-lg bg-white/5 px-3 py-2 text-xs leading-relaxed text-[#9AA3C7]">{scenario.objective} {scenario.restrictionText}</p>
+                  <p className="mt-3 rounded-lg bg-white/5 px-3 py-2 text-xs leading-relaxed text-fog">{scenario.objective} {scenario.restrictionText}</p>
                 </div>
               </div>
               <div className={`${G.panel} p-5`}>
@@ -619,9 +619,9 @@ function BuildACharacterInner() {
                         {ready ? (
                           <span className={G.check} title="Ready"><Check size={14} /></span>
                         ) : (
-                          <span className="flex h-6 w-6 items-center justify-center rounded-full border border-white/20 text-[#9AA3C7]" title="Not ready yet"><Clock size={13} /></span>
+                          <span className="flex h-6 w-6 items-center justify-center rounded-full border border-white/20 text-fog" title="Not ready yet"><Clock size={13} /></span>
                         )}
-                        <button type="button" onClick={() => toggleReady(p.id)} aria-pressed={ready} className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-black transition active:scale-95 ${ready ? "bg-[#22C55E]/15 text-[#22C55E]" : "bg-[#A855F7]/15 text-white hover:bg-[#A855F7]/25"}`}>
+                        <button type="button" onClick={() => toggleReady(p.id)} aria-pressed={ready} className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-black transition active:scale-95 ${ready ? "bg-[#22C55E]/15 text-leaf" : "bg-[#A855F7]/15 text-white hover:bg-[#A855F7]/25"}`}>
                           {ready ? "Ready ✓" : "Mark ready"}
                         </button>
                       </li>
@@ -629,15 +629,15 @@ function BuildACharacterInner() {
                   })}
                   {!room.solo && Array.from({ length: Math.max(0, playerCount - room.players.length) }).map((_, i) => (
                     <li key={`empty-${i}`} className="flex items-center gap-3 rounded-xl bg-[#1A1A35]/50 px-3 py-2.5">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-sm font-black text-[#9AA3C7]">?</span>
-                      <span className="text-sm text-[#6B7396]">Waiting for player...</span>
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-sm font-black text-fog">?</span>
+                      <span className="text-sm text-slate-dim">Waiting for player...</span>
                     </li>
                   ))}
                 </ul>
                 {!room.solo && room.players.length < 6 && (
-                  <button type="button" onClick={addPlayerSlot} className="mt-3 w-full rounded-xl border border-dashed border-white/25 px-4 py-2.5 text-sm font-bold text-[#9AA3C7] transition hover:text-white">+ Add a player on this device</button>
+                  <button type="button" onClick={addPlayerSlot} className="mt-3 w-full rounded-xl border border-dashed border-white/25 px-4 py-2.5 text-sm font-bold text-fog transition hover:text-white">+ Add a player on this device</button>
                 )}
-                <p className="mt-3 text-xs leading-relaxed text-[#6B7396]">Two tabs in this browser play as two clients — or pass-and-play on one device, where each player&apos;s picks stay hidden from the others. Everyone must be ready before the game starts.</p>
+                <p className="mt-3 text-xs leading-relaxed text-slate-dim">Two tabs in this browser play as two clients — or pass-and-play on one device, where each player&apos;s picks stay hidden from the others. Everyone must be ready before the game starts.</p>
               </div>
               {/* Lobby art (reference Panel 2, right): original swordsman art. */}
               <div className={`${G.panel} relative hidden overflow-hidden xl:block`}>
@@ -653,7 +653,7 @@ function BuildACharacterInner() {
               </button>
             </div>
             {!room.solo && !allReady && (
-              <p className="mt-2 text-center text-xs font-bold text-[#9AA3C7]">Start unlocks when every player is ready ({room.players.filter((p) => room.ready[p.id]).length}/{room.players.length} ready).</p>
+              <p className="mt-2 text-center text-xs font-bold text-fog">Start unlocks when every player is ready ({room.players.filter((p) => room.ready[p.id]).length}/{room.players.length} ready).</p>
             )}
           </div>
         )}
@@ -662,25 +662,25 @@ function BuildACharacterInner() {
         {phase === "build" && room && options && builder && (
           <div className="bac-fade-up" key={`build-${room.code}`}>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-              <button type="button" onClick={() => { setPhase("lobby"); }} className="inline-flex items-center gap-1 text-lg font-black text-white transition hover:text-[#A78BFA]"><ArrowLeft size={20} /> Build a Character</button>
+              <button type="button" onClick={() => { setPhase("lobby"); }} className="inline-flex items-center gap-1 text-lg font-black text-white transition hover:text-accent"><ArrowLeft size={20} /> Build a Character</button>
               <div className="flex items-center gap-3">
-                <span className={`${G.money} inline-flex items-center gap-1.5 text-base`}><Coins size={18} /> Budget: ${remaining} <span className="text-xs font-bold text-[#9AA3C7]">(spent ${spent} / ${scenario.budget})</span></span>
+                <span className={`${G.money} inline-flex items-center gap-1.5 text-base`}><Coins size={18} /> Budget: ${remaining} <span className="text-xs font-bold text-fog">(spent ${spent} / ${scenario.budget})</span></span>
                 <span className={(secondsLeft ?? 999) <= 15 ? G.timerUrgent : G.timer}><Timer size={15} /> {formatTimer(secondsLeft ?? buildDurationSec(room.speed))}</span>
               </div>
             </div>
 
             {!room.solo && (
               <div className="mt-4 flex flex-wrap items-center gap-2" aria-label="Choose who is building">
-                <span className="text-sm font-black text-[#9AA3C7]">Building as:</span>
+                <span className="text-sm font-black text-fog">Building as:</span>
                 {room.players.map((p) => {
                   const done = isBuildComplete(room.builds[p.id]?.picks ?? {});
                   return (
-                    <button key={p.id} type="button" onClick={() => { setBuilderId(p.id); setCategory("strength"); setPickError(""); }} aria-pressed={builderId === p.id} className={`inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1.5 text-sm font-black transition active:scale-95 ${builderId === p.id ? "border-[#A855F7] bg-[#A855F7]/20 text-white" : "border-white/15 text-[#9AA3C7] hover:text-white"}`}>
-                      {p.name} {done && <Check size={14} className="text-[#22C55E]" />}
+                    <button key={p.id} type="button" onClick={() => { setBuilderId(p.id); setCategory("strength"); setPickError(""); }} aria-pressed={builderId === p.id} className={`inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1.5 text-sm font-black transition active:scale-95 ${builderId === p.id ? "border-[#A855F7] bg-[#A855F7]/20 text-white" : "border-white/15 text-fog hover:text-white"}`}>
+                      {p.name} {done && <Check size={14} className="text-leaf" />}
                     </button>
                   );
                 })}
-                <span className="text-xs text-[#6B7396]">Simultaneous build — switch players to build each character; picks stay hidden per player.</span>
+                <span className="text-xs text-slate-dim">Simultaneous build — switch players to build each character; picks stay hidden per player.</span>
               </div>
             )}
 
@@ -690,7 +690,7 @@ function BuildACharacterInner() {
                   {BUILD_CATEGORIES.map((c) => {
                     const Icon = CATEGORY_ICONS[c];
                     return (
-                      <button key={c} type="button" role="tab" aria-selected={category === c} onClick={() => { setCategory(c); setPickError(""); }} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-black transition active:scale-95 ${category === c ? "bg-[#7C3AED] text-white" : myPicks[c] ? "bg-[#22C55E]/15 text-[#22C55E]" : "bg-white/5 text-[#9AA3C7] hover:text-white"}`}>
+                      <button key={c} type="button" role="tab" aria-selected={category === c} onClick={() => { setCategory(c); setPickError(""); }} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-black transition active:scale-95 ${category === c ? "bg-[#7C3AED] text-white" : myPicks[c] ? "bg-[#22C55E]/15 text-leaf" : "bg-white/5 text-fog hover:text-white"}`}>
                         <Icon size={14} /> {CATEGORY_LABEL[c]} {myPicks[c] && <Check size={13} />}
                       </button>
                     );
@@ -726,16 +726,16 @@ function BuildACharacterInner() {
                           )}
                         </span>
                         <span className="mt-2 block text-sm font-black leading-tight" style={{ color: selected ? color : "#FFFFFF" }}>{option.tierName}</span>
-                        <span className="mt-1 block text-xs font-bold leading-tight text-[#CBD5E1]">{option.sourceName}</span>
-                        <span className="mt-0.5 block text-[11px] font-bold text-[#9AA3C7]">{CATEGORY_STAT_LABEL[category]} {option.value} · {universeName(option.sourceUniverse)}</span>
+                        <span className="mt-1 block text-xs font-bold leading-tight text-slate">{option.sourceName}</span>
+                        <span className="mt-0.5 block text-xs font-bold text-fog">{CATEGORY_STAT_LABEL[category]} {option.value} · {universeName(option.sourceUniverse)}</span>
                         <span className="mt-1.5 block text-lg font-black" style={{ color }}>${option.price}</span>
                       </button>
                     );
                   })}
                 </div>
                 {pickError && <p className="mt-3 text-center text-sm font-bold text-red-400" role="alert">{pickError}</p>}
-                <p className="mt-3 text-center text-xs text-[#9AA3C7]">
-                  {scenario.restrictionText} Remaining budget after every pick: <b className="text-[#F59E0B]">${remaining}</b>.
+                <p className="mt-3 text-center text-xs text-fog">
+                  {scenario.restrictionText} Remaining budget after every pick: <b className="text-amber">${remaining}</b>.
                 </p>
                 <div className="mt-4 flex justify-center">
                   {nextCategory ? (
@@ -749,7 +749,7 @@ function BuildACharacterInner() {
                   )}
                 </div>
                 {isBuildComplete(myPicks) && nextCategory === null && (
-                  <p className="mt-2 text-center text-sm font-bold text-[#22C55E]">All 4 traits picked — spent ${spent} of ${scenario.budget}.</p>
+                  <p className="mt-2 text-center text-sm font-bold text-leaf">All 4 traits picked — spent ${spent} of ${scenario.budget}.</p>
                 )}
               </div>
 
@@ -760,29 +760,29 @@ function BuildACharacterInner() {
                   <Image src="/images/build-a-character-silhouette.webp" alt="Your character, not built yet — a hooded silhouette" fill className="object-cover object-top" sizes="224px" />
                   <span className="absolute inset-x-0 bottom-2 text-center text-lg font-black tracking-widest text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">???</span>
                 </div>
-                <p className="mt-2 text-center text-xs text-[#9AA3C7]">{builder.name}&apos;s build · {Object.keys(myPicks).length}/4 traits picked</p>
+                <p className="mt-2 text-center text-xs text-fog">{builder.name}&apos;s build · {Object.keys(myPicks).length}/4 traits picked</p>
                 <div className="mt-4 space-y-3">
                   {BUILD_CATEGORIES.map((c) => {
                     const v = myPicks[c]?.value ?? 0;
                     return (
                       <div key={c}>
-                        <div className="flex justify-between text-xs font-black text-[#CBD5E1]">
+                        <div className="flex justify-between text-xs font-black text-slate">
                           <span>{c === "strength" ? "Power" : CATEGORY_LABEL[c]}</span>
                           <span>{v > 0 ? v : "—"}</span>
                         </div>
                         <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-white/10">
                           <div className="h-full rounded-full transition-all duration-500" style={{ width: `${v}%`, background: BAR_COLORS[c] }} />
                         </div>
-                        {myPicks[c] && <p className="mt-0.5 truncate text-[11px] text-[#9AA3C7]">{myPicks[c]!.tierName} — {myPicks[c]!.sourceName} (${myPicks[c]!.price})</p>}
+                        {myPicks[c] && <p className="mt-0.5 truncate text-xs text-fog">{myPicks[c]!.tierName} — {myPicks[c]!.sourceName} (${myPicks[c]!.price})</p>}
                       </div>
                     );
                   })}
                 </div>
                 {currentScore && (
                   <div className="mt-4 rounded-xl bg-white/5 p-3 text-sm">
-                    <p className="flex justify-between font-bold text-[#CBD5E1]"><span>Overall power</span><b className="text-white">{currentScore.overall}</b></p>
-                    <p className="flex justify-between font-bold text-[#CBD5E1]"><span>Synergy</span><b className="text-white">{currentScore.synergy} / 10</b></p>
-                    <p className="flex justify-between font-bold text-[#CBD5E1]"><span>Final score</span><b className="text-[#F59E0B]">{currentScore.finalScore}</b></p>
+                    <p className="flex justify-between font-bold text-slate"><span>Overall power</span><b className="text-white">{currentScore.overall}</b></p>
+                    <p className="flex justify-between font-bold text-slate"><span>Synergy</span><b className="text-white">{currentScore.synergy} / 10</b></p>
+                    <p className="flex justify-between font-bold text-slate"><span>Final score</span><b className="text-amber">{currentScore.finalScore}</b></p>
                   </div>
                 )}
               </div>
@@ -804,10 +804,10 @@ function BuildACharacterInner() {
             ) : (
               <>
                 <div className="mt-4 flex flex-wrap items-center gap-2" aria-label="Choose who is voting">
-                  <span className="text-sm font-black text-[#9AA3C7]">Voting as:</span>
+                  <span className="text-sm font-black text-fog">Voting as:</span>
                   {completedBuilds.map((b) => (
-                    <button key={b.playerId} type="button" onClick={() => setVotingAs(b.playerId)} aria-pressed={votingAs === b.playerId} className={`rounded-full border-2 px-3 py-1.5 text-sm font-black transition active:scale-95 ${votingAs === b.playerId ? "border-[#A855F7] bg-[#A855F7]/20 text-white" : "border-white/15 text-[#9AA3C7] hover:text-white"}`}>
-                      {b.playerName} {room.votes.some((v) => v.voterId === b.playerId) && <Check size={13} className="inline text-[#22C55E]" />}
+                    <button key={b.playerId} type="button" onClick={() => setVotingAs(b.playerId)} aria-pressed={votingAs === b.playerId} className={`rounded-full border-2 px-3 py-1.5 text-sm font-black transition active:scale-95 ${votingAs === b.playerId ? "border-[#A855F7] bg-[#A855F7]/20 text-white" : "border-white/15 text-fog hover:text-white"}`}>
+                      {b.playerName} {room.votes.some((v) => v.voterId === b.playerId) && <Check size={13} className="inline text-leaf" />}
                     </button>
                   ))}
                 </div>
@@ -825,22 +825,22 @@ function BuildACharacterInner() {
                       <div key={b.playerId} style={{ animationDelay: `${i * 60}ms` }} className={`bac-fade-up ${G.panel} p-5`}>
                         <div className="flex items-center justify-between gap-2">
                           <h2 className="text-lg font-black text-white">{b.playerName}&apos;s Build</h2>
-                          <span className="rounded-full bg-[#F59E0B]/15 px-3 py-1 text-sm font-black text-[#FBBF24]">{b.score.finalScore} pts</span>
+                          <span className="rounded-full bg-[#F59E0B]/15 px-3 py-1 text-sm font-black text-amber-light">{b.score.finalScore} pts</span>
                         </div>
                         <ul className="mt-3 space-y-2 text-sm">
                           {BUILD_CATEGORIES.map((c) => {
                             const o = b.picks[c]!;
                             return (
                               <li key={c} className="flex items-center justify-between gap-2 rounded-lg bg-[#1A1A35] px-3 py-2">
-                                <span className="font-bold text-[#CBD5E1]">{CATEGORY_LABEL[c]}: {o.tierName}</span>
-                                <span className="shrink-0 text-xs font-bold text-[#9AA3C7]">{o.sourceName} · {CATEGORY_STAT_LABEL[c]} {o.value} · ${o.price}</span>
+                                <span className="font-bold text-slate">{CATEGORY_LABEL[c]}: {o.tierName}</span>
+                                <span className="shrink-0 text-xs font-bold text-fog">{o.sourceName} · {CATEGORY_STAT_LABEL[c]} {o.value} · ${o.price}</span>
                               </li>
                             );
                           })}
                         </ul>
-                        <div className="mt-3 space-y-1 text-xs leading-relaxed text-[#9AA3C7]">
+                        <div className="mt-3 space-y-1 text-xs leading-relaxed text-fog">
                           <p>Overall {b.score.overall} · Synergy {b.score.synergy}/10 · Spent ${b.score.spent}</p>
-                          <p>Weakness ({CATEGORY_LABEL[b.score.weaknessTrait]}): {b.score.weakness} <span className="text-[#6B7396]">— {b.score.weaknessSource}</span></p>
+                          <p>Weakness ({CATEGORY_LABEL[b.score.weaknessTrait]}): {b.score.weakness} <span className="text-slate-dim">— {b.score.weaknessSource}</span></p>
                           <p>{b.score.sharedKeywords.length > 0 ? `Shared keywords: ${b.score.sharedKeywords.join(", ")}` : "No shared ability keywords"}</p>
                           {allEligibleVoted && <p className="font-black text-white">Votes: {votes}</p>}
                         </div>
@@ -875,19 +875,19 @@ function BuildACharacterInner() {
             <div className="mt-4 rounded-3xl border border-white/15 bg-[#151528] p-6 text-center">
               {room.solo ? (
                 <>
-                  <span className="inline-flex items-center gap-2 rounded-full bg-[#F59E0B]/15 px-4 py-1.5 text-sm font-black text-[#FDE68A]"><Crown size={16} /> BUILD COMPLETE</span>
-                  <p className="mt-3 text-sm text-[#9AA3C7]">Solo build — no voting here: voting needs 2+ players.</p>
+                  <span className="inline-flex items-center gap-2 rounded-full bg-[#F59E0B]/15 px-4 py-1.5 text-sm font-black text-gold-light"><Crown size={16} /> BUILD COMPLETE</span>
+                  <p className="mt-3 text-sm text-fog">Solo build — no voting here: voting needs 2+ players.</p>
                 </>
               ) : winner ? (
                 <>
-                  <span className="inline-flex items-center gap-2 rounded-full bg-[#22C55E]/15 px-4 py-1.5 text-sm font-black text-[#22C55E]"><Trophy size={16} /> WINNER</span>
+                  <span className="inline-flex items-center gap-2 rounded-full bg-[#22C55E]/15 px-4 py-1.5 text-sm font-black text-leaf"><Trophy size={16} /> WINNER</span>
                   <div className="mt-4 text-4xl font-black text-white">{winner.winner.playerName}</div>
-                  <p className="mt-1 text-sm text-[#9AA3C7]">{winner.votes} vote{winner.votes === 1 ? "" : "s"} · final build score {winner.winner.score.finalScore}</p>
+                  <p className="mt-1 text-sm text-fog">{winner.votes} vote{winner.votes === 1 ? "" : "s"} · final build score {winner.winner.score.finalScore}</p>
                 </>
               ) : (
                 <>
                   <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-1.5 text-sm font-black text-white">NO VOTES CAST</span>
-                  <p className="mt-3 text-sm text-[#9AA3C7]">Nobody voted — no winner this game.</p>
+                  <p className="mt-3 text-sm text-fog">Nobody voted — no winner this game.</p>
                 </>
               )}
               <div className="mx-auto mt-6 max-w-2xl space-y-2 text-left">
@@ -895,14 +895,14 @@ function BuildACharacterInner() {
                   <div key={b.playerId} className="flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-[#1A1A35] px-4 py-3">
                     <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-sm font-black text-white">{i + 1}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-black text-white">{b.playerName} {winner?.winner.playerId === b.playerId && <Crown size={14} className="inline text-[#F59E0B]" />}</span>
-                      <span className="block text-xs text-[#9AA3C7]">Overall {b.score.overall} · Synergy {b.score.synergy}/10 · Weakness: {b.score.weakness} · {b.score.sharedKeywords.length > 0 ? `Shared keywords: ${b.score.sharedKeywords.join(", ")}` : "No shared ability keywords"}</span>
+                      <span className="block truncate text-sm font-black text-white">{b.playerName} {winner?.winner.playerId === b.playerId && <Crown size={14} className="inline text-amber" />}</span>
+                      <span className="block text-xs text-fog">Overall {b.score.overall} · Synergy {b.score.synergy}/10 · Weakness: {b.score.weakness} · {b.score.sharedKeywords.length > 0 ? `Shared keywords: ${b.score.sharedKeywords.join(", ")}` : "No shared ability keywords"}</span>
                     </span>
-                    <span className="text-right text-sm font-black text-white">{b.score.finalScore} pts {!room.solo && <span className="block text-xs font-bold text-[#9AA3C7]">{voteTally.get(b.playerId) ?? 0} votes</span>}</span>
+                    <span className="text-right text-sm font-black text-white">{b.score.finalScore} pts {!room.solo && <span className="block text-xs font-bold text-fog">{voteTally.get(b.playerId) ?? 0} votes</span>}</span>
                   </div>
                 ))}
                 {room.players.filter((p) => !completedBuilds.some((b) => b.playerId === p.id)).map((p) => (
-                  <div key={p.id} className="rounded-xl border border-white/10 bg-[#1A1A35]/50 px-4 py-3 text-sm text-[#6B7396]">{p.name} — build unfinished, not ranked.</div>
+                  <div key={p.id} className="rounded-xl border border-white/10 bg-[#1A1A35]/50 px-4 py-3 text-sm text-slate-dim">{p.name} — build unfinished, not ranked.</div>
                 ))}
               </div>
               <div className="mt-6 flex flex-wrap justify-center gap-3">
@@ -910,7 +910,7 @@ function BuildACharacterInner() {
                 <button type="button" onClick={leaveRoom} className={G.btnGhost}>Back to setup</button>
               </div>
             </div>
-            <p className="mt-4 text-center text-xs text-[#6B7396]">Scenario: {scenario.name} — {scenario.scoringText} Ratings are game-balancing estimates, not canonical measurements.</p>
+            <p className="mt-4 text-center text-xs text-slate-dim">Scenario: {scenario.name} — {scenario.scoringText} Ratings are game-balancing estimates, not canonical measurements.</p>
           </div>
         )}
       </div>
@@ -920,7 +920,7 @@ function BuildACharacterInner() {
 
 export default function BuildACharacterPage() {
   return (
-    <Suspense fallback={<div className={G.screen}><p className="py-20 text-center text-[#9AA3C7]">Loading Build a Character…</p></div>}>
+    <Suspense fallback={<div className={G.screen}><p className="py-20 text-center text-fog">Loading Build a Character…</p></div>}>
       <BuildACharacterInner />
     </Suspense>
   );

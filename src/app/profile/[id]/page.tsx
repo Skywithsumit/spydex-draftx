@@ -43,13 +43,13 @@ export default function ProfilePage() {
     return () => { cancelled = true; };
   }, [mode, id, profileTick]);
 
-  if (mode === "supabase" && !sbLoaded) return <p className="text-center py-20 text-[#9CA3AF]">Loading profile from Supabase…</p>;
+  if (mode === "supabase" && !sbLoaded) return <p className="text-center py-20 text-muted">Loading profile from Supabase…</p>;
   const user = mode === "supabase"
     ? sbProfile ? { id: sbProfile.id, username: sbProfile.username, email: "Supabase account", avatarColor: sbProfile.avatar_color || "#8B5CF6", avatarUrl: sbProfile.avatar_url, createdAt: sbProfile.created_at, isAdmin: sbProfile.is_admin, isGuest: Boolean(sbProfile.is_guest) } : null
     : localUser;
   const isOwn = user ? (mode === "supabase" ? authUser?.id === user.id : sessionUser?.id === user.id) : false;
   const battles = mode === "supabase" ? sbBattles : localBattles;
-  if (!user) return <div className="mx-auto max-w-3xl px-4 py-20 text-center"><h1 className="text-2xl font-black">Player not found</h1><p className="text-[#9CA3AF] mt-2">{mode === "supabase" ? "No profile with that username or id exists in the database." : "This profile only exists in this browser in local mode."}</p><Link href="/leaderboard" className="text-[#A78BFA] font-bold">Leaderboard →</Link></div>;
+  if (!user) return <div className="mx-auto max-w-3xl px-4 py-20 text-center"><h1 className="text-2xl font-black">Player not found</h1><p className="text-muted mt-2">{mode === "supabase" ? "No profile with that username or id exists in the database." : "This profile only exists in this browser in local mode."}</p><Link href="/leaderboard" className="text-accent font-bold">Leaderboard →</Link></div>;
   const stats = mode === "supabase"
     ? sbStats || { battles: 0, wins: 0, losses: 0, xp: 0 }
     : computeStats().find((s) => s.userId === user.id) || { battles: 0, wins: 0, losses: 0, xp: 0 };
@@ -65,7 +65,7 @@ export default function ProfilePage() {
         <UserAvatar name={user.username} color={user.avatarColor} avatarUrl={user.avatarUrl} size={80} rounded="rounded-2xl" />
         <div>
           <h1 className="text-3xl font-black">{user.username}</h1>
-          <p className="text-[#9CA3AF] text-sm">{user.email} · Joined {new Date(user.createdAt).toLocaleDateString()}{mode === "supabase" && user.isAdmin ? " · Admin" : ""}</p>
+          <p className="text-muted text-sm">{user.email} · Joined {new Date(user.createdAt).toLocaleDateString()}{mode === "supabase" && user.isAdmin ? " · Admin" : ""}</p>
           {lvl && <div className="mt-2"><XpProgress xp={stats.xp} /></div>}
         </div>
       </div>
@@ -75,15 +75,15 @@ export default function ProfilePage() {
         </div>
       )}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-8">
-        {[["Battles", stats.battles], ["Wins", stats.wins], ["Win %", stats.battles ? `${Math.round((stats.wins / stats.battles) * 100)}%` : "—"], ["XP", stats.xp]].map(([l, v]) => <div key={l} className="glass rounded-2xl p-4"><div className="text-2xl font-black">{v}</div><div className="text-xs text-[#9CA3AF]">{l}</div></div>)}
+        {[["Battles", stats.battles], ["Wins", stats.wins], ["Win %", stats.battles ? `${Math.round((stats.wins / stats.battles) * 100)}%` : "—"], ["XP", stats.xp]].map(([l, v]) => <div key={l} className="glass rounded-2xl p-4"><div className="text-2xl font-black">{v}</div><div className="text-xs text-muted">{l}</div></div>)}
       </div>
       <h2 className="font-black text-xl mt-8">Favourite Characters</h2>
-      {fav.length === 0 ? <p className="text-sm text-[#9CA3AF] mt-2">No drafted characters yet.</p> :
+      {fav.length === 0 ? <p className="text-sm text-muted mt-2">No drafted characters yet.</p> :
         <div className="flex flex-wrap gap-2 mt-3">{fav.map(({ c, n }) => <Link key={c!.id} href={`/character/${c!.id}`} className="glass rounded-full px-4 py-2 text-sm font-bold">{c!.name} · picked {n}×</Link>)}</div>}
       <h2 className="font-black text-xl mt-8">Achievements</h2>
-      <div className="flex flex-wrap gap-2 mt-3">{ACHIEVEMENTS.map((a) => <span key={a.id} className={`rounded-full px-4 py-2 text-sm font-bold ${earned.includes(a.id) ? "bg-[#8B5CF6]/25 text-[#A78BFA]" : "bg-white/5 text-[#9CA3AF] opacity-60"}`}>{earned.includes(a.id) ? "✓ " : ""}{a.name}</span>)}</div>
+      <div className="flex flex-wrap gap-2 mt-3">{ACHIEVEMENTS.map((a) => <span key={a.id} className={`rounded-full px-4 py-2 text-sm font-bold ${earned.includes(a.id) ? "bg-[#8B5CF6]/25 text-accent" : "bg-white/5 text-muted opacity-60"}`}>{earned.includes(a.id) ? "✓ " : ""}{a.name}</span>)}</div>
       <h2 className="font-black text-xl mt-8">Recent Battles</h2>
-      {myBattles.length === 0 ? <p className="text-sm text-[#9CA3AF] mt-2">No battles yet.</p> :
+      {myBattles.length === 0 ? <p className="text-sm text-muted mt-2">No battles yet.</p> :
         <div className="space-y-2 mt-3">{myBattles.slice(0, 8).map((b) => { const won = (b.winner === "A" ? b.teamA : b.teamB).playerIds.includes(user.id); return (
           <Link key={b.id} href={`/results/${b.id}`} className="flex justify-between bg-white/5 rounded-xl px-4 py-3 hover:bg-white/10 text-sm"><span className="font-bold">{b.teamA.name} vs {b.teamB.name}</span><span className={`font-black ${won ? "text-green-400" : "text-red-400"}`}>{won ? "WIN" : "LOSS"} {b.aPoints}–{b.bPoints}</span></Link>); })}</div>}
     </div>

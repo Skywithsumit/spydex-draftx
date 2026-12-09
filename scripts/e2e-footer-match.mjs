@@ -18,6 +18,9 @@
 //  Part 4 (mobile 390): app-view + entered-home footers, 0 overflow.
 //  Part 5 (video): records the desktop footer tour to footer-match.webm
 //    (+ .mp4 when ffmpeg exists).
+//  Part 6 (desktop 1440, signed-in): after login the footer shows NO
+//    Log in / Sign up links (full account); a guest sees only the
+//    "Log in to save progress" upgrade path, never Sign up.
 import { chromium } from "playwright-core";
 import fs from "node:fs";
 import path from "node:path";
@@ -230,6 +233,46 @@ const EXPECTED_LINKS = [
     execFileSync("ffmpeg", ["-y", "-v", "error", "-i", target, "-c:v", "libx264", "-pix_fmt", "yuv420p", path.join(OUT, "footer-match.mp4")]);
     check("video: mp4 transcode done", fs.existsSync(path.join(OUT, "footer-match.mp4")));
   } catch { console.log("ffmpeg unavailable — keeping .webm only"); }
+}
+
+// ---------- Part 6: signed-in + guest footers — no Log in / Sign up ----------
+{
+  const seed = (u) => `(() => {
+    localStorage.setItem("sdx_users", JSON.stringify([${JSON.stringify(u)}]));
+    localStorage.setItem("sdx_session", JSON.stringify(${JSON.stringify(u)}));
+  })();`;
+  const fullUser = { id: "demo-user", username: "DemoDrafter", email: "demo@sdx.gg", password: "demo123", avatarColor: "#8B5CF6", createdAt: "2026-12-01T10:00:00.000Z" };
+  const guestUser = { id: "guest-demo", username: "Guest-1234", email: "", password: "", avatarColor: "#8B5CF6", createdAt: "2026-12-01T10:00:00.000Z", isGuest: true };
+
+  // Full account: neither Log in nor Sign up anywhere in the footer.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await ctx.addInitScript(seed(fullUser));
+    const page = await ctx.newPage();
+    attachLog(page, "signed-in-footer");
+    await page.goto(`${BASE}/leaderboard`, { waitUntil: "networkidle" });
+    await page.waitForTimeout(800);
+    const footer = page.locator("footer").first();
+    check("signed-in footer: no Log in link", (await footer.locator('a[href="/login"]').count()) === 0);
+    check("signed-in footer: no Sign up link", (await footer.locator('a[href="/signup"]').count()) === 0);
+    check("signed-in footer: Learn links still present", (await footer.locator('a[href="/how-to-play"]').count()) === 1 && (await footer.locator('a[href="/anime"]').count()) === 1);
+    await ctx.close();
+  }
+
+  // Guest: only the upgrade path, never a bare Log in or Sign up.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await ctx.addInitScript(seed(guestUser));
+    const page = await ctx.newPage();
+    attachLog(page, "guest-footer");
+    await page.goto(`${BASE}/leaderboard`, { waitUntil: "networkidle" });
+    await page.waitForTimeout(800);
+    const footer = page.locator("footer").first();
+    check("guest footer: upgrade path present (Log in to save progress)", (await footer.getByText("Log in to save progress").count()) === 1);
+    check("guest footer: no bare Log in link", (await footer.getByText("Log in", { exact: true }).count()) === 0);
+    check("guest footer: no Sign up link", (await footer.locator('a[href="/signup"]').count()) === 0);
+    await ctx.close();
+  }
 }
 
 await browser.close();

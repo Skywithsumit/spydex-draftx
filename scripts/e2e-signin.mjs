@@ -79,9 +79,12 @@ await page.waitForSelector('[role="dialog"] input[type="email"]', { timeout: 500
 await page.fill('[role="dialog"] input[type="email"]', "demo@sdx.gg");
 await page.fill('[role="dialog"] input[type="password"]', "demo123");
 await page.click('[role="dialog"] button:has-text("LOG IN")');
-await page.waitForURL("**/dashboard", { timeout: 8000 });
-check("modal email login -> dashboard", page.url().includes("/dashboard"));
-check("dashboard shows username", (await page.textContent("body"))?.includes("DemoDrafter"));
+await page.waitForURL(`${BASE}/`, { timeout: 8000 });
+check("modal email login -> homepage (entered FullHome)", page.url() === BASE + "/");
+check("modal closed after login", (await page.getByRole("dialog", { name: "Sign in or sign up" }).count()) === 0);
+check("homepage shows username", (await page.textContent("body"))?.includes("DemoDrafter"));
+check("after login: header has no Log in / Sign up", (await page.locator("header").getByRole("button", { name: "Log in", exact: true }).count()) === 0 && (await page.locator('header a[href="/signup"]').count()) === 0);
+check("after login: footer has no Log in / Sign up", (await page.locator("footer").getByText("Log in", { exact: true }).count()) === 0 && (await page.locator('footer a[href="/signup"]').count()) === 0);
 
 // 6. /login page: email form open by default
 await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });

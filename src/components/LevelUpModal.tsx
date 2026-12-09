@@ -26,7 +26,7 @@ export default function LevelUpModal({ level, xp, onClose }: { level: number; xp
           className="relative w-full max-w-sm rounded-3xl border border-[#F59E0B]/50 bg-[#151522] p-8 text-center shadow-[0_0_60px_rgba(245,158,11,0.35)]"
           onClick={(e) => e.stopPropagation()}
         >
-          <button type="button" onClick={onClose} aria-label="Close" className="absolute right-4 top-4 rounded-full p-1 text-[#9CA3AF] hover:bg-white/10 hover:text-white">
+          <button type="button" onClick={onClose} aria-label="Close" className="absolute right-4 top-4 rounded-full p-1 text-muted hover:bg-white/10 hover:text-white">
             <X size={18} />
           </button>
           <motion.div
@@ -37,9 +37,9 @@ export default function LevelUpModal({ level, xp, onClose }: { level: number; xp
           >
             <Sparkles size={30} className="text-white" />
           </motion.div>
-          <p className="mt-4 text-xs font-black tracking-[0.3em] text-[#FCD34D]">LEVEL UP!</p>
+          <p className="mt-4 text-xs font-black tracking-[0.3em] text-gold">LEVEL UP!</p>
           <p className="mt-1 text-5xl font-black text-white">Level {level}</p>
-          <p className="mt-2 text-sm text-[#9CA3AF]">You earned enough XP to reach Level {level}. Keep drafting — the next level is 100 XP away.</p>
+          <p className="mt-2 text-sm text-muted">You earned enough XP to reach Level {level}. Keep drafting — the next level is 100 XP away.</p>
           <div className="mt-5">
             <XpProgress xp={xp} />
           </div>

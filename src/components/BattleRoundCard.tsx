@@ -59,15 +59,15 @@ export default function BattleRoundCard({ round, scores, category, winnerChar, l
       {/* ROUND N title banner + category + special badge. */}
       <div className="relative flex flex-wrap items-center gap-2">
         <span className="gaming-title text-base md:text-lg" style={{ color: theme.color }}>ROUND {round.round}</span>
-        <span className="text-[11px] font-black tracking-widest px-2 py-0.5 rounded-full" style={{ background: `${theme.color}22`, color: theme.color }}>
+        <span className="text-xs font-black tracking-widest px-2 py-0.5 rounded-full" style={{ background: `${theme.color}22`, color: theme.color }}>
           {theme.label.toUpperCase()}
         </span>
         {special && (
-          <span className="text-[11px] font-black tracking-widest px-2 py-0.5 rounded-full bg-[#F59E0B]/20 text-[#F59E0B] flex items-center gap-1">
+          <span className="text-xs font-black tracking-widest px-2 py-0.5 rounded-full bg-[#F59E0B]/20 text-amber flex items-center gap-1">
             <Zap size={11} /> SPECIAL
           </span>
         )}
-        <span className="ml-auto text-xs font-bold text-[#9CA3AF]">Round {round.round} of {totalRounds}</span>
+        <span className="ml-auto text-xs font-bold text-muted">Round {round.round} of {totalRounds}</span>
       </div>
 
       {/* Attacker zoom + defender flinch row. */}
@@ -123,14 +123,14 @@ export default function BattleRoundCard({ round, scores, category, winnerChar, l
       {/* Health / momentum bars = cumulative round points, animated. */}
       <div className="relative mt-3 flex items-center gap-3">
         <div className="flex-1">
-          <div className="flex justify-between text-[11px] font-bold text-[#9CA3AF]"><span>TEAM A</span><span><AnimatedNumber value={cumulative.a} /></span></div>
+          <div className="flex justify-between text-xs font-bold text-muted"><span>TEAM A</span><span><AnimatedNumber value={cumulative.a} /></span></div>
           <div className="h-2 rounded-full bg-white/10 overflow-hidden mt-1">
             <div className="h-full rounded-full bg-[#FF4567] transition-all duration-500" style={{ width: `${(cumulative.a / total) * 100}%` }} />
           </div>
         </div>
         <span className="font-num font-black text-sm"><AnimatedNumber value={cumulative.a} /> – <AnimatedNumber value={cumulative.b} /></span>
         <div className="flex-1">
-          <div className="flex justify-between text-[11px] font-bold text-[#9CA3AF]"><span>TEAM B</span><span><AnimatedNumber value={cumulative.b} /></span></div>
+          <div className="flex justify-between text-xs font-bold text-muted"><span>TEAM B</span><span><AnimatedNumber value={cumulative.b} /></span></div>
           <div className="h-2 rounded-full bg-white/10 overflow-hidden mt-1">
             <div className="h-full rounded-full bg-[#38BDF8] transition-all duration-500" style={{ width: `${(cumulative.b / total) * 100}%` }} />
           </div>

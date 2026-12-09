@@ -3,9 +3,10 @@
 //   mv .env.local .env.local.keep && npm run build && npm start -- -p 3104   (one shell)
 //   node scripts/e2e-clean-buttons.mjs                                        (another)
 //   mv .env.local.keep .env.local && npm run build   (restore Supabase mode)
-// Verifies, in a real browser: all 16 tiles render (7 game modes + 9
-// features), every tile navigates to its real page (room modes honestly to
-// /create), animations provably run (CSS shine animation running, t0/t1
+// Verifies, in a real browser: 15 tiles render for a signed-in account
+// (7 game modes + 8 features) — the Play as Guest tile is an auth entry
+// and only shows while signed out (after login it must not appear), every
+// tile navigates to its real page (room modes honestly to /create), animations provably run (CSS shine animation running, t0/t1
 // screenshots differ, hover lift changes the transform), reduced-motion
 // collapses the animations, and 0 overflow + 0 console/page errors on
 // desktop 1440 + mobile 390.
@@ -43,13 +44,13 @@ async function overflow(page) {
   return page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 }
 const tile = (page, id) => page.locator(`[data-mode-tile="${id}"]`);
-// Enter the app from the minimalist landing (signed-in seed): PLAY goes
-// to /dashboard; coming back home shows FullHome. No-op if already in.
+// Enter the app from the minimalist landing (signed-in seed): PLAY NOW
+// enters the homepage (entered FullHome) directly. No-op if already in.
 async function enterApp(page) {
-  const play = page.getByRole("button", { name: "PLAY", exact: true });
+  const play = page.getByRole("button", { name: "PLAY NOW", exact: true });
   if ((await play.count()) === 0) return;
   await play.click();
-  await page.waitForURL("**/dashboard", { timeout: 8000 });
+  await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
 }
 
@@ -88,7 +89,8 @@ const browser = await chromium.launch({ executablePath: exe });
   await tile(page, "daily").scrollIntoViewIfNeeded();
   await page.waitForTimeout(1200); // let the staggered entrance finish
 
-  check("grid: 16 tiles render (15 links + guest button)", (await page.locator("[data-mode-tile]").count()) === 16, `${await page.locator("[data-mode-tile]").count()} tiles`);
+  check("grid: 15 tiles render for a signed-in account (guest tile hidden after login)", (await page.locator("[data-mode-tile]").count()) === 15, `${await page.locator("[data-mode-tile]").count()} tiles`);
+  check("grid: no Play as Guest tile after login", (await tile(page, "play-as-guest").count()) === 0);
   check("grid: 7 game modes present", ["anime-power-draft", "1v1", "team-vs-team", "20-challenge", "auction", "daily", "solo-role"].every(async (id) => (await tile(page, id).count()) === 1));
   check("grid: Play Online is the primary tile (PLAY badge)", await page.locator('[data-mode-tile="play-online"]', { hasText: "PLAY" }).count() === 1);
   check("grid: room-mode tiles say they are picked on the create page", (await page.locator('[data-mode-tile="anime-power-draft"]', { hasText: "ON CREATE PAGE" }).count()) === 1);
@@ -142,26 +144,24 @@ const browser = await chromium.launch({ executablePath: exe });
   const page = await ctx.newPage();
   page.on("pageerror", (e) => log.push(`guest pageerror: ${e.message}`));
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
-  // Signed-out: the landing auto-opens the auth modal; enter as a guest,
-  // then come back home to the grid and use the guest tile.
+  // Signed-out: the landing shows clean (no auto-opened modal); PLAY NOW
+  // opens the auth modal, then enter as a guest. After login (even as a
+  // guest) no auth entry shows: no Play as Guest tile, no Log in /
+  // Sign up in the header or footer — only the GUEST badge + the upgrade
+  // path ("Log in to save progress").
   const dialog = page.getByRole("dialog", { name: "Sign in or sign up" });
-  await dialog.waitFor({ timeout: 10000 });
-  await dialog.locator("div.relative button[aria-label='Close sign-in']").click();
-  await dialog.waitFor({ state: "detached", timeout: 5000 });
-  await page.getByRole("button", { name: "PLAY", exact: true }).click();
+  check("guest: no auth modal auto-opens on load", (await dialog.count()) === 0);
+  await page.getByRole("button", { name: "PLAY NOW", exact: true }).click();
   await dialog.waitFor({ timeout: 5000 });
   await dialog.getByRole("button", { name: "Continue as Guest" }).click();
-  await page.waitForURL("**/dashboard", { timeout: 8000 });
+  await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
-  await tile(page, "play-as-guest").scrollIntoViewIfNeeded();
-  await tile(page, "play-as-guest").click();
-  try {
-    await page.waitForURL("**/dashboard", { timeout: 8000 });
-    check("nav: play-as-guest -> /dashboard (guest session created)", true);
-  } catch {
-    check("nav: play-as-guest -> /dashboard (guest session created)", false, `landed on ${page.url()}`);
-  }
+  await page.getByText("GUEST").first().waitFor({ timeout: 8000 });
+  check("guest: header shows the GUEST badge (guest session created)", true);
+  check("guest: no Play as Guest tile after login", (await tile(page, "play-as-guest").count()) === 0);
+  check("guest: header has no Log in / Sign up after login", (await page.locator("header").getByText("Log in", { exact: true }).count()) === 0 && (await page.locator('header a[href="/signup"]').count()) === 0);
+  check("guest: footer has no Log in / Sign up, only the upgrade path", (await page.locator("footer").getByText("Log in", { exact: true }).count()) === 0 && (await page.locator('footer a[href="/signup"]').count()) === 0 && (await page.locator("footer").getByText("Log in to save progress").count()) === 1);
   await ctx.close();
 }
 
@@ -183,7 +183,7 @@ const browser = await chromium.launch({ executablePath: exe });
     return xs.size;
   });
   check("mobile: grid is 2 columns", cols === 2, `${cols} columns`);
-  check("mobile: all 16 tiles render", (await page.locator("[data-mode-tile]").count()) === 16);
+  check("mobile: all 15 tiles render (guest tile hidden after login)", (await page.locator("[data-mode-tile]").count()) === 15);
   const gridBox = await page.locator('[aria-label="Choose your battle"]').boundingBox();
   await page.screenshot({ path: path.join(OUT, "02-grid-mobile.png"), clip: gridBox });
   check("mobile: no horizontal overflow", (await overflow(page)) === 0, `${await overflow(page)}px`);

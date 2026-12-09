@@ -24,9 +24,9 @@ await page.fill('input[placeholder*="ShadowDrafter"]', "E2ETester");
 await page.fill('input[type="email"]', "e2e@sdx.gg");
 await page.fill('input[type="password"]', "secret123");
 await page.click('button:has-text("SIGN UP")');
-await page.waitForURL("**/dashboard", { timeout: 8000 });
-check("signup -> dashboard redirect", page.url().includes("/dashboard"));
-check("dashboard shows username", (await page.textContent("body"))?.includes("E2ETester"));
+await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
+check("signup -> homepage (entered FullHome)", page.url() === BASE + "/");
+check("homepage shows username", (await page.textContent("body"))?.includes("E2ETester"));
 
 // 2. Logout + login (round trip)
 await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
@@ -36,8 +36,17 @@ await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
 await page.fill('input[type="email"]', "e2e@sdx.gg");
 await page.fill('input[type="password"]', "secret123");
 await page.click('main form button:has-text("LOG IN")');
-await page.waitForURL("**/dashboard", { timeout: 8000 });
-check("logout + login round trip", page.url().includes("/dashboard"));
+await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
+check("logout + login round trip", page.url() === BASE + "/");
+
+// 2b. Signed-in users are redirected off the auth pages (no login/signup
+// form shown after login).
+await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
+await page.waitForTimeout(1200);
+check("signed-in: /login redirects to the homepage", page.url() === BASE + "/");
+await page.goto(`${BASE}/signup`, { waitUntil: "networkidle" });
+await page.waitForTimeout(1200);
+check("signed-in: /signup redirects to the homepage", page.url() === BASE + "/");
 
 // 3. Create room
 await page.goto(`${BASE}/create`, { waitUntil: "networkidle" });

@@ -4,13 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion, type Variants } from "framer-motion";
 import Image from "next/image";
-import { Swords, Users, Trophy, Zap, Skull, Flower2, UserRound, Wifi, Smartphone, ArrowRight, Sparkles, Bot, Layers, Coins } from "lucide-react";
+import { Swords, Users, Trophy, Zap, Skull, Flower2, UserRound, ArrowRight, Sparkles, Bot, Layers, Coins } from "lucide-react";
 import { topCharacters, UNIVERSES, CHARACTERS, getCharacter, ratingOf, type Character } from "@/lib/data";
 import { ratingTier } from "@/lib/rating";
 import { computeStats, useBrowserValue } from "@/lib/store";
 import { dailyInfo, dailyTierLetter, DAILY_TIER_COLORS, type DailyInfo } from "@/lib/daily";
 import { playAsGuest } from "@/lib/auth";
 import CharacterCard from "@/components/CharacterCard";
+import BattleCards from "@/components/BattleCards";
 import ModeButtons from "@/components/ModeButtons";
 import SakuraBackground from "@/components/SakuraBackground";
 
@@ -181,21 +182,8 @@ function FullHome() {
               </motion.h1>
               <motion.p variants={heroItem} className="mt-5 max-w-xl text-lg text-mist">Draft legendary anime characters with friends, anywhere — make a room, share the code, and battle for the multiverse.</motion.p>
               <motion.div variants={heroItem} className="mt-8 pb-5 lg:hidden"><HeroFan /></motion.div>
-              <motion.div variants={heroItem} className="relative mt-8 grid gap-4 sm:grid-cols-2">
-                <Link href="/create" className="group relative overflow-hidden rounded-xl p-6 text-[#2b1d22] shadow-none transition hover:-translate-y-1" style={{ background: "#f2a0bc" }}>
-                  <div className="relative">
-                    <Wifi size={28} />
-                    <div className="mt-10 font-display text-3xl font-semibold leading-[1.08] tracking-[-0.02em]">Play<br />Online</div>
-                    <p className="mt-2 text-sm font-semibold">Make a room. Friends join with a code.</p>
-                    <span className="mt-4 inline-flex items-center gap-1 text-sm font-black">Start a room <ArrowRight size={16} className="transition group-hover:translate-x-1" /></span>
-                  </div>
-                </Link>
-                <Link href="/join" className="group relative overflow-hidden rounded-xl border border-[#58765a] bg-[#3c4043] p-6 text-cream shadow-none transition hover:-translate-y-1 hover:bg-[#446048]">
-                  <Smartphone size={28} />
-                  <div className="mt-10 font-display text-3xl font-semibold leading-[1.08] tracking-[-0.02em]">Join a<br />Room</div>
-                  <p className="mt-2 text-sm font-semibold text-mist">Got a party code? Jump straight in.</p>
-                  <span className="mt-4 inline-flex items-center gap-1 text-sm font-black text-[#f2a0bc]">Enter a code <ArrowRight size={16} className="transition group-hover:translate-x-1" /></span>
-                </Link>
+              <motion.div variants={heroItem} className="relative mt-8">
+                <BattleCards />
               </motion.div>
               <motion.form variants={heroItem} onSubmit={submitPartyCode} className="mt-4 rounded-lg border border-[#58765a] bg-[#506e53] p-4">
                 <label htmlFor="hero-party-code" className="text-xs font-black tracking-[0.3em] text-cream">PARTY CODE</label>

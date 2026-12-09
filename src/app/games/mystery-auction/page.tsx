@@ -135,7 +135,7 @@ function CharThumb({ id, size = 56 }: { id: string; size?: number }) {
         width={size}
         height={size}
         loading="lazy"
-        className="shrink-0 rounded-xl border border-[#A855F7]/40 object-cover"
+        className="shrink-0 rounded-xl border border-[#f2a0bc]/40 object-cover"
         style={{ width: size, height: size }}
       />
     );
@@ -152,7 +152,7 @@ function MysteryArt({ revealedId }: { revealedId: string | null }) {
   const c = revealedId ? getCharacter(revealedId) : null;
   if (c?.image) {
     return (
-      <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-[#A855F7]/40">
+      <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-[#f2a0bc]/40">
         <Image src={c.image} alt={c.name} fill sizes="(max-width: 1024px) 100vw, 33vw" className="object-cover" />
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-3 pb-2 pt-8">
           <p className={`${G.headline} text-lg`}>{c.name}</p>
@@ -203,13 +203,13 @@ function MysteryPlayersPanel({ game, lot, mySeatId }: {
               initial={{ opacity: 0, x: -8 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.25 }}
-              className={`flex items-center gap-3 rounded-xl border px-3 py-2 ${p.id === mySeatId ? "border-[#A855F7]/60 bg-[#7C3AED]/15" : "border-[#2A2A4A] bg-[#0B0B1E]"}`}
+              className={`flex items-center gap-3 rounded-xl border px-3 py-2 ${p.id === mySeatId ? "border-[#f2a0bc]/60 bg-[#f2a0bc]/15" : "border-[#2A2A4A] bg-[#3f5a44]"}`}
             >
               <Avatar name={p.name} color={p.avatarColor} size={36} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-bold">
                   {p.name}
-                  {p.id === mySeatId && <span className="ml-2 rounded-full bg-[#7C3AED] px-2 py-0.5 text-caption font-black uppercase">You</span>}
+                  {p.id === mySeatId && <span className="ml-2 rounded-full bg-[#f2a0bc] px-2 py-0.5 text-caption font-black uppercase">You</span>}
                   {isHigh && <span className="ml-2 rounded-full bg-[#F59E0B] px-2 py-0.5 text-caption font-black uppercase text-black">Winning</span>}
                 </p>
                 <p className="text-xs" style={{ color: GC.muted }}>
@@ -235,8 +235,8 @@ function MysteryPlayersPanel({ game, lot, mySeatId }: {
           );
         })}
         {game.status === "lobby" && Array.from({ length: MYSTERY_MAX_PLAYERS - game.players.length }).map((_, i) => (
-          <div key={`empty-${i}`} className="flex items-center gap-3 rounded-xl border border-dashed border-[#2A2A4A] bg-[#0B0B1E]/60 px-3 py-2">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#1A1A35] text-lg font-black text-slate-dim">?</div>
+          <div key={`empty-${i}`} className="flex items-center gap-3 rounded-xl border border-dashed border-[#2A2A4A] bg-[#3f5a44]/60 px-3 py-2">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#446048] text-lg font-black text-slate-dim">?</div>
             <p className="text-sm text-slate-dim">Waiting for player...</p>
           </div>
         ))}
@@ -260,7 +260,7 @@ function BidControls({ minBid, maxBid, canBid, busy, onBid }: {
           type="button"
           onClick={() => setAmount((v) => Math.max(minBid, v - 1))}
           disabled={!canBid}
-          className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#A855F7]/50 bg-[#0B0B1E] text-2xl font-black transition hover:border-[#A855F7] active:scale-95 disabled:opacity-30"
+          className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#f2a0bc]/50 bg-[#3f5a44] text-2xl font-black transition hover:border-[#f2a0bc] active:scale-95 disabled:opacity-30"
           aria-label="Decrease bid"
         >
           −
@@ -270,7 +270,7 @@ function BidControls({ minBid, maxBid, canBid, busy, onBid }: {
           type="button"
           onClick={() => setAmount((v) => Math.min(Math.max(minBid, maxBid), v + 1))}
           disabled={!canBid}
-          className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#A855F7]/50 bg-[#0B0B1E] text-2xl font-black transition hover:border-[#A855F7] active:scale-95 disabled:opacity-30"
+          className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#f2a0bc]/50 bg-[#3f5a44] text-2xl font-black transition hover:border-[#f2a0bc] active:scale-95 disabled:opacity-30"
           aria-label="Increase bid"
         >
           +
@@ -423,7 +423,7 @@ function MysteryAuctionInner() {
     if (!/^[A-Z0-9]{6}$/.test(code)) { setFormMsg("Enter the 6-character room code."); return; }
     setSbBusy(true);
     const { data, error } = await sb.rpc("join_mystery_auction_room", {
-      p_code: code, p_name: joinName.trim() || user.username, p_avatar_color: user.avatarColor ?? "#8B5CF6",
+      p_code: code, p_name: joinName.trim() || user.username, p_avatar_color: user.avatarColor ?? "#f2a0bc",
     });
     setSbBusy(false);
     if (error || !data?.ok) { setFormMsg(`Could not join (${roomRpcErrorText((data?.error as string | undefined) ?? error?.message)}).`); return; }
@@ -631,7 +631,7 @@ function MysteryAuctionInner() {
       p_theme_id: setupTheme.kind === "theme" ? setupTheme.themeId : setupTheme.universeId,
       p_theme_members: members,
       p_name: hostName.trim() || user.username,
-      p_avatar_color: user.avatarColor ?? "#8B5CF6",
+      p_avatar_color: user.avatarColor ?? "#f2a0bc",
     });
     setSbBusy(false);
     if (error || !data?.ok) { setFormMsg(`Could not create the room (${roomRpcErrorText((data?.error as string | undefined) ?? error?.message)}).`); return; }
@@ -796,7 +796,7 @@ function MysteryAuctionInner() {
       <main className={G.screen}>
         <div className="mx-auto flex min-h-screen max-w-xl items-center px-4">
           <div className={`${G.stateBox} w-full`}>
-            <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-[#A855F7]/30 border-t-[#A855F7]" />
+            <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-[#f2a0bc]/30 border-t-[#f2a0bc]" />
             <p className={`${G.stateTitle} mt-4`}>Loading the room…</p>
             <p className={G.stateText}>Fetching the lobby from the live game.</p>
           </div>
@@ -816,7 +816,7 @@ function MysteryAuctionInner() {
             </Link>
           </Reveal>
           <Reveal delay={0.05} className="mt-4 text-center">
-            <p className="inline-flex items-center gap-2 rounded-full border border-[#A855F7]/40 bg-[#151528] px-3 py-1 text-xs font-bold uppercase tracking-[0.2em] text-accent">
+            <p className="inline-flex items-center gap-2 rounded-full border border-[#f2a0bc]/40 bg-[#3c4043] px-3 py-1 text-xs font-bold uppercase tracking-[0.2em] text-accent">
               <Gavel size={14} /> Mystery Auction · 2–8 players
             </p>
             <h1 className={`${G.headline} mt-3 text-4xl sm:text-5xl`}>Mystery Auction</h1>
@@ -1005,7 +1005,7 @@ function MysteryAuctionInner() {
                   </div>
                 )}
                 {copied && <p className="mt-3 text-center text-sm" style={{ color: GC.green }}>{copied}</p>}
-                <div className="mt-6 rounded-xl border border-[#2A2A4A] bg-[#0B0B1E] p-4">
+                <div className="mt-6 rounded-xl border border-[#2A2A4A] bg-[#3f5a44] p-4">
                   <p className="flex items-center gap-2 text-sm font-bold"><Sparkles size={16} style={{ color: GC.gold }} /> How it works</p>
                   <ul className="mt-2 list-disc space-y-1 pl-5 text-sm" style={{ color: GC.muted }}>
                     <li>Every lot is a mystery — bid on the clue, not the name.</li>
@@ -1060,7 +1060,7 @@ function MysteryAuctionInner() {
                   <button
                     type="button"
                     onClick={() => void copyText(game.code, "Room code copied!")}
-                    className="rounded-lg border border-[#A855F7]/40 bg-[#0B0B1E] p-2 transition hover:border-[#A855F7] active:scale-95"
+                    className="rounded-lg border border-[#f2a0bc]/40 bg-[#3f5a44] p-2 transition hover:border-[#f2a0bc] active:scale-95"
                     aria-label="Copy room code"
                   >
                     <Copy size={16} />
@@ -1076,7 +1076,7 @@ function MysteryAuctionInner() {
                   <li className="flex items-center gap-2.5"><Gavel size={16} className="shrink-0" style={{ color: GC.primary2 }} /><span style={{ color: GC.muted }}>Game:</span><span className="font-bold">Mystery Auction</span></li>
                   <li className="flex items-center gap-2.5"><Sparkles size={16} className="shrink-0" style={{ color: GC.gold }} /><span style={{ color: GC.muted }}>Clue mode:</span><span className="font-bold">{MYSTERY_CLUE_MODES.find((m) => m.id === game.clueMode)?.label}</span></li>
                   <li className="flex items-center gap-2.5"><Zap size={16} className="shrink-0" style={{ color: GC.cyan }} /><span style={{ color: GC.muted }}>Theme:</span><span className="font-bold">Hidden until the end</span></li>
-                  <li className="flex items-center gap-2.5"><Swords size={16} className="shrink-0" style={{ color: "#EC4899" }} /><span style={{ color: GC.muted }}>Lots:</span><span className="font-bold">{lobbyLots} · 4-char teams · $5 min / slot</span></li>
+                  <li className="flex items-center gap-2.5"><Swords size={16} className="shrink-0" style={{ color: "#f2a0bc" }} /><span style={{ color: GC.muted }}>Lots:</span><span className="font-bold">{lobbyLots} · 4-char teams · $5 min / slot</span></li>
                   <li className="flex items-center gap-2.5"><Clock size={16} className="shrink-0" style={{ color: GC.green }} /><span style={{ color: GC.muted }}>Speed:</span><span className="font-bold">{lotSecondsForSpeed(game.speed)}s / lot · +5s anti-snipe</span></li>
                 </ul>
               </Panel>
@@ -1101,7 +1101,7 @@ function MysteryAuctionInner() {
               />
             </Reveal>
 
-            <Reveal delay={0.15} className="relative min-h-[280px] overflow-hidden rounded-2xl border border-[#A855F7]/35 lg:min-h-0">
+            <Reveal delay={0.15} className="relative min-h-[280px] overflow-hidden rounded-2xl border border-[#f2a0bc]/35 lg:min-h-0">
               <Image
                 src="/characters/sasuke-rinnegan.jpg"
                 alt="A swordsman waiting for the battle to begin"
@@ -1110,7 +1110,7 @@ function MysteryAuctionInner() {
                 className="object-cover object-top"
                 priority
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B1E] via-transparent to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#3f5a44] via-transparent to-transparent" />
               <p className={`${G.headline} absolute bottom-5 right-5 -rotate-6 text-3xl italic drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]`}>
                 Are you ready?
               </p>
@@ -1151,7 +1151,7 @@ function MysteryAuctionInner() {
                     key={p.id}
                     type="button"
                     onClick={() => { setMySeatId(p.id); setFormMsg(""); }}
-                    className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-bold transition active:scale-95 ${p.id === mySeatId ? "border-[#A855F7] bg-[#7C3AED]/30" : "border-[#2A2A4A] bg-[#151528] hover:border-[#A855F7]/60"}`}
+                    className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-bold transition active:scale-95 ${p.id === mySeatId ? "border-[#f2a0bc] bg-[#f2a0bc]/30" : "border-[#2A2A4A] bg-[#3c4043] hover:border-[#f2a0bc]/60"}`}
                     aria-pressed={p.id === mySeatId}
                   >
                     <Avatar name={p.name} color={p.avatarColor} size={20} />
@@ -1204,7 +1204,7 @@ function MysteryAuctionInner() {
               <ArrowLeft size={22} /> <span className={`${G.headline} text-lg`}>Mystery Auction</span>
             </button>
             <div className="flex items-center gap-4 text-sm font-bold">
-              <span className="rounded-full border border-[#A855F7]/40 bg-[#151528] px-3 py-1.5">
+              <span className="rounded-full border border-[#f2a0bc]/40 bg-[#3c4043] px-3 py-1.5">
                 Round {game.lotIndex + 1} / {game.lots.length}
               </span>
               <span className={secondsLeft <= 5 ? G.timerUrgent : G.timer}>
@@ -1221,7 +1221,7 @@ function MysteryAuctionInner() {
                   key={p.id}
                   type="button"
                   onClick={() => { setMySeatId(p.id); setBidMsg(""); }}
-                  className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-bold transition active:scale-95 ${p.id === mySeatId ? "border-[#A855F7] bg-[#7C3AED]/30" : "border-[#2A2A4A] bg-[#151528] hover:border-[#A855F7]/60"}`}
+                  className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-bold transition active:scale-95 ${p.id === mySeatId ? "border-[#f2a0bc] bg-[#f2a0bc]/30" : "border-[#2A2A4A] bg-[#3c4043] hover:border-[#f2a0bc]/60"}`}
                   aria-pressed={p.id === mySeatId}
                 >
                   <Avatar name={p.name} color={p.avatarColor} size={20} />
@@ -1398,9 +1398,9 @@ function MysteryAuctionInner() {
                 <Reveal key={rp.playerId} delay={0.1 + idx * 0.05}>
                   <div
                     className={`relative overflow-hidden rounded-2xl border p-5 transition ${
-                      isWinner ? "border-[#F59E0B]/70 shadow-[0_0_40px_rgba(245,158,11,0.25)]" : "border-[#A855F7]/30"
+                      isWinner ? "border-[#F59E0B]/70" : "border-[#f2a0bc]/30"
                     }`}
-                    style={{ background: "linear-gradient(180deg,#151528,#1A1A35)" }}
+                    style={{ background: "linear-gradient(180deg,#3c4043,#446048)" }}
                   >
                     {isWinner && (
                       <span className="absolute right-4 top-4 flex items-center gap-1 rounded-full bg-[#F59E0B] px-2.5 py-1 text-xs font-black text-ink">
@@ -1408,7 +1408,7 @@ function MysteryAuctionInner() {
                       </span>
                     )}
                     <div className="flex items-center gap-3">
-                      <Avatar name={player?.name ?? "Player"} color={player?.avatarColor ?? "#8B5CF6"} size={44} />
+                      <Avatar name={player?.name ?? "Player"} color={player?.avatarColor ?? "#f2a0bc"} size={44} />
                       <div>
                         <p className="text-lg font-black">{player?.name ?? "Player"}</p>
                         <p className="text-sm font-bold" style={{ color: GC.gold }}>Team strength {rp.teamStrength.toFixed(1)}</p>
@@ -1419,7 +1419,7 @@ function MysteryAuctionInner() {
                         const c = getCharacter(cid);
                         if (!c) return null;
                         return (
-                          <div key={cid} className="overflow-hidden rounded-xl border border-[#2A2A4A] bg-[#0B0B1E]">
+                          <div key={cid} className="overflow-hidden rounded-xl border border-[#2A2A4A] bg-[#3f5a44]">
                             <CharThumb id={c.id} size={160} />
                             <p className="truncate px-1.5 py-1 text-center text-xs font-bold leading-tight">{c.name}</p>
                             <p className="pb-1.5 text-center text-xs font-bold" style={{ color: GC.gold }}>
@@ -1463,7 +1463,7 @@ function MysteryAuctionInner() {
                     const c = getCharacter(cid);
                     if (!c) return null;
                     return (
-                      <span key={cid} className="flex items-center gap-2 rounded-full border border-[#2A2A4A] bg-[#0B0B1E] py-1 pl-1 pr-3 text-sm font-bold">
+                      <span key={cid} className="flex items-center gap-2 rounded-full border border-[#2A2A4A] bg-[#3f5a44] py-1 pl-1 pr-3 text-sm font-bold">
                         <CharThumb id={c.id} size={48} />
                         {c.name}
                       </span>
@@ -1536,7 +1536,7 @@ export default function MysteryAuctionPage() {
         <main className={G.screen}>
           <div className="mx-auto flex min-h-screen max-w-xl items-center px-4">
             <div className={`${G.stateBox} w-full`}>
-              <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-[#A855F7]/30 border-t-[#A855F7]" />
+              <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-[#f2a0bc]/30 border-t-[#f2a0bc]" />
               <p className={`${G.stateTitle} mt-4`}>Loading Mystery Auction…</p>
             </div>
           </div>

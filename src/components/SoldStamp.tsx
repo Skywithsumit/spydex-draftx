@@ -27,7 +27,7 @@ export default function SoldStamp({ characterName, amount, winnerName, onClose }
           animate={{ scale: 1, opacity: 1, rotate: -8 }}
           exit={reduce ? { opacity: 0 } : { scale: 0.9, opacity: 0 }}
           transition={{ type: "spring", stiffness: 380, damping: 17 }}
-          className="pointer-events-auto relative rounded-2xl border-4 border-[#FF4567] bg-[#151522]/95 px-8 py-5 text-center shadow-[0_0_60px_rgba(255,69,103,0.45)]"
+          className="pointer-events-auto relative rounded-2xl border-4 border-[#FF4567] bg-[#3c4043]/95 px-8 py-5 text-center"
         >
           <button type="button" onClick={onClose} aria-label="Dismiss" className="absolute right-2 top-2 rounded-full p-1 text-muted hover:bg-white/10 hover:text-white">
             <X size={16} />

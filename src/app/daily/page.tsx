@@ -257,18 +257,18 @@ export default function DailyPage() {
             <h1 className="text-3xl md:text-4xl font-black text-cream">Daily Draft #{info.dayNumber}</h1>
             <p className="mt-1 text-sm text-sage">{info.universe.name} · same cards for everyone</p>
           </div>
-          <span className="shrink-0 rounded-full border border-[#EC4899]/40 bg-[#EC4899]/15 px-3 py-1 text-xs font-black tracking-wider text-pink">ONE TRY A DAY</span>
+          <span className="shrink-0 rounded-full border border-[#f2a0bc]/40 bg-[#f2a0bc]/15 px-3 py-1 text-xs font-black tracking-wider text-pink">ONE TRY A DAY</span>
         </div>
 
         {view === "calendar" && (
           <>
-            <div className="relative mt-6 overflow-hidden rounded-3xl bg-[#FFF8E7] px-6 pb-6 pt-10 text-center shadow-2xl">
+            <div className="relative mt-6 overflow-hidden rounded-xl bg-[#FFF8E7] px-6 pb-6 pt-10 text-center shadow-2xl">
               <div aria-hidden="true" className="absolute inset-x-0 top-0 flex justify-center gap-6">
                 {[0, 1, 2, 3].map((i) => <span key={i} className="h-6 w-4 rounded-b-full bg-[#2E5D43] ring-2 ring-[#1C4A38]" />)}
               </div>
               <div className="text-sm font-black tracking-[0.2em] text-pink-deep">{dailyWeekday(selDate)} · {dailyMonth(selDate)}</div>
               <div className="font-num text-[7rem] font-black leading-none text-pine md:text-[9rem]">{selDate.getDate()}</div>
-              <div className="mt-1 text-lg font-bold text-pine">Deck: <span className="rounded-full bg-[#F9A8D4] px-3 py-1 text-ink">{info.universe.name}</span></div>
+              <div className="mt-1 text-lg font-bold text-pine">Deck: <span className="rounded-full bg-[#f2a0bc] px-3 py-1 text-ink">{info.universe.name}</span></div>
               <p className="mt-2 text-sm text-forest">9 cards · Captain ×3, Vice Captain ×2 · one skip</p>
               <div className="mt-4 flex flex-wrap justify-center gap-1.5">
                 {info.deck.map((d) => {
@@ -283,11 +283,11 @@ export default function DailyPage() {
               <p className="mt-2 text-xs text-forest">Tier letters of today&rsquo;s 9 cards — the full deck is revealed when you tear off the page.</p>
             </div>
             {attempt ? (
-              <button type="button" onClick={() => setView("result")} className="mt-4 w-full rounded-2xl bg-[#F9A8D4] px-6 py-4 text-lg font-black text-ink shadow-xl transition hover:-translate-y-0.5">
+              <button type="button" onClick={() => setView("result")} className="mt-4 w-full rounded-2xl bg-[#f2a0bc] px-6 py-4 text-lg font-black text-ink shadow-xl transition hover:-translate-y-0.5">
                 Already played — your score: {attempt.score} · View result
               </button>
             ) : (
-              <button type="button" onClick={startDraft} className="mt-4 w-full rounded-2xl bg-[#F9A8D4] px-6 py-4 text-lg font-black text-ink shadow-xl transition hover:-translate-y-0.5">
+              <button type="button" onClick={startDraft} className="mt-4 w-full rounded-2xl bg-[#f2a0bc] px-6 py-4 text-lg font-black text-ink shadow-xl transition hover:-translate-y-0.5">
                 Tear off today&rsquo;s page
               </button>
             )}
@@ -301,7 +301,7 @@ export default function DailyPage() {
                 const played = stripAttempts[s.dateKey];
                 const selected = s.dateKey === selectedKey;
                 return (
-                  <button key={s.dateKey} type="button" onClick={() => { setSelectedKey(s.dateKey); setError(""); }} aria-label={`Daily Draft day ${s.dayNumber}${played ? `, played, score ${played.score}` : s.isToday ? ", today" : ", not played yet"}`} className={`rounded-2xl border p-3 text-left transition ${selected ? "border-[#F9A8D4] bg-[#F9A8D4] text-ink" : "border-white/15 bg-white/5 text-cream hover:bg-white/10"}`}>
+                  <button key={s.dateKey} type="button" onClick={() => { setSelectedKey(s.dateKey); setError(""); }} aria-label={`Daily Draft day ${s.dayNumber}${played ? `, played, score ${played.score}` : s.isToday ? ", today" : ", not played yet"}`} className={`rounded-2xl border p-3 text-left transition ${selected ? "border-[#f2a0bc] bg-[#f2a0bc] text-ink" : "border-white/15 bg-white/5 text-cream hover:bg-white/10"}`}>
                     <div className={`text-caption font-black tracking-wider ${selected ? "text-wine" : "text-sage"}`}>{s.label}</div>
                     <div className="font-num mt-1 text-2xl font-black leading-none md:text-3xl">{s.dayNumber}</div>
                     <div className={`mt-2 text-xs font-black ${selected ? "text-ink" : played ? "text-success" : "text-pink"}`}>
@@ -333,10 +333,10 @@ export default function DailyPage() {
                 const isPicked = pickedIdx >= 0;
                 const isSkipped = skippedId === c.id;
                 return (
-                  <div key={c.id} className={`relative overflow-hidden rounded-2xl border-2 transition ${isPicked ? "border-[#00E89D] shadow-[0_0_20px_rgba(0,232,157,0.35)]" : isSkipped ? "border-white/10 opacity-50 grayscale" : "border-white/15 hover:border-[#F9A8D4]/60"} bg-[#10101E]`}>
+                  <div key={c.id} className={`relative overflow-hidden rounded-2xl border-2 transition ${isPicked ? "border-[#00E89D]" : isSkipped ? "border-white/10 opacity-50 grayscale" : "border-white/15 hover:border-[#f2a0bc]/60"} bg-[#3c4043]`}>
                     <button type="button" onClick={() => pickCard(c.id)} aria-label={`Pick ${c.name}`} className="block w-full text-left">
                       <span className="relative block aspect-square">
-                        {c.image ? <Image src={c.image} alt={`${c.name} — ${c.form}`} fill className="object-cover object-top" sizes="300px" /> : <span className="absolute inset-0 flex items-center justify-center font-black text-2xl" style={{ background: `linear-gradient(160deg, ${universeColor(c.universe)}, #1A1A2E)` }}>{c.name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase()}</span>}
+                        {c.image ? <Image src={c.image} alt={`${c.name} — ${c.form}`} fill className="object-cover object-top" sizes="300px" /> : <span className="absolute inset-0 flex items-center justify-center font-black text-2xl" style={{ background: `linear-gradient(160deg, ${universeColor(c.universe)}, #3c4043)` }}>{c.name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase()}</span>}
                         <span className="absolute left-2 top-2 rounded-md px-2 py-0.5 text-sm font-black text-ink" style={{ background: DAILY_TIER_COLORS[dailyTierLetter(r)] }}>{dailyTierLetter(r)}</span>
                         {isPicked && <span className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-[#00E89D] text-sm font-black text-jade">#{pickedIdx + 1}</span>}
                         {isSkipped && <span className="absolute inset-x-0 top-1/2 -translate-y-1/2 bg-black/70 py-1 text-center text-sm font-black tracking-widest text-white">SKIPPED</span>}
@@ -357,7 +357,7 @@ export default function DailyPage() {
               })}
             </div>
 
-            <div className="mt-6 rounded-2xl border border-white/15 bg-[#10101E]/80 p-4">
+            <div className="mt-6 rounded-2xl border border-white/15 bg-[#3c4043]/80 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-black text-cream">Your team ({teamIds.length}/5) {skippedId ? "· 1 skipped" : "· skip 1 card"}</h3>
                 <span className="text-sm font-bold text-pink">{liveScore !== null ? `Team score: ${liveScore}` : "Score appears once Captain + Vice Captain are set"}</span>
@@ -368,21 +368,21 @@ export default function DailyPage() {
                   const c = id ? getCharacter(id) : undefined;
                   if (!c) return <div key={`slot-${i}`} className="flex aspect-[3/4] flex-col items-center justify-center rounded-xl border border-dashed border-white/20 text-caption font-bold text-sage">SLOT {i + 1}</div>;
                   return (
-                    <div key={c.id} className="overflow-hidden rounded-xl border border-white/15 bg-[#151522]">
+                    <div key={c.id} className="overflow-hidden rounded-xl border border-white/15 bg-[#3c4043]">
                       <span className="relative block aspect-square">
                         {c.image ? <Image src={c.image} alt={c.name} fill className="object-cover object-top" sizes="150px" /> : <span className="absolute inset-0 flex items-center justify-center font-black" style={{ background: universeColor(c.universe) }}>{c.name.slice(0, 2).toUpperCase()}</span>}
                       </span>
                       <span className="block truncate px-1.5 pt-1 text-center text-xs font-bold text-cream">{c.name}</span>
                       <span className="mt-1 flex justify-center gap-1 px-1 pb-1.5">
                         <button type="button" onClick={() => setRole(c.id, "C")} aria-label={`Make ${c.name} Captain`} className={`flex h-6 w-6 items-center justify-center rounded-full text-caption font-black ${captainId === c.id ? "bg-[#F59E0B] text-ink" : "bg-white/10 text-sage hover:bg-white/20"}`}>C</button>
-                        <button type="button" onClick={() => setRole(c.id, "VC")} aria-label={`Make ${c.name} Vice Captain`} className={`flex h-6 w-6 items-center justify-center rounded-full text-caption font-black ${viceId === c.id ? "bg-[#38BDF8] text-jade" : "bg-white/10 text-sage hover:bg-white/20"}`}>VC</button>
+                        <button type="button" onClick={() => setRole(c.id, "VC")} aria-label={`Make ${c.name} Vice Captain`} className={`flex h-6 w-6 items-center justify-center rounded-full text-caption font-black ${viceId === c.id ? "bg-[#edf0f3] text-jade" : "bg-white/10 text-sage hover:bg-white/20"}`}>VC</button>
                       </span>
                     </div>
                   );
                 })}
               </div>
               {error && <p role="alert" className="mt-3 text-sm font-bold text-rose">{error}</p>}
-              <button type="button" onClick={submitDraft} disabled={busy || submitErr !== null} className="mt-4 w-full rounded-xl bg-[#F9A8D4] px-6 py-3.5 font-black text-ink transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40">
+              <button type="button" onClick={submitDraft} disabled={busy || submitErr !== null} className="mt-4 w-full rounded-xl bg-[#f2a0bc] px-6 py-3.5 font-black text-ink transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40">
                 {busy ? "Recording your battle…" : "SUBMIT TEAM & BATTLE"}
               </button>
               <p className="mt-2 text-center text-xs text-sage">Skip 1 card · Pick 5 · Captain ×3 · Vice Captain ×2 — then your team battles the Daily Rival.</p>
@@ -392,7 +392,7 @@ export default function DailyPage() {
 
         {view === "result" && attempt && (
           <>
-            <div className="mt-6 rounded-3xl border border-white/15 bg-[#10101E]/80 p-6 text-center">
+            <div className="mt-6 rounded-xl border border-white/15 bg-[#3c4043]/80 p-6 text-center">
               <span className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-black ${attempt.result === "win" ? "bg-[#00E89D]/15 text-success" : "bg-[#FF4567]/15 text-rose"}`}>
                 <Trophy size={16} /> {attempt.result === "win" ? "YOU BEAT THE DAILY RIVAL" : "THE DAILY RIVAL WON"}
               </span>
@@ -408,7 +408,7 @@ export default function DailyPage() {
                   if (!c) return null;
                   const role = id === attempt.captainId ? "C ×3" : id === attempt.viceCaptainId ? "VC ×2" : "";
                   return (
-                    <div key={id} className="overflow-hidden rounded-xl border border-white/15 bg-[#151522]">
+                    <div key={id} className="overflow-hidden rounded-xl border border-white/15 bg-[#3c4043]">
                       <span className="relative block aspect-square">
                         {c.image ? <Image src={c.image} alt={c.name} fill className="object-cover object-top" sizes="120px" /> : <span className="absolute inset-0 flex items-center justify-center font-black" style={{ background: universeColor(c.universe) }}>{c.name.slice(0, 2).toUpperCase()}</span>}
                         {role && <span className="absolute left-1 top-1 rounded bg-black/75 px-1.5 py-0.5 text-caption font-black text-gold-light">{role}</span>}
@@ -419,7 +419,7 @@ export default function DailyPage() {
                 })}
               </div>
               <div className="mt-5 flex flex-wrap justify-center gap-3">
-                {resultBattleId && <Link href={`/battle/${resultBattleId}`} className="inline-flex items-center gap-2 rounded-xl bg-[#F9A8D4] px-5 py-2.5 font-black text-ink"><Swords size={16} /> View full battle</Link>}
+                {resultBattleId && <Link href={`/battle/${resultBattleId}`} className="inline-flex items-center gap-2 rounded-xl bg-[#f2a0bc] px-5 py-2.5 font-black text-ink"><Swords size={16} /> View full battle</Link>}
                 <button type="button" onClick={() => setView("calendar")} className="rounded-xl border border-white/20 px-5 py-2.5 font-bold text-cream hover:bg-white/10">Back to calendar</button>
               </div>
             </div>
@@ -439,16 +439,16 @@ function Leaderboard({ board, loading, error, onRetry, myUsername, localOnly }: 
       {loading ? <p className="mt-3 text-sm text-sage">Loading board…</p> : error ? (
         <div className="mt-3 rounded-2xl border border-white/10 bg-white/5 p-4">
           <p role="alert" className="text-sm font-bold text-rose">{error}</p>
-          {onRetry && <button type="button" onClick={onRetry} className="mt-3 rounded-xl bg-[#F9A8D4] px-4 py-2 text-sm font-black text-ink">Try again</button>}
+          {onRetry && <button type="button" onClick={onRetry} className="mt-3 rounded-xl bg-[#f2a0bc] px-4 py-2 text-sm font-black text-ink">Try again</button>}
         </div>
       ) : board.length === 0 ? (
         <p className="mt-3 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-sage">No attempts yet today — be the first legend on the board.</p>
       ) : (
-        <div className="mt-3 divide-y divide-white/5 rounded-2xl border border-white/10 bg-[#10101E]/60">
+        <div className="mt-3 divide-y divide-white/5 rounded-2xl border border-white/10 bg-[#3c4043]/60">
           {board.map((r, i) => (
-            <div key={`${r.username}-${i}`} className={`flex items-center gap-3 px-4 py-3 ${myUsername && r.username === myUsername ? "bg-[#F9A8D4]/10" : ""}`}>
+            <div key={`${r.username}-${i}`} className={`flex items-center gap-3 px-4 py-3 ${myUsername && r.username === myUsername ? "bg-[#f2a0bc]/10" : ""}`}>
               <span className="w-6 text-center font-black text-cream">{i + 1}</span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#8B5CF6] to-[#EC4899] text-xs font-black text-white">{r.username.slice(0, 2).toUpperCase()}</span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#f2a0bc] text-xs font-black text-[#2b1d22]">{r.username.slice(0, 2).toUpperCase()}</span>
               <span className="flex-1 truncate font-bold text-cream">{r.username}{myUsername && r.username === myUsername ? " (you)" : ""}</span>
               <span className={`text-xs font-black ${r.result === "win" ? "text-success" : "text-rose"}`}>{r.result === "win" ? "WIN" : "LOSS"}</span>
               <span className="font-num font-black text-pink">{r.score}</span>

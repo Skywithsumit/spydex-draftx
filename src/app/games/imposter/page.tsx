@@ -80,7 +80,7 @@ function Avatar({ name, color, size = 40 }: { name: string; color?: string; size
   return (
     <span
       className="flex shrink-0 items-center justify-center rounded-full font-bold text-white transition-transform hover:scale-110"
-      style={{ width: size, height: size, background: color || "#8B5CF6", fontSize: size * 0.38 }}
+      style={{ width: size, height: size, background: color || "#f2a0bc", fontSize: size * 0.38 }}
     >
       {initials(name)}
     </span>
@@ -365,10 +365,10 @@ function ImposterInner() {
   // ---------------- Scoreboard (right panel, Panel 6 language) ----------------
   const scoreboard = game && (
     <Panel title="Scoreboard">
-      <div className="mb-3 flex items-center justify-between rounded-xl bg-[#0B0B1E] px-3 py-2 text-sm font-bold">
+      <div className="mb-3 flex items-center justify-between rounded-xl bg-[#3f5a44] px-3 py-2 text-sm font-bold">
         <span className="text-emerald-300">GROUP {wins.group}</span>
         <span className="text-slate-400">—</span>
-        <span className="text-fuchsia-300">IMPOSTER {wins.imposter}</span>
+        <span className="text-[#f4afc7]">IMPOSTER {wins.imposter}</span>
       </div>
       <ul className="space-y-2">
         {game.players.map((p) => {
@@ -376,11 +376,11 @@ function ImposterInner() {
           const clueIn = game.round ? Object.prototype.hasOwnProperty.call(game.round.clues, p.id) : false;
           const voted = game.round?.votes.some((v) => v.voterId === p.id) ?? false;
           return (
-            <li key={p.id} className="flex items-center gap-2 rounded-xl bg-[#0B0B1E] px-3 py-2 transition hover:border-[#A855F7]/50 hover:bg-[#1A1A35]">
+            <li key={p.id} className="flex items-center gap-2 rounded-xl bg-[#3f5a44] px-3 py-2 transition hover:border-[#f2a0bc]/50 hover:bg-[#446048]">
               <Avatar name={p.name} color={p.avatarColor} size={32} />
               <span className="min-w-0 flex-1 truncate text-sm font-semibold text-white">{p.name}</span>
               {p.id === game.hostId && <span className={G.badgeHost}><Crown className="mr-1 inline h-3 w-3" />Host</span>}
-              {isImposter && <span className="rounded-full bg-fuchsia-600 px-2 py-0.5 text-caption font-bold uppercase text-white">Imposter</span>}
+              {isImposter && <span className="rounded-full bg-[#f2a0bc] px-2 py-0.5 text-caption font-bold uppercase text-[#2b1d22]">Imposter</span>}
               {game.phase === "clue" && clueIn && <span className={G.check}><Check className="h-4 w-4" /></span>}
               {game.phase === "vote" && voted && <span className={G.check}><Check className="h-4 w-4" /></span>}
             </li>
@@ -421,7 +421,7 @@ function ImposterInner() {
             <ArrowLeft className="h-4 w-4" /> Back to home
           </Link>
           <div className="mb-6 text-center">
-            <p className="text-xs font-bold uppercase tracking-[0.3em] text-fuchsia-400">SPYDEX DRAFTX · Party Game 4</p>
+            <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#f2a0bc]">SPYDEX DRAFTX · Party Game 4</p>
             <h1 className={`${G.headline} mt-2 text-4xl sm:text-5xl`}>Anime Imposter</h1>
             <p className="mx-auto mt-3 max-w-xl text-sm text-slate-400">
               One secret character for the group. One Imposter who only knows the anime.
@@ -441,7 +441,7 @@ function ImposterInner() {
           )}
           <div className="mb-4 flex justify-center gap-2">
             {(["create", "join"] as const).map((t) => (
-              <button key={t} onClick={() => { setSetupTab(t); setError(""); }} className={`rounded-full px-5 py-2 text-sm font-bold transition active:scale-[0.98] ${setupTab === t ? "bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-white shadow-[0_0_20px_rgba(168,85,247,0.55)]" : "border border-[#A855F7]/40 bg-[#151528] text-slate-300 hover:border-[#A855F7]"}`}>
+              <button key={t} onClick={() => { setSetupTab(t); setError(""); }} className={`rounded-full px-5 py-2 text-sm font-bold transition active:scale-[0.98] ${setupTab === t ? "bg-[#f2a0bc] text-[#2b1d22]" : "border border-[#f2a0bc]/40 bg-[#3c4043] text-slate-300 hover:border-[#f2a0bc]"}`}>
                 {t === "create" ? "Create Room" : "Join by Code"}
               </button>
             ))}
@@ -473,7 +473,7 @@ function ImposterInner() {
                       <label className={`${G.label} mb-1 block`}>Rounds (1–5)</label>
                       <div className="flex items-center gap-2">
                         {[1, 2, 3, 4, 5].map((n) => (
-                          <button key={n} onClick={() => setRounds(n)} className={`h-10 w-10 rounded-xl font-bold transition hover:scale-105 active:scale-95 ${rounds === n ? "bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-white shadow-[0_0_16px_rgba(168,85,247,0.5)]" : "border border-[#A855F7]/40 bg-[#0B0B1E] text-slate-300"}`}>{n}</button>
+                          <button key={n} onClick={() => setRounds(n)} className={`h-10 w-10 rounded-xl font-bold transition hover:scale-105 active:scale-95 ${rounds === n ? "bg-[#f2a0bc] text-[#2b1d22]" : "border border-[#f2a0bc]/40 bg-[#3f5a44] text-slate-300"}`}>{n}</button>
                         ))}
                       </div>
                     </div>
@@ -481,7 +481,7 @@ function ImposterInner() {
                       <label className={`${G.label} mb-1 block`}>Speed</label>
                       <div className="flex flex-wrap gap-2">
                         {SPEED_OPTIONS.map((s) => (
-                          <button key={s} onClick={() => setSpeed(s)} className={`rounded-full px-3 py-2 text-xs font-bold transition hover:scale-105 active:scale-95 ${speed === s ? "bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-white shadow-[0_0_16px_rgba(168,85,247,0.5)]" : "border border-[#A855F7]/40 bg-[#0B0B1E] text-slate-300"}`}>
+                          <button key={s} onClick={() => setSpeed(s)} className={`rounded-full px-3 py-2 text-xs font-bold transition hover:scale-105 active:scale-95 ${speed === s ? "bg-[#f2a0bc] text-[#2b1d22]" : "border border-[#f2a0bc]/40 bg-[#3f5a44] text-slate-300"}`}>
                             {SPEED_LABEL[s]} · {discussionSecondsFor(s)}s
                           </button>
                         ))}
@@ -496,19 +496,19 @@ function ImposterInner() {
                         <input value={n} onChange={(e) => setExtraNames(extraNames.map((x, j) => (j === i ? e.target.value : x)))} placeholder={`Player ${i + 2} name`}
                           maxLength={24} className={G.input} />
                         {extraNames.length > 2 && (
-                          <button onClick={() => setExtraNames(extraNames.filter((_, j) => j !== i))} className="text-xs font-bold text-red-300 transition hover:text-red-200">Remove</button>
+                          <button onClick={() => setExtraNames(extraNames.filter((_, j) => j !== i))} className="text-xs font-bold text-[#fecaca] transition hover:text-red-200">Remove</button>
                         )}
                       </div>
                     ))}
                   </div>
                   {extraNames.length + 1 < IMPOSTER_MAX_PLAYERS && (
-                    <button onClick={() => setExtraNames([...extraNames, ""])} className="mb-4 text-sm font-bold text-fuchsia-300 transition hover:text-fuchsia-200">+ Add another player</button>
+                    <button onClick={() => setExtraNames([...extraNames, ""])} className="mb-4 text-sm font-bold text-[#f4afc7] transition hover:text-[#f2a0bc]">+ Add another player</button>
                   )}
                   <button onClick={createRoom} className={`${G.btnPrimary} w-full text-base`}><Play className="h-5 w-5" />Create Room</button>
                 </>
               )}
-              {error && <p role="alert" className="mt-3 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
-              {notice && <p className="mt-3 break-all rounded-xl bg-[#0B0B1E] px-3 py-2 text-xs text-slate-300">{notice}</p>}
+              {error && <p role="alert" className="mt-3 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-[#fecaca]">{error}</p>}
+              {notice && <p className="mt-3 break-all rounded-xl bg-[#3f5a44] px-3 py-2 text-xs text-slate-300">{notice}</p>}
             </Panel>
             <Panel title="How to play">
               <ol className="space-y-2 text-sm leading-relaxed text-slate-300">
@@ -533,7 +533,7 @@ function ImposterInner() {
         <ArrowLeft className="h-5 w-5" /> <span className="hidden sm:inline">Anime Imposter</span>
       </button>
       <div className="flex items-center gap-3">
-        <span className="rounded-full bg-[#151528] px-3 py-1.5 text-sm font-bold text-white">Round {Math.max(1, game.roundNo)} / {game.config.rounds}</span>
+        <span className="rounded-full bg-[#3c4043] px-3 py-1.5 text-sm font-bold text-white">Round {Math.max(1, game.roundNo)} / {game.config.rounds}</span>
         {game.phase === "discussion" && (
           <span className={secondsLeft <= 10 ? G.timerUrgent : G.timer}>
             <Clock className="h-4 w-4" /> {formatTimer(secondsLeft)}
@@ -572,24 +572,24 @@ function ImposterInner() {
               <Panel title="Room Code">
                 <div className="flex items-center gap-2">
                   <span className="text-4xl font-extrabold tracking-[0.15em] text-white">{game.code}</span>
-                  <button onClick={copyCode} aria-label="Copy room code" className="rounded-lg border border-[#A855F7]/40 p-2 text-slate-300 transition hover:scale-105 hover:text-white"><Copy className="h-4 w-4" /></button>
+                  <button onClick={copyCode} aria-label="Copy room code" className="rounded-lg border border-[#f2a0bc]/40 p-2 text-slate-300 transition hover:scale-105 hover:text-white"><Copy className="h-4 w-4" /></button>
                 </div>
                 <button onClick={copyCode} className={`${G.btnPrimary} mt-4 w-full`}><Share2 className="h-4 w-4" />Invite Friends</button>
               </Panel>
               <Panel title="Game Settings">
                 <ul className="space-y-2 text-sm">
-                  <li className="flex items-center gap-2 text-slate-300"><Gamepad2 className="h-4 w-4 text-fuchsia-400" /> Game: <b className="text-white">Anime Imposter</b></li>
+                  <li className="flex items-center gap-2 text-slate-300"><Gamepad2 className="h-4 w-4 text-[#f2a0bc]" /> Game: <b className="text-white">Anime Imposter</b></li>
                   <li className="flex items-center gap-2 text-slate-300"><Zap className="h-4 w-4 text-amber-400" /> Anime: <b className="text-white">{poolLabel(game.config.universeId)}</b></li>
-                  <li className="flex items-center gap-2 text-slate-300"><Users className="h-4 w-4 text-sky-400" /> Rounds: <b className="text-white">{game.config.rounds}</b></li>
+                  <li className="flex items-center gap-2 text-slate-300"><Users className="h-4 w-4 text-[#edf0f3]" /> Rounds: <b className="text-white">{game.config.rounds}</b></li>
                   <li className="flex items-center gap-2 text-slate-300"><Timer className="h-4 w-4 text-emerald-400" /> Speed: <b className="text-white">{SPEED_LABEL[game.config.speed]} · {discussionSecondsFor(game.config.speed)}s discussion</b></li>
-                  <li className="flex items-center gap-2 text-slate-300"><VenetianMask className="h-4 w-4 text-fuchsia-400" /> Players: <b className="text-white">{IMPOSTER_MIN_PLAYERS}–{IMPOSTER_MAX_PLAYERS} · 1 Imposter per round</b></li>
+                  <li className="flex items-center gap-2 text-slate-300"><VenetianMask className="h-4 w-4 text-[#f2a0bc]" /> Players: <b className="text-white">{IMPOSTER_MIN_PLAYERS}–{IMPOSTER_MAX_PLAYERS} · 1 Imposter per round</b></li>
                 </ul>
               </Panel>
             </div>
             <Panel title={`Players (${game.players.length}/${IMPOSTER_MAX_PLAYERS})`}>
               <ul className="space-y-2">
                 {game.players.map((p) => (
-                  <li key={p.id} className="sdx-pop flex items-center gap-3 rounded-xl bg-[#0B0B1E] px-3 py-2.5 transition hover:bg-[#1A1A35]">
+                  <li key={p.id} className="sdx-pop flex items-center gap-3 rounded-xl bg-[#3f5a44] px-3 py-2.5 transition hover:bg-[#446048]">
                     <Avatar name={p.name} color={p.avatarColor} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold text-white">{p.name}</span>
@@ -600,8 +600,8 @@ function ImposterInner() {
                   </li>
                 ))}
                 {Array.from({ length: shownEmpty }).map((_, i) => (
-                  <li key={`empty-${i}`} className="flex items-center gap-3 rounded-xl bg-[#0B0B1E] px-3 py-2.5 opacity-60">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1A1A35] text-lg font-bold text-slate-500">?</span>
+                  <li key={`empty-${i}`} className="flex items-center gap-3 rounded-xl bg-[#3f5a44] px-3 py-2.5 opacity-60">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#446048] text-lg font-bold text-slate-500">?</span>
                     <span className="text-sm text-slate-500">Waiting for player...</span>
                   </li>
                 ))}
@@ -611,18 +611,18 @@ function ImposterInner() {
               </ul>
               <p className="mt-3 text-xs text-slate-500">Pass-and-play: everyone shares this device. Each player sees only their own role card — never anyone else&apos;s. A second device can join with the same code in this browser.</p>
             </Panel>
-            <div className="flex flex-col overflow-hidden rounded-2xl border border-[#A855F7]/35 bg-[#151528]/90 shadow-[0_0_24px_rgba(168,85,247,0.15)]">
+            <div className="flex flex-col overflow-hidden rounded-2xl border border-[#f2a0bc]/35 bg-[#3c4043]/90">
               <div className="relative flex-1">
                 <Image src="/images/imposter-lobby-art.jpg" alt="Original SPYDEX swordsman art — are you ready?" width={640} height={800} className="absolute inset-0 h-full w-full object-cover object-top" priority />
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0B0B1E] via-[#0B0B1E99] to-transparent px-5 pb-4 pt-16 text-center">
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#3f5a44] via-[#3f5a4499] to-transparent px-5 pb-4 pt-16 text-center">
                   <p className="font-serif text-3xl italic text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">Are you ready?</p>
                   <p className="mt-1 text-xs text-slate-300">One of you is lying. Find them — before they guess the secret.</p>
                 </div>
               </div>
             </div>
           </div>
-          {error && <p role="alert" className="mt-4 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
-          {notice && <p className="mt-4 break-all rounded-xl bg-[#0B0B1E] px-3 py-2 text-xs text-slate-300">{notice}</p>}
+          {error && <p role="alert" className="mt-4 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-[#fecaca]">{error}</p>}
+          {notice && <p className="mt-4 break-all rounded-xl bg-[#3f5a44] px-3 py-2 text-xs text-slate-300">{notice}</p>}
           <div className="mt-5 flex flex-col gap-3 sm:flex-row">
             <button onClick={leaveRoom} className={`${G.btnDanger} sm:w-48`}><LogOut className="h-4 w-4" />Leave Room</button>
             <button onClick={startGame} disabled={game.players.length < IMPOSTER_MIN_PLAYERS} className={`${G.btnPrimary} flex-1 text-lg`}>
@@ -655,7 +655,7 @@ function ImposterInner() {
                   <span className={G.label}>Viewing as:</span>
                   {remaining.map((p) => (
                     <button key={p.id} onClick={() => { setViewerId(p.id); setCardRevealed(false); }}
-                      className={`rounded-full px-3 py-1.5 text-xs font-bold transition hover:scale-105 active:scale-95 ${p.id === current.id ? "bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-white" : "border border-[#A855F7]/40 bg-[#0B0B1E] text-slate-300"}`}>
+                      className={`rounded-full px-3 py-1.5 text-xs font-bold transition hover:scale-105 active:scale-95 ${p.id === current.id ? "bg-[#f2a0bc] text-[#2b1d22]" : "border border-[#f2a0bc]/40 bg-[#3f5a44] text-slate-300"}`}>
                       {p.name}
                     </button>
                   ))}
@@ -677,17 +677,17 @@ function ImposterInner() {
                       <p className="text-xs font-bold uppercase tracking-[0.3em] text-emerald-400">You are a normal player</p>
                       <p className="mt-1 text-sm text-slate-400">The secret character is:</p>
                       {myCharacter.image ? (
-                        <Image src={myCharacter.image} alt={myCharacter.name} width={220} height={220} className="mx-auto mt-4 h-52 w-52 rounded-2xl border-2 border-[#A855F7] object-cover shadow-[0_0_32px_rgba(168,85,247,0.5)]" />
+                        <Image src={myCharacter.image} alt={myCharacter.name} width={220} height={220} className="mx-auto mt-4 h-52 w-52 rounded-2xl border-2 border-[#f2a0bc] object-cover" />
                       ) : (
-                        <div className="mx-auto mt-4 flex h-52 w-52 items-center justify-center rounded-2xl border-2 border-[#A855F7] bg-[#0B0B1E] text-4xl font-extrabold text-white">{initials(myCharacter.name)}</div>
+                        <div className="mx-auto mt-4 flex h-52 w-52 items-center justify-center rounded-2xl border-2 border-[#f2a0bc] bg-[#3f5a44] text-4xl font-extrabold text-white">{initials(myCharacter.name)}</div>
                       )}
                       <p className="mt-3 text-2xl font-extrabold text-white">{myCharacter.name}</p>
                       <p className="text-sm text-slate-400">{myCharacter.form} · {universeName(myCharacter.universe)}</p>
                     </>
                   ) : (
                     <>
-                      <p className="text-xs font-bold uppercase tracking-[0.3em] text-fuchsia-400">You are the Imposter</p>
-                      <Image src="/images/imposter-shadow.jpg" alt="The Imposter — original masked figure" width={220} height={220} className="mx-auto mt-4 h-52 w-52 rounded-2xl border-2 border-fuchsia-500 object-cover shadow-[0_0_32px_rgba(217,70,239,0.4)]" />
+                      <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#f2a0bc]">You are the Imposter</p>
+                      <Image src="/images/imposter-shadow.jpg" alt="The Imposter — original masked figure" width={220} height={220} className="mx-auto mt-4 h-52 w-52 rounded-2xl border-2 border-[#f2a0bc] object-cover" />
                       <p className="mt-3 text-2xl font-extrabold text-white">{secret.animeName}</p>
                       <p className="mx-auto mt-1 max-w-sm text-sm text-slate-400">
                         That&apos;s all you know — the anime name only. Blend in: invent a clue that sounds like you know the character.
@@ -714,7 +714,7 @@ function ImposterInner() {
                 </div>
               )}
               {allViewed && (
-                <div className="mt-4 border-t border-[#A855F7]/20 pt-4 text-center">
+                <div className="mt-4 border-t border-[#f2a0bc]/20 pt-4 text-center">
                   <p className="text-sm text-slate-300">Everyone has seen their card. Time for clues.</p>
                   <button onClick={beginClues} className={`${G.btnPrimary} mt-3`}>Begin clue phase <ChevronRight className="h-5 w-5" /></button>
                 </div>
@@ -759,7 +759,7 @@ function ImposterInner() {
                     <button onClick={submitClue} disabled={!clueText.trim()} className={G.btnPrimary}><Send className="h-4 w-4" />Submit</button>
                   </div>
                   <p className="mt-1 text-right text-xs text-slate-500">{clueText.length}/{MAX_CLUE_LENGTH}</p>
-                  {error && <p role="alert" className="mt-2 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
+                  {error && <p role="alert" className="mt-2 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-[#fecaca]">{error}</p>}
                   <p className="mt-3 text-center text-sm text-slate-400">Clues in: <b className="text-white">{doneCount}/{game.players.length}</b> — nobody sees a clue until everyone has submitted.</p>
                 </div>
               </div>
@@ -783,8 +783,8 @@ function ImposterInner() {
             <div className="space-y-4">
               <Panel title={`Discussion — ${formatTimer(secondsLeft)} left`}>
                 <p className="text-sm text-slate-400">Talk it out — out loud, around the table. Which clue sounds fake? Who is dodging? When you&apos;re ready, open the vote{isHost || timerUp ? "." : " (the host can open it now, or anyone once the timer hits 0:00)."}</p>
-                <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#0B0B1E]">
-                  <div className="h-full rounded-full bg-gradient-to-r from-[#7C3AED] to-[#A855F7] transition-all duration-1000" style={{ width: `${(secondsLeft / discussionTotal) * 100}%` }} />
+                <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#3f5a44]">
+                  <div className="h-full rounded-full bg-[#f2a0bc] transition-all duration-1000" style={{ width: `${(secondsLeft / discussionTotal) * 100}%` }} />
                 </div>
               </Panel>
               <Panel title="All clues — revealed together">
@@ -792,7 +792,7 @@ function ImposterInner() {
                   {clues.map((c) => {
                     const p = game.players.find((x) => x.id === c.playerId);
                     return (
-                      <li key={c.playerId} className="sdx-pop flex items-start gap-3 rounded-xl bg-[#0B0B1E] px-3 py-2.5 transition hover:bg-[#1A1A35]">
+                      <li key={c.playerId} className="sdx-pop flex items-start gap-3 rounded-xl bg-[#3f5a44] px-3 py-2.5 transition hover:bg-[#446048]">
                         <Avatar name={p?.name ?? "?"} color={p?.avatarColor} size={32} />
                         <div className="min-w-0">
                           <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{p?.name}</p>
@@ -831,7 +831,7 @@ function ImposterInner() {
                 <div className="py-6 text-center">
                   <p className="text-sm text-slate-400">Every player has voted. The accusation is ready to reveal.</p>
                   <button onClick={revealAccusation} className={`${G.btnPrimary} mt-4`}>Reveal the accusation</button>
-                  {error && <p role="alert" className="mt-3 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
+                  {error && <p role="alert" className="mt-3 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-[#fecaca]">{error}</p>}
                 </div>
               ) : (
                 <>
@@ -840,7 +840,7 @@ function ImposterInner() {
                     {game.players.filter((p) => p.id !== current.id).map((p) => (
                       <li key={p.id} className="sdx-pop">
                         <button onClick={() => castVote(p.id)} data-testid={`vote-${p.id}`}
-                          className="flex w-full items-center gap-3 rounded-xl border border-[#A855F7]/40 bg-[#0B0B1E] px-3 py-3 text-left transition hover:scale-[1.01] hover:border-[#A855F7] hover:bg-[#1A1A35] active:scale-[0.99]">
+                          className="flex w-full items-center gap-3 rounded-xl border border-[#f2a0bc]/40 bg-[#3f5a44] px-3 py-3 text-left transition hover:scale-[1.01] hover:border-[#f2a0bc] hover:bg-[#446048] active:scale-[0.99]">
                           <Avatar name={p.name} color={p.avatarColor} />
                           <span className="min-w-0 flex-1 font-semibold text-white">{p.name}</span>
                           {p.id === game.hostId && <span className={G.badgeHost}>Host</span>}
@@ -849,7 +849,7 @@ function ImposterInner() {
                       </li>
                     ))}
                   </ul>
-                  {error && <p role="alert" className="mt-3 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
+                  {error && <p role="alert" className="mt-3 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-[#fecaca]">{error}</p>}
                   <p className="mt-3 text-center text-xs text-slate-500">Most votes = accused. A tie goes to whoever got the first vote.</p>
                 </>
               )}
@@ -875,7 +875,7 @@ function ImposterInner() {
           <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
             <Panel title="The group caught the Imposter!">
               <div className="py-4 text-center">
-                <Image src="/images/imposter-shadow.jpg" alt="The caught Imposter — original masked figure" width={120} height={120} className="sdx-pop mx-auto h-28 w-28 rounded-2xl border-2 border-fuchsia-500 object-cover shadow-[0_0_28px_rgba(217,70,239,0.4)]" />
+                <Image src="/images/imposter-shadow.jpg" alt="The caught Imposter — original masked figure" width={120} height={120} className="sdx-pop mx-auto h-28 w-28 rounded-2xl border-2 border-[#f2a0bc] object-cover" />
                 <p className="mt-3 text-lg font-bold text-white">
                   {accused?.name} was accused — and {accused?.name} {imposter?.id === accused?.id ? "IS" : "is"} the Imposter.
                 </p>
@@ -893,11 +893,11 @@ function ImposterInner() {
                       className={G.input}
                     />
                     {guessText.trim().length > 0 && (
-                      <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto rounded-xl border border-[#A855F7]/40 bg-[#0B0B1E] p-2">
+                      <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto rounded-xl border border-[#f2a0bc]/40 bg-[#3f5a44] p-2">
                         {candidates.slice(0, 8).map((c) => (
                           <li key={c.id}>
                             <button onClick={() => { setGuessId(c.id); setGuessText(`${c.name} — ${c.form}`); }}
-                              className={`w-full rounded-lg px-3 py-2 text-left text-sm transition hover:bg-[#1A1A35] ${guessId === c.id ? "bg-[#7C3AED] text-white" : "text-slate-200"}`}>
+                              className={`w-full rounded-lg px-3 py-2 text-left text-sm transition hover:bg-[#446048] ${guessId === c.id ? "bg-[#f2a0bc] text-[#2b1d22]" : "text-slate-200"}`}>
                               {c.name} <span className="text-slate-400">· {c.form} · {universeName(c.universe)}</span>
                             </button>
                           </li>
@@ -906,7 +906,7 @@ function ImposterInner() {
                       </ul>
                     )}
                     <button onClick={submitGuess} disabled={!guessId} className={`${G.btnPrimary} mt-3 w-full`}>Submit my one guess</button>
-                    {error && <p role="alert" className="mt-2 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
+                    {error && <p role="alert" className="mt-2 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-[#fecaca]">{error}</p>}
                   </div>
                 ) : (
                   <div className="mx-auto mt-5 max-w-md">
@@ -947,7 +947,7 @@ function ImposterInner() {
           <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
             <Panel title={`Round ${game.roundNo} result`}>
               <div className="sdx-pop py-4 text-center">
-                <Trophy className={`mx-auto h-12 w-12 ${roundWinner === "group" ? "text-emerald-400" : "text-fuchsia-400"}`} />
+                <Trophy className={`mx-auto h-12 w-12 ${roundWinner === "group" ? "text-emerald-400" : "text-[#f2a0bc]"}`} />
                 <p className="mt-2 text-2xl font-extrabold uppercase text-white">
                   {roundWinner === "group" ? "The group wins the round!" : "The Imposter wins the round!"}
                 </p>
@@ -960,11 +960,11 @@ function ImposterInner() {
                         ? `${accused?.name} was accused, but was not the Imposter — the Imposter wins immediately.`
                         : "Round resolved."}
                 </p>
-                <div className="mx-auto mt-5 flex max-w-md items-center gap-4 rounded-2xl border border-[#A855F7]/40 bg-[#0B0B1E] p-4 text-left transition hover:border-[#A855F7]">
+                <div className="mx-auto mt-5 flex max-w-md items-center gap-4 rounded-2xl border border-[#f2a0bc]/40 bg-[#3f5a44] p-4 text-left transition hover:border-[#f2a0bc]">
                   {secretChar?.image ? (
                     <Image src={secretChar.image} alt={secretChar.name} width={96} height={96} className="h-24 w-24 shrink-0 rounded-xl object-cover" />
                   ) : (
-                    <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl bg-[#1A1A35] text-2xl font-extrabold text-white">{initials(secretChar?.name ?? "?")}</div>
+                    <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl bg-[#446048] text-2xl font-extrabold text-white">{initials(secretChar?.name ?? "?")}</div>
                   )}
                   <div>
                     <p className="text-xs font-bold uppercase tracking-wider text-slate-400">The secret character was</p>
@@ -1010,10 +1010,10 @@ function ImposterInner() {
                     const ch = getCharacter(r.characterId);
                     const imp = game.players.find((p) => p.id === r.imposterId);
                     return (
-                      <li key={r.roundNo} className="flex items-center gap-3 rounded-xl bg-[#0B0B1E] px-3 py-2.5 text-sm transition hover:bg-[#1A1A35]">
+                      <li key={r.roundNo} className="flex items-center gap-3 rounded-xl bg-[#3f5a44] px-3 py-2.5 text-sm transition hover:bg-[#446048]">
                         <span className="font-bold text-slate-400">R{r.roundNo}</span>
                         <span className="min-w-0 flex-1 truncate text-white">{ch?.name} <span className="text-slate-500">· Imposter: {imp?.name}</span></span>
-                        <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${r.winner === "group" ? "bg-emerald-500/20 text-emerald-300" : "bg-fuchsia-500/20 text-fuchsia-300"}`}>
+                        <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${r.winner === "group" ? "bg-emerald-500/20 text-emerald-300" : "bg-[#f2a0bc]/20 text-[#f4afc7]"}`}>
                           {r.winner === "group" ? "GROUP" : "IMPOSTER"}{r.stolenByFinalGuess ? " (stolen!)" : ""}
                         </span>
                       </li>

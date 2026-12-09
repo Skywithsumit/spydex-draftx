@@ -41,10 +41,17 @@
 //  Part 10 (footer, 2026-12-09 21:45): the supplied exact-mode anime
 //    footer at the bottom of /room/[code] — normal flow (never fixed /
 //    sticky), appears only after scrolling to the end, global Footer
-//    hidden on /room/* (no duplication), desktop >900px shows the exact
-//    reference image, mobile shows the stacked HTML layout, zero links /
+//    hidden on /room/* (no duplication), the exact reference image
+//    shows at ALL widths (desktop, tablet and phone — Sumit 2026-12-09:
+//    "Phone par bhi landscape image dikhao"), HTML content visually
+//    hidden at all widths (1px, screen-reader only), zero links /
 //    buttons / focusable controls inside (fully decorative), Play +
 //    Learn sections only. Global footer still present on other routes.
+//  Resize (2026-12-09 22:15, Sumit: "footer ko website according resize
+//    karo"): the footer is constrained to the website's max-w-7xl
+//    container — same width/centering/padding as the lobby above — on
+//    desktop, tablet and mobile; the exact image scales down
+//    proportionally (native 1672:941 aspect ratio, no crop).
 // 0 console/page errors throughout.
 import { chromium } from "playwright-core";
 import fs from "node:fs";
@@ -138,6 +145,13 @@ const browser = await chromium.launch({ executablePath: exe });
   check("wiring: layout imports the scoped footer CSS", layoutSrc.includes('import "./room/[code]/spydex-footer.css"'));
   check("wiring: AppChrome hides the global Footer on /room/* (no duplication)", appChromeSrc.includes("{!isRoom && <Footer />}"));
   check("wiring: room page renders LobbyFooter after all content", roomSrc.includes("import LobbyFooter") && roomSrc.includes("<LobbyFooter />"));
+  check("wiring: footer is constrained to the site container (max-w-7xl, not full-bleed)", /\.sdx-footer\{[^}]*max-width:80rem[^}]*margin-left:auto[^}]*margin-right:auto[^}]*padding-left:1rem[^}]*padding-right:1rem/.test(footerCss));
+  // Mobile landscape image (2026-12-09, Sumit: "Phone par bhi landscape
+  // image dikhao"): the reference image is never display:none, and the
+  // HTML content is visually hidden at ALL widths (unconditional 1px
+  // rule, not only above 900px).
+  check("wiring: footer image visible at all widths (no display:none on .sdf-reference)", !/\.sdf-reference\{display:none\}/.test(footerCss.replace(/\s+/g, "")));
+  check("wiring: footer HTML content visually hidden at all widths (unconditional 1px rule)", footerCss.includes(".sdf-content{position:absolute!important"));
 }
 
 // ---------- Part 2: desktop lobby render ----------
@@ -433,13 +447,32 @@ const browser = await chromium.launch({ executablePath: exe });
     return f.top - c.bottom;
   });
   check("footer: immediately after all page content (no gap, no overlay)", gap >= 0 && gap < 100, `gap=${gap}px`);
-  // Desktop >900px: the exact reference image shows full-width; the HTML
-  // content is visually hidden (1px clipped) but present for screen readers.
+  // Desktop >900px: the exact reference image shows at the site
+  // container width (not full-bleed); the HTML content is visually
+  // hidden (1px clipped) but present for screen readers.
   const refVisible = await page.locator(".spydex-footer .sdf-reference").isVisible();
-  const refBox = await page.locator(".spydex-footer .sdf-reference").boundingBox();
   const refNatural = await page.evaluate(() => { const img = document.querySelector(".spydex-footer .sdf-reference"); return img ? img.naturalWidth : 0; });
   const contentW = await page.evaluate(() => getComputedStyle(document.querySelector(".spydex-footer .sdf-content")).width);
-  check("footer desktop: exact reference image renders full-width", refVisible && refNatural === 1672 && !!refBox && refBox.width >= 1400, `natural=${refNatural} width=${refBox?.width}`);
+  // Resize (2026-12-09): the footer matches the website's content width
+  // — same max-w-7xl container as the lobby above. Wrapper == lobby
+  // container, footer == container minus the px-4 side padding,
+  // centered; the exact image scales down proportionally (native
+  // 1672:941 aspect ratio kept, no crop, no distortion).
+  const widths = await page.evaluate(() => {
+    const container = document.querySelector("main > div.relative.mx-auto");
+    const wrapper = document.querySelector(".sdx-footer");
+    const footer = document.querySelector(".spydex-footer");
+    const img = document.querySelector(".spydex-footer .sdf-reference");
+    if (!container || !wrapper || !footer || !img) return null;
+    const c = container.getBoundingClientRect();
+    const w = wrapper.getBoundingClientRect();
+    const f = footer.getBoundingClientRect();
+    const r = img.getBoundingClientRect();
+    return { containerW: c.width, containerLeft: c.left, wrapperW: w.width, footerW: f.width, footerLeft: f.left, imgW: r.width, imgH: r.height };
+  });
+  const close = (a, b, tol = 3) => Math.abs(a - b) <= tol;
+  check("footer desktop: footer width matches the lobby container (max-w-7xl, centered)", !!widths && close(widths.wrapperW, widths.containerW) && close(widths.footerW, widths.containerW - 32) && close(widths.footerLeft, widths.containerLeft + 16), JSON.stringify(widths));
+  check("footer desktop: exact image scales proportionally (native 1672:941, no crop/distortion)", !!widths && refVisible && refNatural === 1672 && close(widths.imgW, widths.footerW) && Math.abs(widths.imgW / widths.imgH - 1672 / 941) < 0.01, `natural=${refNatural} img=${widths?.imgW}x${widths?.imgH}`);
   check("footer desktop: HTML content visually hidden (1px, screen-reader only)", contentW === "1px", contentW);
   // Zero links/buttons/focusable controls inside the footer.
   const interactive = await page.locator(".spydex-footer a, .spydex-footer button, .spydex-footer [tabindex], .spydex-footer input, .spydex-footer select").count();
@@ -477,7 +510,12 @@ const browser = await chromium.launch({ executablePath: exe });
   await ctx.close();
 }
 
-// ---------- Part 10c: mobile footer (stacked HTML layout) ----------
+// ---------- Part 10c: mobile footer (landscape image, like desktop) ----------
+// Sumit 2026-12-09 ("Phone par bhi landscape image dikhao"): the exact
+// reference image shows at ALL widths now, including phone — the HTML
+// layout is visually hidden (1px, screen-reader only) instead of
+// replacing the image. At 390px the image renders ~358x201, a proper
+// landscape strip.
 {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
   await ctx.addInitScript(seedFor(demo, [lobbyRoom]));
@@ -485,22 +523,90 @@ const browser = await chromium.launch({ executablePath: exe });
   attachLog(page, "footer-mobile");
   await page.goto(`${BASE}/room/LOBBY1`, { waitUntil: "networkidle" });
   await page.getByText("Players (1/4)").waitFor({ timeout: 10000 });
-  const refDisplay = await page.evaluate(() => getComputedStyle(document.querySelector(".spydex-footer .sdf-reference")).display);
-  const contentVisible = await page.locator(".spydex-footer .sdf-content").isVisible();
-  check("footer mobile: reference image hidden, HTML layout shown", refDisplay === "none" && contentVisible, `ref display=${refDisplay}`);
-  // The stacked mobile lobby is far taller than the 844px viewport, so
-  // the footer genuinely starts below the fold — it appears only after
+  const refVisible = await page.locator(".spydex-footer .sdf-reference").isVisible();
+  const refNatural = await page.evaluate(() => { const img = document.querySelector(".spydex-footer .sdf-reference"); return img ? img.naturalWidth : 0; });
+  const contentW = await page.evaluate(() => getComputedStyle(document.querySelector(".spydex-footer .sdf-content")).width);
+  // (getBoundingClientRect reports the panel's LAYOUT box, which can be
+  // wider than its clipped visible area — the grid's 1fr track sizes by
+  // min-content — so visibility is measured by intersecting the panel
+  // rect with the 1px clipped content rect: at most 1px can show.)
+  const panelVisibleW = await page.evaluate(() => {
+    const content = document.querySelector(".spydex-footer .sdf-content");
+    const panel = document.querySelector(".spydex-footer .sdf-play-panel");
+    if (!content || !panel) return -1;
+    const c = content.getBoundingClientRect();
+    const p = panel.getBoundingClientRect();
+    return Math.max(0, Math.min(p.right, c.right) - Math.max(p.left, c.left));
+  });
+  check("footer mobile: landscape image visible (not hidden)", refVisible && refNatural === 1672, `natural=${refNatural}`);
+  check("footer mobile: HTML content visually hidden (1px, panels not visible)", contentW === "1px" && panelVisibleW <= 1, `contentW=${contentW} panelVisibleW=${panelVisibleW}`);
+  // The mobile lobby is far taller than the 844px viewport, so the
+  // footer genuinely starts below the fold — it appears only after
   // scrolling to the end.
   const mobileTopBefore = await page.evaluate(() => { const f = document.querySelector(".spydex-footer"); return f ? f.getBoundingClientRect().top : -1; });
   check("footer mobile: NOT visible in the initial viewport (scroll-to-end only)", mobileTopBefore > 844, `top=${mobileTopBefore}`);
-  const playBox = await page.locator(".spydex-footer .sdf-play-panel").boundingBox();
-  const learnBox = await page.locator(".spydex-footer .sdf-learn-panel").boundingBox();
-  check("footer mobile: panels stack in a single column", !!playBox && !!learnBox && Math.abs(playBox.x - learnBox.x) < 2 && learnBox.y > playBox.y, `play x=${playBox?.x} learn x=${learnBox?.x}`);
+  // Resize: the mobile footer also sits inside the same container, and
+  // the landscape image scales down proportionally (native 1672:941,
+  // no crop, no distortion).
+  const mWidths = await page.evaluate(() => {
+    const container = document.querySelector("main > div.relative.mx-auto");
+    const wrapper = document.querySelector(".sdx-footer");
+    const footer = document.querySelector(".spydex-footer");
+    const img = document.querySelector(".spydex-footer .sdf-reference");
+    if (!container || !wrapper || !footer || !img) return null;
+    const c = container.getBoundingClientRect();
+    const w = wrapper.getBoundingClientRect();
+    const f = footer.getBoundingClientRect();
+    const r = img.getBoundingClientRect();
+    return { containerW: c.width, containerLeft: c.left, wrapperW: w.width, footerW: f.width, footerLeft: f.left, imgW: r.width, imgH: r.height };
+  });
+  const mClose = (a, b, tol = 3) => Math.abs(a - b) <= tol;
+  check("footer mobile: footer width matches the lobby container (centered)", !!mWidths && mClose(mWidths.wrapperW, mWidths.containerW) && mClose(mWidths.footerW, mWidths.containerW - 32) && mClose(mWidths.footerLeft, mWidths.containerLeft + 16), JSON.stringify(mWidths));
+  check("footer mobile: landscape image scales proportionally (native 1672:941, no crop/distortion)", !!mWidths && refVisible && refNatural === 1672 && mClose(mWidths.imgW, mWidths.footerW) && Math.abs(mWidths.imgW / mWidths.imgH - 1672 / 941) < 0.01, `natural=${refNatural} img=${mWidths?.imgW}x${mWidths?.imgH}`);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await page.waitForTimeout(400);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   check("footer mobile: no horizontal overflow", overflow === 0, `${overflow}px`);
   await page.screenshot({ path: path.join(OUT, "09-footer-mobile.png") });
+  await ctx.close();
+}
+
+// ---------- Part 10d: tablet footer (820px, landscape image, site container) ----------
+// Like mobile now: the exact reference image shows at 820px too, and
+// the HTML content is visually hidden (1px, screen-reader only).
+{
+  const ctx = await browser.newContext({ viewport: { width: 820, height: 900 }, hasTouch: true });
+  await ctx.addInitScript(seedFor(demo, [lobbyRoom]));
+  const page = await ctx.newPage();
+  attachLog(page, "footer-tablet");
+  await page.goto(`${BASE}/room/LOBBY1`, { waitUntil: "networkidle" });
+  await page.getByText("Players (1/4)").waitFor({ timeout: 10000 });
+  const refVisible = await page.locator(".spydex-footer .sdf-reference").isVisible();
+  const refNatural = await page.evaluate(() => { const img = document.querySelector(".spydex-footer .sdf-reference"); return img ? img.naturalWidth : 0; });
+  const contentW = await page.evaluate(() => getComputedStyle(document.querySelector(".spydex-footer .sdf-content")).width);
+  check("footer tablet: landscape image visible (not hidden)", refVisible && refNatural === 1672, `natural=${refNatural}`);
+  check("footer tablet: HTML content visually hidden (1px)", contentW === "1px", contentW);
+  // Same container width as the lobby above; image scales proportionally.
+  const tWidths = await page.evaluate(() => {
+    const container = document.querySelector("main > div.relative.mx-auto");
+    const wrapper = document.querySelector(".sdx-footer");
+    const footer = document.querySelector(".spydex-footer");
+    const img = document.querySelector(".spydex-footer .sdf-reference");
+    if (!container || !wrapper || !footer || !img) return null;
+    const c = container.getBoundingClientRect();
+    const w = wrapper.getBoundingClientRect();
+    const f = footer.getBoundingClientRect();
+    const r = img.getBoundingClientRect();
+    return { containerW: c.width, containerLeft: c.left, wrapperW: w.width, footerW: f.width, footerLeft: f.left, imgW: r.width, imgH: r.height };
+  });
+  const tClose = (a, b, tol = 3) => Math.abs(a - b) <= tol;
+  check("footer tablet: footer width matches the lobby container (centered)", !!tWidths && tClose(tWidths.wrapperW, tWidths.containerW) && tClose(tWidths.footerW, tWidths.containerW - 32) && tClose(tWidths.footerLeft, tWidths.containerLeft + 16), JSON.stringify(tWidths));
+  check("footer tablet: landscape image scales proportionally (native 1672:941, no crop/distortion)", !!tWidths && refVisible && refNatural === 1672 && tClose(tWidths.imgW, tWidths.footerW) && Math.abs(tWidths.imgW / tWidths.imgH - 1672 / 941) < 0.01, `natural=${refNatural} img=${tWidths?.imgW}x${tWidths?.imgH}`);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  check("footer tablet: no horizontal overflow", overflow === 0, `${overflow}px`);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: path.join(OUT, "10-footer-tablet.png") });
   await ctx.close();
 }
 

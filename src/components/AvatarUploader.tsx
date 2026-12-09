@@ -74,7 +74,7 @@ export default function AvatarUploader({ onChanged }: { onChanged?: () => void }
               <Camera size={15} /> {user.avatarUrl || preview ? "Replace photo" : "Upload photo"}
             </button>
             {(user.avatarUrl || preview) && (
-              <button type="button" onClick={doRemove} disabled={busy} className="glass rounded-lg px-4 py-2 text-sm font-bold flex items-center gap-1.5 text-red-300 disabled:opacity-50">
+              <button type="button" onClick={doRemove} disabled={busy} className="glass rounded-lg px-4 py-2 text-sm font-bold flex items-center gap-1.5 text-[#fecaca] disabled:opacity-50">
                 <Trash2 size={15} /> Remove photo
               </button>
             )}
@@ -99,7 +99,7 @@ export default function AvatarUploader({ onChanged }: { onChanged?: () => void }
           {progress !== null && (
             <div className="mt-3">
               <div className="h-2 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Upload progress">
-                <div className="h-full rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#EC4899] transition-all" style={{ width: `${progress}%` }} />
+                <div className="h-full rounded-full bg-[#f2a0bc] transition-all" style={{ width: `${progress}%` }} />
               </div>
               <p className="mt-1 text-xs text-muted">Uploading… {progress}%</p>
             </div>
@@ -112,8 +112,8 @@ export default function AvatarUploader({ onChanged }: { onChanged?: () => void }
           </div>
         </div>
       )}
-      {error && <p className="mt-3 text-sm text-red-400" role="alert">{error}</p>}
-      {msg && <p className="mt-3 text-sm text-green-400">{msg}</p>}
+      {error && <p className="mt-3 text-sm text-[#fecaca]" role="alert">{error}</p>}
+      {msg && <p className="mt-3 text-sm text-[#86efac]">{msg}</p>}
     </div>
   );
 }

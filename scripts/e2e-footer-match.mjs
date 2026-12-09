@@ -3,19 +3,21 @@
 //   mv .env.local .env.local.keep && npm run build && npm start -- -p 3110   (one shell)
 //   node scripts/e2e-footer-match.mjs                                        (another)
 //   mv .env.local.keep .env.local && npm run build   (restore Supabase mode)
-// Verifies, in a real browser:
-//  Part 1 (desktop 1440, /leaderboard): the app-view Footer has NO
-//    background of its own — transparent, no footer-mountains image, no
-//    url() background anywhere inside it; the bottom copyright bar shares
-//    the same transparent background (no darker strip); all 13 footer
-//    links present with real hrefs and every route returns 200; "Made by
-//    Spydex" + disclaimer text verbatim; 0 overflow, 0 console errors.
-//  Part 2 (desktop 1440, homepage /): the Footer sits on the sage
-//    #435146 SakuraBackground field (transparent footer, sage layer
-//    present and viewport-covering) — same colour as the website.
+// Verifies, in a real browser (retheme 2026-12-09: the footer is now
+//    the sampled solid #3f5a44 with a hairline top border, not the old
+//    transparent-over-sage treatment):
+//  Part 1 (desktop 1440, /leaderboard): the app-view Footer is solid
+//    #3f5a44 — no footer-mountains image, no url() background anywhere
+//    inside it; the bottom copyright bar adds no darker strip; all 13
+//    footer links present with real hrefs and every route returns 200;
+//    "Made by Spydex" + disclaimer text verbatim; 0 overflow, 0 console
+//    errors.
+//  Part 2 (desktop 1440, homepage /): the Footer sits on the muted-green
+//    #3f5a44 SakuraBackground field (solid footer, same colour as the
+//    website).
 //  Part 3 (desktop 1440, signed-out /): the full app Footer on the
 //    homepage (landing + MinimalFooter removed 2026-12-09) —
-//    transparent on sage, all 14 links (12 route links + logo home
+//    solid #3f5a44, all 14 links (12 route links + logo home
 //    link + mailto; Log in / Sign up shown).
 //  Part 4 (mobile 390): app-view + entered-home footers, 0 overflow.
 //  Part 5 (video): records the desktop footer tour to footer-match.webm
@@ -81,7 +83,7 @@ const EXPECTED_LINKS = [
   const footer = page.locator("footer").first();
   check("app footer: visible", (await footer.count()) === 1);
   const bg = await footer.evaluate((el) => getComputedStyle(el).backgroundColor);
-  check("app footer: transparent background (no separate block)", bg === "rgba(0, 0, 0, 0)", bg);
+  check("app footer: solid canvas #3f5a44 (no separate dark block)", bg === "rgb(63, 90, 68)", bg);
   const mountainsImg = await footer.locator('img[src*="footer-mountains"]').count();
   check("app footer: no mountains image", mountainsImg === 0);
   const urlBg = await footer.evaluate((el) => {
@@ -94,10 +96,10 @@ const EXPECTED_LINKS = [
   });
   check("app footer: no url() background anywhere inside", urlBg.length === 0, urlBg.join(", "));
   const bodyBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  check("app page: body background is the theme dark", bodyBg === "rgb(8, 8, 16)", bodyBg);
+  check("app page: body background is the canvas #3f5a44", bodyBg === "rgb(63, 90, 68)", bodyBg);
   const bar = page.locator("footer div", { hasText: "Fictional fan-made game stats" }).last();
   const barBg = await bar.evaluate((el) => getComputedStyle(el).backgroundColor);
-  check("app footer: bottom bar same transparent background (no darker strip)", barBg === "rgba(0, 0, 0, 0)", barBg);
+  check("app footer: bottom bar adds no darker strip", barBg === "rgba(0, 0, 0, 0)", barBg);
   const barBorder = await bar.evaluate((el) => getComputedStyle(el).borderTopWidth);
   check("app footer: bottom bar keeps only a subtle top divider", barBorder === "1px", barBorder);
   check("app footer: 'Made by Spydex' present", (await footer.getByText("Made by").count()) === 1);
@@ -134,20 +136,20 @@ const EXPECTED_LINKS = [
   const footer = page.locator("footer").first();
   check("home: footer visible", (await footer.count()) === 1);
   const bg = await footer.evaluate((el) => getComputedStyle(el).backgroundColor);
-  check("home: footer transparent (sage shows through)", bg === "rgba(0, 0, 0, 0)", bg);
+  check("home: footer solid canvas #3f5a44", bg === "rgb(63, 90, 68)", bg);
   const sage = await page.evaluate(() => {
     const els = [...document.querySelectorAll("body *")].filter((el) => {
       const cs = getComputedStyle(el);
-      if (cs.backgroundColor !== "rgb(67, 81, 70)") return false;
+      if (cs.backgroundColor !== "rgb(63, 90, 68)") return false;
       const r = el.getBoundingClientRect();
       return r.width >= window.innerWidth - 1 && r.height >= window.innerHeight - 1;
     });
     return els.length;
   });
-  check("home: sage #435146 layer present and viewport-covering", sage >= 1, `found ${sage}`);
+  check("home: muted-green #3f5a44 layer present and viewport-covering", sage >= 1, `found ${sage}`);
   const barBg = await page.locator("footer div", { hasText: "Fictional fan-made game stats" }).last()
     .evaluate((el) => getComputedStyle(el).backgroundColor);
-  check("home: bottom bar same transparent background", barBg === "rgba(0, 0, 0, 0)", barBg);
+  check("home: bottom bar adds no darker strip", barBg === "rgba(0, 0, 0, 0)", barBg);
   check("home: no horizontal overflow", (await overflow(page)) === 0, `${await overflow(page)}px`);
   await footerClip(page, "03-home-footer-desktop.png");
   await ctx.close();
@@ -169,7 +171,7 @@ const EXPECTED_LINKS = [
   const footer = page.locator("footer").first();
   check("signed-out home: footer visible", (await footer.count()) === 1);
   const bg = await footer.evaluate((el) => getComputedStyle(el).backgroundColor);
-  check("signed-out home: footer transparent (sage shows through)", bg === "rgba(0, 0, 0, 0)", bg);
+  check("signed-out home: footer solid canvas #3f5a44", bg === "rgb(63, 90, 68)", bg);
   check("signed-out home: all 14 footer links present", (await footer.locator("a").count()) === 14, `${await footer.locator("a").count()} links`);
   check("signed-out home: Log in / Sign up links shown", (await footer.locator('a[href="/login"]').count()) === 1 && (await footer.locator('a[href="/signup"]').count()) === 1);
   check("signed-out home: no horizontal overflow", (await overflow(page)) === 0, `${await overflow(page)}px`);
@@ -186,7 +188,7 @@ const EXPECTED_LINKS = [
   await page.waitForTimeout(800);
   const footer = page.locator("footer").first();
   const bg = await footer.evaluate((el) => getComputedStyle(el).backgroundColor);
-  check("mobile: app footer transparent", bg === "rgba(0, 0, 0, 0)", bg);
+  check("mobile: app footer solid canvas #3f5a44", bg === "rgb(63, 90, 68)", bg);
   check("mobile: no horizontal overflow (app footer)", (await overflow(page)) === 0, `${await overflow(page)}px`);
   await footer.scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);
@@ -202,7 +204,7 @@ const EXPECTED_LINKS = [
   await page.waitForTimeout(800);
   const footer = page.locator("footer").first();
   const bg = await footer.evaluate((el) => getComputedStyle(el).backgroundColor);
-  check("mobile: home footer transparent on sage", bg === "rgba(0, 0, 0, 0)", bg);
+  check("mobile: home footer solid canvas #3f5a44", bg === "rgb(63, 90, 68)", bg);
   check("mobile: no horizontal overflow (home)", (await overflow(page)) === 0, `${await overflow(page)}px`);
   await footer.scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);

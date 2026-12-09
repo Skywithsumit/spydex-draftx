@@ -40,7 +40,7 @@ export default function HistoryPage() {
                 <div className="text-xs text-muted mt-1">{new Date(b.createdAt).toLocaleString()} · Room {b.roomCode} · MVP {mvpName(b)}</div>
               </div>
               <span className="font-black text-lg">{b.aPoints}–{b.bPoints}</span>
-              {mine && <span className={`text-sm font-black ${won ? "text-green-400" : "text-red-400"}`}>{won ? "WIN" : "LOSS"}</span>}
+              {mine && <span className={`text-sm font-black ${won ? "text-[#86efac]" : "text-[#fecaca]"}`}>{won ? "WIN" : "LOSS"}</span>}
               <div className="flex gap-2"><Link href={`/battle/${b.id}`} className="bg-white/10 rounded-lg px-4 py-2 text-sm font-bold">Arena</Link><Link href={`/results/${b.id}`} className="gradient-bg rounded-lg px-4 py-2 text-sm font-bold">Results</Link></div>
             </div>
           );

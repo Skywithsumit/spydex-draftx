@@ -27,7 +27,7 @@ const THEME_ICONS: Record<string, LucideIcon> = {
 };
 
 const TIER_COLORS: Record<string, string> = {
-  S: "#E8C46A", A: "#A78BFA", B: "#60A5FA", C: "#9CA3AF",
+  S: "#E8C46A", A: "#f4afc7", B: "#edf0f3", C: "#9CA3AF",
 };
 
 const SETUP_KEY = "sdx_role_draft_setup";
@@ -289,7 +289,7 @@ function SoloRoleDraftInner() {
         </div>
 
         {shareText !== null && (
-          <div className="mt-4 rounded-2xl border border-white/15 bg-[#10101E]/80 p-4">
+          <div className="mt-4 rounded-2xl border border-white/15 bg-[#3c4043]/80 p-4">
             <p className="text-sm font-bold text-cream">Automatic copy isn&apos;t available in this browser — select the text below to copy it.</p>
             <textarea readOnly value={shareText} rows={5} aria-label="Setup summary to copy" className="mt-2 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-sm text-cream" onFocus={(e) => e.target.select()} />
           </div>
@@ -303,7 +303,7 @@ function SoloRoleDraftInner() {
               const active = i === stepsDone;
               return (
                 <div key={label} className="flex-1">
-                  <div className={`h-2 rounded-full ${done ? "gradient-bg" : active ? "bg-[#F9A8D4]" : "bg-white/15"}`} />
+                  <div className={`h-2 rounded-full ${done ? "gradient-bg" : active ? "bg-[#f2a0bc]" : "bg-white/15"}`} />
                   <div className={`mt-1.5 text-center text-caption font-black tracking-wider ${done || active ? "text-cream" : "text-sage"}`}>
                     {i + 1}. {label}{i === 0 ? " · Role Draft" : i === 1 ? " · Solo" : ""}
                   </div>
@@ -318,7 +318,7 @@ function SoloRoleDraftInner() {
             <h2 className="mt-8 text-xl font-black text-cream">Step 3 — Pick the characters</h2>
             <p className="mt-1 text-sm text-sage">Game: Role Draft · Players: 1 solo — already set. Now choose what to draft from.</p>
 
-            <div className="mt-5 flex rounded-2xl border border-white/15 bg-[#10101E]/80 p-1" role="tablist" aria-label="Pick by anime or by theme">
+            <div className="mt-5 flex rounded-2xl border border-white/15 bg-[#3c4043]/80 p-1" role="tablist" aria-label="Pick by anime or by theme">
               {(["anime", "theme"] as Tab[]).map((t) => (
                 <button
                   key={t}
@@ -326,7 +326,7 @@ function SoloRoleDraftInner() {
                   role="tab"
                   aria-selected={tab === t}
                   onClick={() => setTab(t)}
-                  className={`flex-1 rounded-xl px-4 py-2.5 text-sm font-black transition ${tab === t ? "gradient-bg text-white" : "text-sage hover:text-white"}`}
+                  className={`flex-1 rounded-xl px-4 py-2.5 text-sm font-black transition ${tab === t ? "gradient-bg" : "text-sage hover:text-white"}`}
                 >
                   {t === "anime" ? "By anime" : "By theme"}
                 </button>
@@ -341,14 +341,14 @@ function SoloRoleDraftInner() {
                     type="button"
                     onClick={() => { setMixOn(!mixOn); setMixPicked([]); }}
                     aria-pressed={mixOn}
-                    className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-black ${mixOn ? "border-[#F9A8D4] bg-[#F9A8D4] text-ink" : "border-white/20 text-cream hover:bg-white/10"}`}
+                    className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-black ${mixOn ? "border-[#f2a0bc] bg-[#f2a0bc] text-ink" : "border-white/20 text-cream hover:bg-white/10"}`}
                   >
                     Mix {mixOn ? "ON" : "OFF"}
                   </button>
                 </div>
                 <div className="mt-3 grid grid-cols-3 gap-3">
                   {!mixOn && (
-                    <button type="button" onClick={chooseAllAnime} aria-label="All anime — every universe, one draft" className="group relative aspect-[3/4] overflow-hidden rounded-2xl border border-white/15 text-left transition hover:border-[#F9A8D4]/60" style={{ background: "linear-gradient(160deg,#8B5CF6,#E040FB 55%,#38BDF8)" }}>
+                    <button type="button" onClick={chooseAllAnime} aria-label="All anime — every universe, one draft" className="group relative aspect-[3/4] overflow-hidden rounded-2xl border border-white/15 text-left transition hover:border-[#f2a0bc]/60" style={{ background: "linear-gradient(160deg,#f2a0bc,#f2a0bc 55%,#edf0f3)" }}>
                       <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-2 text-white"><Sparkles size={28} /><span className="text-sm font-black">All anime</span><span className="text-center text-xs font-bold opacity-90">Every universe, one draft</span></span>
                     </button>
                   )}
@@ -369,15 +369,15 @@ function SoloRoleDraftInner() {
                         }}
                         aria-label={`${u.name} — ${count} characters${selected ? ", selected" : ""}`}
                         aria-pressed={mixOn ? selected : undefined}
-                        className={`relative aspect-[3/4] overflow-hidden rounded-2xl border-2 text-left transition ${selected ? "border-[#F9A8D4] shadow-[0_0_20px_rgba(249,168,212,0.4)]" : "border-white/15 hover:border-[#F9A8D4]/60"}`}
-                        style={{ background: `linear-gradient(160deg, ${u.color}, #1A1A2E)` }}
+                        className={`relative aspect-[3/4] overflow-hidden rounded-2xl border-2 text-left transition ${selected ? "border-[#f2a0bc]" : "border-white/15 hover:border-[#f2a0bc]/60"}`}
+                        style={{ background: `linear-gradient(160deg, ${u.color}, #3c4043)` }}
                       >
                         {first?.image && <Image src={first.image} alt="" fill className="object-cover object-top" sizes="300px" />}
                         <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/50 to-transparent px-2 pb-2 pt-8">
                           <span className="block text-sm font-black leading-tight text-white">{u.name}</span>
                           <span className="block text-xs font-bold text-white/80">{count} characters</span>
                         </span>
-                        {selected && <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#F9A8D4] text-ink"><Check size={14} /></span>}
+                        {selected && <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#f2a0bc] text-ink"><Check size={14} /></span>}
                       </button>
                     );
                   })}
@@ -405,7 +405,7 @@ function SoloRoleDraftInner() {
             )}
             {mixOn && (
               <div className="sticky bottom-4 mt-6">
-                <button type="button" onClick={confirmMix} disabled={mixPicked.length === 0} className="w-full rounded-2xl bg-[#F9A8D4] px-6 py-4 text-lg font-black text-ink shadow-xl transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40">
+                <button type="button" onClick={confirmMix} disabled={mixPicked.length === 0} className="w-full rounded-2xl bg-[#f2a0bc] px-6 py-4 text-lg font-black text-ink shadow-xl transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40">
                   {mixPicked.length === 0 ? "Pick some anime" : `Pick some anime (${mixPicked.length})`}
                 </button>
               </div>
@@ -419,14 +419,14 @@ function SoloRoleDraftInner() {
             <p className="mt-1 text-sm text-sage">Check the setup, pick a style and a goal, then start your draft.</p>
 
             <div className="mt-5 space-y-3">
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/15 bg-[#10101E]/80 p-4">
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/15 bg-[#3c4043]/80 p-4">
                 <div>
                   <div className="text-xs font-black tracking-[0.2em] text-sage">GAME</div>
                   <div className="mt-0.5 text-lg font-black text-cream">Role Draft</div>
                 </div>
                 <button type="button" onClick={goToSetup} className="rounded-full border border-white/20 px-3 py-1.5 text-xs font-black text-pink hover:bg-white/10">Change</button>
               </div>
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/15 bg-[#10101E]/80 p-4">
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/15 bg-[#3c4043]/80 p-4">
                 <div className="min-w-0">
                   <div className="text-xs font-black tracking-[0.2em] text-sage">CHARACTERS</div>
                   <div className="mt-0.5 truncate text-lg font-black text-cream" title={selectionLabel(selection)}>{selectionLabel(selection)}</div>
@@ -442,7 +442,7 @@ function SoloRoleDraftInner() {
                 { id: "fair" as RoleDraftStyle, title: "Fair fight", text: "Same tier each round for everyone (weighted mid-tiers)" },
                 { id: "chaos" as RoleDraftStyle, title: "Chaos", text: "Any unused character left in the pool, any tier" },
               ]).map((o) => (
-                <button key={o.id} type="button" onClick={() => setStyle(o.id)} aria-pressed={style === o.id} className={`rounded-2xl border-2 p-4 text-left transition ${style === o.id ? "border-[#F9A8D4] bg-[#F9A8D4]/10 shadow-[0_0_20px_rgba(249,168,212,0.25)]" : "border-white/15 bg-[#10101E]/80 hover:border-white/30"}`}>
+                <button key={o.id} type="button" onClick={() => setStyle(o.id)} aria-pressed={style === o.id} className={`rounded-2xl border-2 p-4 text-left transition ${style === o.id ? "border-[#f2a0bc] bg-[#f2a0bc]/10" : "border-white/15 bg-[#3c4043]/80 hover:border-white/30"}`}>
                   <span className="block text-base font-black text-cream">{o.title}</span>
                   <span className="mt-1 block text-xs leading-relaxed text-sage">{o.text}</span>
                 </button>
@@ -455,7 +455,7 @@ function SoloRoleDraftInner() {
                 { id: "high-score" as RoleDraftGoal, title: "High score", text: "Power + role: the first role counts ×3, the second ×2" },
                 { id: "beat-boss" as RoleDraftGoal, title: "Beat the Boss", text: "The anime's biggest villain sits out. Out-power them" },
               ]).map((o) => (
-                <button key={o.id} type="button" onClick={() => setGoal(o.id)} aria-pressed={goal === o.id} className={`rounded-2xl border-2 p-4 text-left transition ${goal === o.id ? "border-[#F9A8D4] bg-[#F9A8D4]/10 shadow-[0_0_20px_rgba(249,168,212,0.25)]" : "border-white/15 bg-[#10101E]/80 hover:border-white/30"}`}>
+                <button key={o.id} type="button" onClick={() => setGoal(o.id)} aria-pressed={goal === o.id} className={`rounded-2xl border-2 p-4 text-left transition ${goal === o.id ? "border-[#f2a0bc] bg-[#f2a0bc]/10" : "border-white/15 bg-[#3c4043]/80 hover:border-white/30"}`}>
                   <span className="block text-base font-black text-cream">{o.title}</span>
                   <span className="mt-1 block text-xs leading-relaxed text-sage">{o.text}</span>
                 </button>
@@ -470,13 +470,13 @@ function SoloRoleDraftInner() {
             <h3 className="mt-8 text-sm font-black tracking-[0.2em] text-pink">YOUR 6 ROLES</h3>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               {roles.map((r, i) => (
-                <div key={r.name} className="flex items-start gap-3 rounded-2xl border border-white/15 bg-[#10101E]/80 p-4">
+                <div key={r.name} className="flex items-start gap-3 rounded-2xl border border-white/15 bg-[#3c4043]/80 p-4">
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 font-num text-sm font-black text-cream">{i + 1}</span>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-black text-cream">{r.name}</span>
                       {i === 0 && <span className="rounded-full bg-[#F59E0B] px-2 py-0.5 text-caption font-black text-ink">×3</span>}
-                      {i === 1 && <span className="rounded-full bg-[#38BDF8] px-2 py-0.5 text-caption font-black text-jade">×2</span>}
+                      {i === 1 && <span className="rounded-full bg-[#edf0f3] px-2 py-0.5 text-caption font-black text-jade">×2</span>}
                     </div>
                     <p className="mt-0.5 text-xs text-sage">{r.description}</p>
                   </div>
@@ -485,7 +485,7 @@ function SoloRoleDraftInner() {
             </div>
 
             <div className="sticky bottom-4 mt-8">
-              <button type="button" onClick={startGame} className="gradient-bg glow w-full rounded-2xl px-6 py-4 text-lg font-black text-white shadow-xl transition hover:-translate-y-0.5">
+              <button type="button" onClick={startGame} className="gradient-bg w-full rounded-2xl px-6 py-4 text-lg font-black shadow-xl transition hover:-translate-y-0.5">
                 Start game
               </button>
             </div>
@@ -500,7 +500,7 @@ function SoloRoleDraftInner() {
                 <p className="text-sm text-sage">{currentOffer.role.description}</p>
               </div>
               <div className="flex gap-2">
-                {currentOffer.multiplier > 1 && <span className={`rounded-full px-3 py-1 text-xs font-black ${currentOffer.multiplier === 3 ? "bg-[#F59E0B] text-ink" : "bg-[#38BDF8] text-jade"}`}>Counts ×{currentOffer.multiplier}</span>}
+                {currentOffer.multiplier > 1 && <span className={`rounded-full px-3 py-1 text-xs font-black ${currentOffer.multiplier === 3 ? "bg-[#F59E0B] text-ink" : "bg-[#edf0f3] text-jade"}`}>Counts ×{currentOffer.multiplier}</span>}
                 {style === "fair" && currentOffer.tier && <span className="rounded-full px-3 py-1 text-xs font-black text-ink" style={{ background: TIER_COLORS[currentOffer.tier] }}>{currentOffer.tier}-tier round</span>}
               </div>
             </div>
@@ -516,11 +516,11 @@ function SoloRoleDraftInner() {
                     type="button"
                     onClick={() => pickOption(c.id)}
                     aria-label={`Pick ${c.name} for ${currentOffer.role.name}`}
-                    className="group overflow-hidden rounded-2xl border-2 border-white/15 bg-[#10101E] text-left transition hover:border-[#F9A8D4]/70 hover:shadow-[0_0_20px_rgba(249,168,212,0.25)]"
+                    className="group overflow-hidden rounded-2xl border-2 border-white/15 bg-[#3c4043] text-left transition hover:border-[#f2a0bc]/70"
                   >
                     <span className="relative block aspect-square">
                       {c.image ? <Image src={c.image} alt={`${c.name} — ${c.form}`} fill className="object-cover object-top" sizes="300px" /> : (
-                        <span className="absolute inset-0 flex items-center justify-center font-black text-2xl text-white" style={{ background: `linear-gradient(160deg, ${universeColor(c.universe)}, #1A1A2E)` }}>{c.name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase()}</span>
+                        <span className="absolute inset-0 flex items-center justify-center font-black text-2xl text-white" style={{ background: `linear-gradient(160deg, ${universeColor(c.universe)}, #3c4043)` }}>{c.name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase()}</span>
                       )}
                       <span className="absolute left-2 top-2 rounded-md px-2 py-0.5 text-sm font-black text-ink" style={{ background: TIER_COLORS[opt.tier] }}>{opt.tier}</span>
                     </span>
@@ -536,7 +536,7 @@ function SoloRoleDraftInner() {
               })}
             </div>
 
-            <div className="mt-6 rounded-2xl border border-white/15 bg-[#10101E]/80 p-4">
+            <div className="mt-6 rounded-2xl border border-white/15 bg-[#3c4043]/80 p-4">
               <h3 className="text-sm font-black text-cream">Your team ({pickedChars.length}/6)</h3>
               {pickedChars.length === 0 ? (
                 <p className="mt-2 text-sm text-sage">No picks yet — choose one of the 3 options above for {currentOffer.role.name}.</p>
@@ -561,7 +561,7 @@ function SoloRoleDraftInner() {
 
         {phase === "result" && result && (
           <>
-            <div className="mt-8 rounded-3xl border border-white/15 bg-[#10101E]/80 p-6 text-center">
+            <div className="mt-8 rounded-xl border border-white/15 bg-[#3c4043]/80 p-6 text-center">
               {result.battle ? (
                 <>
                   <span className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-black ${result.battle.winner === "A" ? "bg-[#00E89D]/15 text-success" : "bg-[#FF4567]/15 text-rose"}`}>
@@ -590,7 +590,7 @@ function SoloRoleDraftInner() {
                 {result.team.map((c, i) => {
                   const mult = i === 0 ? 3 : i === 1 ? 2 : 1;
                   return (
-                    <div key={`${c.id}-${i}`} className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#151522] px-3 py-2">
+                    <div key={`${c.id}-${i}`} className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#3c4043] px-3 py-2">
                       <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg">
                         {c.image ? <Image src={c.image} alt={c.name} fill className="object-cover object-top" sizes="80px" /> : <span className="absolute inset-0 flex items-center justify-center text-caption font-black text-white" style={{ background: universeColor(c.universe) }}>{c.name.slice(0, 2).toUpperCase()}</span>}
                       </span>
@@ -605,7 +605,7 @@ function SoloRoleDraftInner() {
               </div>
 
               <div className="mt-6 flex flex-wrap justify-center gap-3">
-                <button type="button" onClick={startGame} className="gradient-bg rounded-xl px-6 py-3 font-black text-white transition hover:-translate-y-0.5">Draft again</button>
+                <button type="button" onClick={startGame} className="gradient-bg rounded-xl px-6 py-3 font-black transition hover:-translate-y-0.5">Draft again</button>
                 <button type="button" onClick={goToSetup} className="rounded-xl border border-white/20 px-6 py-3 font-bold text-cream hover:bg-white/10">Back to setup</button>
               </div>
               {user && !user.isGuest && awardedXp !== null && awardedXp > 0 && (
@@ -638,11 +638,11 @@ function ThemeCard({ themeId, layout, onPick }: { themeId: string; layout: "caro
       type="button"
       onClick={() => onPick(theme.id)}
       aria-label={`${theme.title} — ${theme.subtitle}`}
-      className={`group relative min-h-[104px] overflow-hidden rounded-2xl border border-white/15 bg-[#10101E]/80 p-4 text-left transition hover:border-[#F9A8D4]/60 hover:shadow-[0_0_20px_rgba(249,168,212,0.2)] ${layout === "carousel" ? "w-60 shrink-0 snap-start" : "w-full"}`}
+      className={`group relative min-h-[104px] overflow-hidden rounded-2xl border border-white/15 bg-[#3c4043]/80 p-4 text-left transition hover:border-[#f2a0bc]/60 ${layout === "carousel" ? "w-60 shrink-0 snap-start" : "w-full"}`}
     >
       <span className="absolute right-3 top-3 flex">
         {collage.map((c, i) => (
-          <span key={c.id} className={`relative h-10 w-10 overflow-hidden rounded-xl border-2 border-[#10101E] ${i > 0 ? "-ml-3" : ""}`} title={c.name}>
+          <span key={c.id} className={`relative h-10 w-10 overflow-hidden rounded-xl border-2 border-[#3c4043] ${i > 0 ? "-ml-3" : ""}`} title={c.name}>
             <Image src={c.image!} alt={c.name} fill className="object-cover object-top" sizes="80px" />
           </span>
         ))}

@@ -11,7 +11,7 @@ import { PartyPopper, X } from "lucide-react";
 import { universeColor } from "@/lib/data";
 import type { Character } from "@/lib/data";
 
-const CONFETTI_COLORS = ["#EC4899", "#FCD34D", "#8B5CF6", "#38BDF8", "#00E89D", "#FF4567"];
+const CONFETTI_COLORS = ["#f2a0bc", "#FCD34D", "#f4afc7", "#edf0f3", "#00E89D", "#FF4567"];
 
 // Deterministic confetti (fixed seed — same pieces every render, no
 // hydration flicker). 24 pieces, random-ish x / delay / colour / size.
@@ -64,7 +64,7 @@ export default function YouGotModal({ character, amount, onClose }: { character:
           animate={{ scale: 1, y: 0, opacity: 1, rotate: 0 }}
           exit={reduce ? { opacity: 0 } : { scale: 0.85, opacity: 0 }}
           transition={{ type: "spring", stiffness: 300, damping: 18 }}
-          className="pointer-events-auto relative w-full max-w-sm rounded-3xl border border-[#FCD34D]/60 bg-[#151522] p-6 text-center shadow-[0_0_80px_rgba(252,211,77,0.4)]"
+          className="pointer-events-auto relative w-full max-w-sm rounded-xl border border-[#FCD34D]/60 bg-[#3c4043] p-6 text-center"
         >
           <button type="button" onClick={onClose} aria-label="Dismiss celebration" className="absolute right-4 top-4 rounded-full p-1 text-muted hover:bg-white/10 hover:text-white">
             <X size={18} />
@@ -73,23 +73,23 @@ export default function YouGotModal({ character, amount, onClose }: { character:
             initial={reduce ? undefined : { rotate: -14, scale: 0.5 }}
             animate={{ rotate: 0, scale: 1 }}
             transition={{ type: "spring", stiffness: 220, damping: 11, delay: 0.08 }}
-            className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-[#FCD34D] to-[#EC4899] shadow-lg"
+            className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#FCD34D] shadow-lg"
           >
-            <PartyPopper size={30} className="text-white" />
+            <PartyPopper size={30} className="text-[#2b1d22]" />
           </motion.div>
           <p className="mt-4 text-sm font-black tracking-[0.35em] text-gold">YOU GOT!</p>
           <div className="relative mx-auto mt-4 h-36 w-36 overflow-hidden rounded-2xl border border-white/15" style={{ boxShadow: `0 0 40px ${universeColor(character.universe)}66` }}>
             {character.image ? (
               <Image src={character.image} alt={character.name} fill className="object-cover object-top" sizes="144px" />
             ) : (
-              <div className="flex h-full w-full items-center justify-center font-black text-3xl" style={{ background: `linear-gradient(160deg, ${universeColor(character.universe)}, #1A1A2E)` }}>
+              <div className="flex h-full w-full items-center justify-center font-black text-3xl" style={{ background: `linear-gradient(160deg, ${universeColor(character.universe)}, #3c4043)`, textShadow: "0 1px 6px rgba(0,0,0,.55)" }}>
                 {character.name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase()}
               </div>
             )}
           </div>
           <p className="mt-3 text-2xl font-black">{character.name}</p>
           <p className="mt-1 text-sm text-muted">won for <b className="font-num text-2xl text-white">${amount}</b> — they&apos;re on your team now.</p>
-          <button type="button" onClick={onClose} className="gradient-bg mt-5 w-full rounded-xl px-6 py-3 font-black text-white transition hover:-translate-y-0.5">
+          <button type="button" onClick={onClose} className="gradient-bg mt-5 w-full rounded-xl px-6 py-3 font-black transition hover:-translate-y-0.5">
             Next lot →
           </button>
         </motion.div>

@@ -23,7 +23,7 @@ export default function LevelUpModal({ level, xp, onClose }: { level: number; xp
           animate={{ scale: 1, y: 0, opacity: 1 }}
           exit={{ scale: 0.9, opacity: 0 }}
           transition={{ type: "spring", stiffness: 260, damping: 20 }}
-          className="relative w-full max-w-sm rounded-3xl border border-[#F59E0B]/50 bg-[#151522] p-8 text-center shadow-[0_0_60px_rgba(245,158,11,0.35)]"
+          className="relative w-full max-w-sm rounded-xl border border-[#F59E0B]/50 bg-[#3c4043] p-8 text-center"
           onClick={(e) => e.stopPropagation()}
         >
           <button type="button" onClick={onClose} aria-label="Close" className="absolute right-4 top-4 rounded-full p-1 text-muted hover:bg-white/10 hover:text-white">
@@ -33,9 +33,9 @@ export default function LevelUpModal({ level, xp, onClose }: { level: number; xp
             initial={{ rotate: -12, scale: 0.6 }}
             animate={{ rotate: 0, scale: 1 }}
             transition={{ type: "spring", stiffness: 200, damping: 12, delay: 0.1 }}
-            className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-[#F59E0B] to-[#EC4899] shadow-lg"
+            className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#F59E0B] shadow-lg"
           >
-            <Sparkles size={30} className="text-white" />
+            <Sparkles size={30} className="text-[#2b1d22]" />
           </motion.div>
           <p className="mt-4 text-xs font-black tracking-[0.3em] text-gold">LEVEL UP!</p>
           <p className="mt-1 text-5xl font-black text-white">Level {level}</p>
@@ -43,7 +43,7 @@ export default function LevelUpModal({ level, xp, onClose }: { level: number; xp
           <div className="mt-5">
             <XpProgress xp={xp} />
           </div>
-          <button type="button" onClick={onClose} className="gradient-bg mt-6 w-full rounded-xl px-6 py-3 font-black text-white transition hover:-translate-y-0.5">
+          <button type="button" onClick={onClose} className="gradient-bg mt-6 w-full rounded-xl px-6 py-3 font-black transition hover:-translate-y-0.5">
             Keep playing
           </button>
         </motion.div>

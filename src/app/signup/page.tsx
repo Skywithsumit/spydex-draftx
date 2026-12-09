@@ -75,7 +75,7 @@ export default function SignupPage() {
           ? "Free forever. Your account is a real Supabase Auth account — password hashed server-side, session persists across devices."
           : "Free forever. Local demo mode stores your account in this browser until Supabase is connected."}
       </p>
-      <p className="text-xs text-accent bg-[#8B5CF6]/10 border border-[#8B5CF6]/30 rounded-lg px-3 py-2 mt-4">
+      <p className="text-xs text-accent bg-[#f2a0bc]/10 border border-[#f2a0bc]/30 rounded-lg px-3 py-2 mt-4">
         An account saves your XP, levels and win stats, and puts you on the leaderboard. Guests can play too — but their progress stays in their browser only.
       </p>
       {mode === "local" && (
@@ -87,8 +87,8 @@ export default function SignupPage() {
         <div><label className="text-sm font-bold">Username</label><input value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} className="w-full mt-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2.5" placeholder="e.g. ShadowDrafter" /></div>
         <div><label className="text-sm font-bold">Email</label><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full mt-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2.5" placeholder="you@example.com" /></div>
         <div><label className="text-sm font-bold">Password</label><input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="w-full mt-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2.5" placeholder="At least 6 characters" /></div>
-        {err && <p className="text-sm text-red-400">{err}</p>}
-        {msg && <p className="text-sm text-green-400">{msg}</p>}
+        {err && <p className="text-sm text-[#fecaca]">{err}</p>}
+        {msg && <p className="text-sm text-[#86efac]">{msg}</p>}
         <button disabled={busy} className="w-full gradient-bg rounded-lg py-3 font-black disabled:opacity-50">{busy ? "CREATING…" : "SIGN UP"}</button>
         <p className="text-sm text-muted text-center">Already have an account? <Link href="/login" className="text-accent font-bold">Log in</Link></p>
       </form>

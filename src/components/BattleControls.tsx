@@ -68,10 +68,10 @@ export default function BattleControls({ phase, sound, music, quality, sfxVol, m
       <div className="flex items-center gap-2 ml-auto">
         <label className="text-xs font-bold text-muted" htmlFor="battle-sfx-vol">Effects {sfxVol}%</label>
         <input id="battle-sfx-vol" aria-label="Effects volume" type="range" min={0} max={100} value={sfxVol}
-          onChange={(e) => onSfxVol(Number(e.target.value))} className="w-24 accent-[#EC4899]" />
+          onChange={(e) => onSfxVol(Number(e.target.value))} className="w-24 accent-[#f2a0bc]" />
         <label className="text-xs font-bold text-muted" htmlFor="battle-music-vol">Music {musicVol}%</label>
         <input id="battle-music-vol" aria-label="Music volume" type="range" min={0} max={100} value={musicVol}
-          onChange={(e) => onMusicVol(Number(e.target.value))} className="w-24 accent-[#8B5CF6]" />
+          onChange={(e) => onMusicVol(Number(e.target.value))} className="w-24 accent-[#f2a0bc]" />
       </div>
     </div>
   );

@@ -6,7 +6,7 @@ import { G } from "@/lib/game-ui-tokens";
 export type LobbyPlayer = {
   id: string;
   name: string;
-  /** Hex colour for the initials avatar circle + ring (e.g. "#8B5CF6"). */
+  /** Hex colour for the initials avatar circle + ring (e.g. "#f2a0bc"). */
   avatarColor?: string;
   /** Optional photo URL — initials circle is used when absent. */
   avatarUrl?: string;
@@ -60,7 +60,7 @@ export default function LobbyPlayers({ players, maxPlayers, title = "Players" }:
         </div>
         {active ? (
           <span className="inline-flex items-center gap-2 rounded-full border border-[#22C55E]/50 bg-[#22C55E]/10 px-3 py-1.5 text-sm font-bold text-leaf">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#22C55E] shadow-[0_0_8px_rgba(34,197,94,0.9)]" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[#22C55E]" />
             Lobby Active
           </span>
         ) : (
@@ -72,28 +72,28 @@ export default function LobbyPlayers({ players, maxPlayers, title = "Players" }:
       </div>
 
       {players.length === 0 ? (
-        <p className="mt-5 rounded-xl border border-dashed border-[#A855F7]/40 bg-[#0B0B1E]/60 px-4 py-6 text-center text-sm text-fog">
+        <p className="mt-5 rounded-xl border border-dashed border-[#f2a0bc]/40 bg-[#3f5a44]/60 px-4 py-6 text-center text-sm text-fog">
           No players yet.
         </p>
       ) : (
         <ul className="mt-5 space-y-3">
           {players.map((player) => {
-            const color = player.avatarColor ?? "#8B5CF6";
+            const color = player.avatarColor ?? "#f2a0bc";
             const online = player.isOnline === true;
             return (
               <li
                 key={player.id}
                 className={
                   player.isHost
-                    ? "flex items-center gap-3 rounded-xl border border-[#F59E0B]/60 bg-gradient-to-r from-[#F59E0B]/10 via-[#151528] to-[#A855F7]/10 px-4 py-3 shadow-[0_0_20px_rgba(245,158,11,0.15)]"
-                    : "flex items-center gap-3 rounded-xl border border-[#A855F7]/30 bg-[#1A1A35]/80 px-4 py-3"
+                    ? "flex items-center gap-3 rounded-xl border border-[#F59E0B]/60 bg-[#446048] px-4 py-3"
+                    : "flex items-center gap-3 rounded-xl border border-[#f2a0bc]/30 bg-[#446048]/80 px-4 py-3"
                 }
               >
                 <span className="relative shrink-0">
                   {player.isHost && (
                     <Crown
                       size={18}
-                      className="absolute -left-1.5 -top-2.5 z-10 rotate-[-20deg] fill-[#F59E0B] text-amber drop-shadow-[0_0_6px_rgba(245,158,11,0.8)]"
+                      className="absolute -left-1.5 -top-2.5 z-10 rotate-[-20deg] fill-[#F59E0B] text-amber"
                       aria-label="Host"
                     />
                   )}

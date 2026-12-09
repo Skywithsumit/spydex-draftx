@@ -120,17 +120,17 @@ export default function JoinPage() {
       {/* Original sorcerer artwork as page backdrop */}
       <div className="absolute inset-0 -z-10">
         <Image src="/images/join-sorcerer.jpg" alt="" fill priority className="object-cover object-center opacity-60" />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#09090F]/70 via-[#09090F]/60 to-[#09090F]" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#3f5a44]/70 via-[#3f5a44]/60 to-[#3f5a44]" />
       </div>
       <div className="mx-auto max-w-3xl px-4 py-12">
         <h1 className="text-3xl md:text-4xl font-black text-center flex items-center justify-center gap-2"><Users size={28} className="text-accent" /> Join <span className="gradient-text">Battle Room</span></h1>
         <p className="text-silver mt-2 text-sm text-center">Enter a room code to join a private battle, or browse public rooms below.</p>
         {mode === "supabase" && <p className="text-xs text-green-300 bg-green-400/10 border border-green-400/30 rounded-lg px-3 py-2 mt-4">Supabase mode — public rooms are live from the database and update in realtime.</p>}
-        <form onSubmit={submit} className="rounded-2xl p-6 mt-6 flex flex-col sm:flex-row gap-3 border border-[#8B5CF6]/40 bg-[#151522]/90 backdrop-blur shadow-[0_0_40px_rgba(139,92,246,0.25)]">
+        <form onSubmit={submit} className="rounded-2xl p-6 mt-6 flex flex-col sm:flex-row gap-3 border border-[#f2a0bc]/40 bg-[#3c4043]">
           <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={6} className="flex-1 bg-white/5 border border-white/10 rounded-lg px-4 py-3 font-mono text-lg tracking-[0.3em] uppercase" placeholder="ROOM CODE" />
           <button disabled={joiningCode !== null} className="gradient-bg rounded-lg px-8 py-3 font-black flex items-center justify-center gap-2 disabled:opacity-50">{joiningCode ? "JOINING…" : <>JOIN <ArrowRight size={18} /></>}</button>
         </form>
-        <button type="button" onClick={() => setShowScanner(true)} disabled={joiningCode !== null} className="mt-3 w-full rounded-2xl border border-[#A855F7]/40 bg-[#151522]/90 backdrop-blur px-6 py-3 font-black flex items-center justify-center gap-2 hover:border-[#A855F7] disabled:opacity-50">
+        <button type="button" onClick={() => setShowScanner(true)} disabled={joiningCode !== null} className="mt-3 w-full rounded-2xl border border-[#f2a0bc]/40 bg-[#3c4043] px-6 py-3 font-black flex items-center justify-center gap-2 hover:border-[#f2a0bc] disabled:opacity-50">
           <ScanLine size={18} className="text-accent" /> Scan QR to Join
         </button>
         {showScanner && (
@@ -147,13 +147,13 @@ export default function JoinPage() {
             onError={(msg) => setErr(msg)}
           />
         )}
-        {err && <p className="text-sm text-red-400 mt-3 text-center">{err}</p>}
+        {err && <p className="text-sm text-[#fecaca] mt-3 text-center">{err}</p>}
         <h2 className="text-xl font-black mt-10 flex items-center gap-2"><Radio size={20} className="text-accent" /> Public Rooms</h2>
         <p className="text-sm text-muted mt-1">Join an open room and start drafting with other players.</p>
         {mode === "supabase" && !sbLoaded ? (
           <p className="text-muted text-sm mt-3">Loading public rooms from Supabase…</p>
         ) : list.length === 0 ? (
-          <div className="rounded-2xl border border-white/10 bg-[#151522]/90 backdrop-blur p-8 mt-4 text-center">
+          <div className="rounded-2xl border border-white/10 bg-[#3c4043] p-8 mt-4 text-center">
             <Users size={36} className="mx-auto text-accent" />
             <p className="font-bold mt-3">No public rooms waiting right now.</p>
             <p className="text-sm text-muted mt-1">Be the first to create one and start a battle!</p>

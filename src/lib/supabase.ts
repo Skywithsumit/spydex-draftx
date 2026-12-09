@@ -116,7 +116,7 @@ export async function signInWithSupabase(email: string, password: string): Promi
     const profile = await fetchProfile(data.user.id);
     if (!profile) {
       const meta = data.user.user_metadata as { username?: string; avatar_color?: string } | undefined;
-      await ensureProfile(data.user.id, meta?.username || data.user.email?.split("@")[0] || "Player", meta?.avatar_color || "#8B5CF6");
+      await ensureProfile(data.user.id, meta?.username || data.user.email?.split("@")[0] || "Player", meta?.avatar_color || "#f2a0bc");
     }
   }
   return { ok: true, userId: data.user?.id };
@@ -155,7 +155,7 @@ export async function signInAnonymouslyWithSupabase(): Promise<AuthResult> {
     // The trigger creates the profile in the same transaction, but keep a
     // backstop in case it ever lags: a uuid-derived Guest- name.
     const profile = await fetchProfile(data.user.id);
-    if (!profile) await ensureProfile(data.user.id, `Guest-${data.user.id.replace(/-/g, "").slice(0, 8)}`, "#8B5CF6");
+    if (!profile) await ensureProfile(data.user.id, `Guest-${data.user.id.replace(/-/g, "").slice(0, 8)}`, "#f2a0bc");
   }
   return { ok: true, userId: data.user?.id };
 }

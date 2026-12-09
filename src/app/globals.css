@@ -1,139 +1,145 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg: #080810;
-  --color-surface: #10101e;
-  --color-primary: #8b5cf6;
-  --color-magenta: #e040fb;
-  --color-secondary: #38bdf8;
-  --color-sky: #7dd3fc;
-  --color-accent: #a78bfa;
-  /* Named text tokens (WCAG audit fix 2026-12-09): every text colour used
-     in the app maps to one of these — no more one-off text-[#...] hexes.
-     Muted is #9ca3af (the value actually used 162x), not #a5a5bc. */
-  --color-text: #f8fafc;
-  --color-muted: #9ca3af;
-  --color-cream: #fff3d6;
-  --color-sage: #bfd6c6;
-  --color-sage-light: #cfe3d6;
-  --color-mist: #e4efe4;
-  --color-pink: #f9a8d4;
-  --color-pink-light: #fbcfe8;
-  --color-rose: #ff7eb6;
-  --color-blush: #f472b6;
-  --color-pink-deep: #ec4899;
-  --color-lavender: #c4b5fd;
-  --color-lilac: #e9d5ff;
-  --color-violet: #a855f7;
-  --color-grape: #c084fc;
-  --color-gold: #fcd34d;
-  --color-gold-light: #fde68a;
-  --color-gold-soft: #e8c477;
+  /* draftparty.me design tokens (docs/draftparty-me-design-analysis.md,
+     applied 2026-12-09, Sumit: whole site to this theme). Muted Green
+     canvas #3f5a44, Pale Amber ink #f5f0e3, Pale Red #f2a0bc as the single
+     chromatic accent (scarce: primary CTAs, focus rings, link emphasis).
+     Surface ladder #3f5a44 -> #3c4043 -> #446048, hairlines #58765a.
+     Old purple/neon tokens are remapped here so every semantic class
+     (bg-bg, text-text, text-muted, bg-surface, text-primary, text-accent,
+     bg-primary...) cascades to the new system without touching call sites.
+     Functional game colours (win green, loss red, money amber) are kept
+     only where they carry meaning — never as decoration. */
+  --color-bg: #3f5a44;
+  --color-surface: #3c4043;
+  --color-primary: #f2a0bc;
+  --color-magenta: #f2a0bc;
+  --color-secondary: #58765a;
+  --color-sky: #edf0f3;
+  --color-accent: #f2a0bc;
+  --color-text: #f5f0e3;
+  --color-muted: #d6ddce;
+  --color-cream: #f5f0e3;
+  --color-sage: #d6ddce;
+  --color-sage-light: #edf0f3;
+  --color-mist: #edf0f3;
+  --color-pink: #f2a0bc;
+  --color-pink-light: #f4afc7;
+  --color-rose: #f2a0bc;
+  --color-blush: #f2a0bc;
+  --color-pink-deep: #e49ab2;
+  --color-lavender: #edf0f3;
+  --color-lilac: #edf0f3;
+  --color-violet: #f2a0bc;
+  --color-grape: #f2a0bc;
+  --color-gold: #f2a0bc;
+  --color-gold-light: #f4afc7;
+  --color-gold-soft: #f2a0bc;
   --color-amber: #f59e0b;
   --color-amber-light: #fbbf24;
-  --color-ink: #231a1e;
-  --color-steel: #a8c4d4;
-  --color-fog: #9aa3c7;
-  --color-eclipse-muted: #b8b0cc;
-  --color-slate: #cbd5e1;
-  --color-silver: #d1d5db;
-  --color-slate-dim: #6b7396;
+  --color-ink: #2b1d22;
+  --color-steel: #d6ddce;
+  --color-fog: #d6ddce;
+  --color-eclipse-muted: #d6ddce;
+  --color-slate: #edf0f3;
+  --color-silver: #edf0f3;
+  --color-slate-dim: #d6ddce;
   --color-leaf: #22c55e;
-  --color-coral: #ff6b81;
+  --color-coral: #ef4444;
   --color-rose-light: #fca5a5;
-  --color-mint: #34d399;
-  --color-mint-soft: #86efac;
-  --color-jade: #06281c;
-  --color-forest: #4a6b57;
-  --color-pine: #1c4a38;
-  --color-cocoa: #4a2e10;
-  --color-wine: #4a2e38;
-  --color-success: #00e89d;
-  --color-danger: #ff4567;
-  --font-sans: var(--font-inter), system-ui, sans-serif;
-  --font-display: var(--font-sora), system-ui, sans-serif;
-  --font-num: var(--font-rajdhani), system-ui, sans-serif;
+  --color-mint: #58765a;
+  --color-mint-soft: #58765a;
+  --color-jade: #3c4043;
+  --color-forest: #446048;
+  --color-pine: #3c4043;
+  --color-cocoa: #3c4043;
+  --color-wine: #446048;
+  /* Functional text colours are LIGHT tints, not the saturated fills:
+     #22c55e/#ef4444 text on the green canvas is 3.34:1 / 2.02:1 (fails).
+     #86efac/#fecaca pass (5.42:1 / 5.26:1). Fills/borders keep the
+     saturated values via Tailwind classes where they already appear. */
+  --color-success: #86efac;
+  --color-danger: #fecaca;
+  --font-sans: "Mona Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-big-shoulders), "Mona Sans Variable", sans-serif;
+  --font-num: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   /* Type scale (usability audit fix): 10px caption for uppercase eyebrow
      labels only; everything else uses the Tailwind scale. */
   --text-caption: 0.625rem;
 }
 
-html { scroll-behavior: smooth; scroll-padding-top: 66px; }
-body { background: var(--sdx-bg, #080810); color: var(--sdx-text, #f8fafc); font-family: var(--font-sans), system-ui, sans-serif; }
-h1, h2, h3 { font-family: var(--font-display), system-ui, sans-serif; }
-::selection { background: #8b5cf6; color: #fff; }
+html { scroll-behavior: smooth; scroll-padding-top: 56px; }
+body { background: var(--sdx-bg, #3f5a44); color: var(--sdx-text, #f5f0e3); font-family: "Mona Sans Variable", ui-sans-serif, system-ui, sans-serif; }
+h1, h2, h3 { font-family: var(--font-big-shoulders), "Mona Sans Variable", sans-serif; }
+::selection { background: #f2a0bc; color: #2b1d22; }
 
-/* Premium glassmorphism: rgba(25,22,45,0.65) panels, 20px blur, 18px radius. */
-.glass { background: rgba(25,22,45,.65); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,.08); }
-.glass-strong { background: rgba(25,22,45,.85); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid rgba(255,255,255,.10); }
-/* Gradient text: every stop is >=4.5:1 on the dark card/page backgrounds
-   (the old #8b5cf6 middle stop was 4.16:1 on #17172A). Rating numbers are
-   also large text (24px+ bold), so they pass the 3:1 large-text bar too. */
-.gradient-text { background: linear-gradient(90deg,#a78bfa,#a78bfa,#38bdf8); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.gradient-text-pink { background: linear-gradient(90deg,#ec4899,#c084fc,#a78bfa); -webkit-background-clip: text; background-clip: text; color: transparent; }
-/* Primary buttons: purple -> magenta -> cyan. Stops deepened 2026-12-09 so
-   white bold button text is >=4.5:1 on EVERY stop (old #38bdf8 stop was
-   2.14:1 for white). Same hues, deeper grade. */
-.gradient-bg { background: linear-gradient(135deg,#7c3aed,#c026d3,#0369a1); }
-/* Bold, slightly italic gaming-style headings. */
-.gaming-title { font-family: var(--font-display), system-ui, sans-serif; font-style: italic; font-weight: 800; letter-spacing: -0.01em; }
+/* Flat surface panels (draftparty.me: surface ladder + 1px hairlines, no
+   glassmorphism, no neon glow — the old rgba blur panels are gone). */
+.glass { background: #3c4043; border: 1px solid #58765a; }
+.glass-strong { background: #446048; border: 1px solid #58765a; }
+/* Former gradient text: solid ink / pale-red accent, no gradient. */
+.gradient-text { color: #f5f0e3; }
+.gradient-text-pink { color: #f2a0bc; }
+/* Primary CTA (sampled button-primary): Pale Red bg, dark text, 8px radius.
+   The class sets its own text colour so pale-amber body text never lands
+   on the pale-red fill (that pair is ~1.6:1). */
+.gradient-bg { background: #f2a0bc; color: #2b1d22; }
+/* Display headings: Big Shoulders Display, sampled tracking, no italic. */
+.gaming-title { font-family: var(--font-big-shoulders), "Mona Sans Variable", sans-serif; font-weight: 600; letter-spacing: -0.02em; }
 /* Team slot reveal: character pops in when a lot is won. */
 @keyframes slot-pop { from { opacity: 0; transform: scale(.88); } to { opacity: 1; transform: scale(1); } }
 .slot-pop { animation: slot-pop .35s ease-out; }
 /* Countdown bar shimmer while a lot is live. */
 @keyframes bar-shimmer { from { background-position: 0 0; } to { background-position: 200% 0; } }
-.card-hover { transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease; }
-.card-hover:hover { transform: translateY(-4px); border-color: rgba(139,92,246,.55); box-shadow: 0 12px 40px rgba(139,92,246,.25); }
-.glow { box-shadow: 0 0 40px rgba(139,92,246,.35); }
+.card-hover { transition: transform .451s cubic-bezier(0.4, 0, 0.2, 1), border-color .451s cubic-bezier(0.4, 0, 0.2, 1), background-color .451s cubic-bezier(0.4, 0, 0.2, 1); }
+.card-hover:hover { transform: translateY(-4px); border-color: #58765a; background-color: #446048; }
+.glow { box-shadow: none; }
 @keyframes floaty { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
 .floaty { animation: floaty 5s ease-in-out infinite; }
-/* Sakura (pink flower) anime accents for the homepage hero */
-.sakura-text { background: linear-gradient(90deg,#F9A8D4,#EC4899,#A78BFA,#38BDF8); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.sakura-glow { box-shadow: 0 0 44px rgba(236,72,153,.45); }
+/* Sakura accent text: solid Pale Red (the single chromatic accent). */
+.sakura-text { color: #f2a0bc; }
+.sakura-glow { box-shadow: none; }
 @keyframes sakura-float { 0%,100%{transform:translateY(0) rotate(-4deg)} 50%{transform:translateY(-12px) rotate(5deg)} }
 .sakura-float { animation: sakura-float 6s ease-in-out infinite; }
-/* Anime menu button: gradient-ring pill, animated hamburger -> X */
-.menu-btn { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 999px; font-size: 11px; font-weight: 900; letter-spacing: 0.18em; color: #fff; background: linear-gradient(#151522, #151522) padding-box, linear-gradient(135deg, #8B5CF6, #EC4899, #38BDF8) border-box; border: 1.5px solid transparent; box-shadow: 0 0 18px rgba(236,72,153,0.25); transition: box-shadow .25s ease, transform .25s ease; }
+/* Menu button: flat surface-2 tile with a hairline border (sampled
+   top-nav chrome — no gradient ring, no glow). */
+.menu-btn { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 8px; font-size: 11px; font-weight: 900; letter-spacing: 0.18em; color: #f5f0e3; background: #446048; border: 1px solid #58765a; transition: background-color .451s cubic-bezier(0.4, 0, 0.2, 1), transform .451s cubic-bezier(0.4, 0, 0.2, 1); }
 @media (min-width: 768px) { .menu-btn { display: none; } }
-.menu-btn:hover { box-shadow: 0 0 26px rgba(236,72,153,0.5); transform: translateY(-1px); }
+.menu-btn:hover { background: #58765a; transform: translateY(-1px); }
 .menu-btn .lines { position: relative; width: 18px; height: 12px; }
-.menu-btn .lines span { position: absolute; left: 0; width: 18px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, #F9A8D4, #A78BFA); transition: transform .3s ease, opacity .2s ease, top .3s ease; }
+.menu-btn .lines span { position: absolute; left: 0; width: 18px; height: 2px; border-radius: 2px; background: #f5f0e3; transition: transform .3s ease, opacity .2s ease, top .3s ease; }
 .menu-btn .lines span:nth-child(1) { top: 0; }
 .menu-btn .lines span:nth-child(2) { top: 5px; }
 .menu-btn .lines span:nth-child(3) { top: 10px; }
 .menu-btn.open .lines span:nth-child(1) { top: 5px; transform: rotate(45deg); }
 .menu-btn.open .lines span:nth-child(2) { opacity: 0; }
 .menu-btn.open .lines span:nth-child(3) { top: 5px; transform: rotate(-45deg); }
-/* Desktop nav links: gradient underline sweep on hover */
-.nav-link { position: relative; padding: 6px 2px; transition: color .2s ease; }
-.nav-link::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: 0; border-radius: 2px; background: linear-gradient(90deg, #EC4899, #8B5CF6, #38BDF8); transition: width .25s ease; }
+/* Desktop nav links: pale-red underline sweep on hover */
+.nav-link { position: relative; padding: 6px 2px; transition: color .451s cubic-bezier(0.4, 0, 0.2, 1); }
+.nav-link::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: 0; border-radius: 2px; background: #f2a0bc; transition: width .451s cubic-bezier(0.4, 0, 0.2, 1); }
 .nav-link:hover::after { width: 100%; }
 @keyframes pulse-glow { 0%,100%{opacity:.55} 50%{opacity:1} }
 .pulse-glow { animation: pulse-glow 2.2s ease-in-out infinite; }
 input, select, textarea { color-scheme: dark; }
-input:focus, select:focus, textarea:focus { outline: 2px solid #8b5cf6; outline-offset: 1px; }
-:focus-visible { outline: 2px solid #e040fb; outline-offset: 2px; }
+input:focus, select:focus, textarea:focus { outline: 2px solid #e49ab2; outline-offset: 1px; }
+:focus-visible { outline: 2px solid #e49ab2; outline-offset: 2px; }
 /* Reduced motion: animations and transitions collapse to instant. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 
-/* Homepage hero animation — hero-local only (duskier teal/violet-night grade).
-   Collapsed by the reduced-motion rule above; framer-motion entrances are
-   additionally gated with useReducedMotion in page.tsx. */
-@keyframes hero-dominate-shimmer { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
-.dominate-shimmer { background: linear-gradient(90deg, #FF7EB6, #FF9EC7, #F472B6, #FF9EC7, #FF7EB6); background-size: 200% auto; -webkit-background-clip: text; background-clip: text; color: transparent; }
-/* Shimmer stops: every stop is >=3:1 on the sage hero field for this huge
-   display text (the old #EC4899 stop was 2.38:1). */
-@keyframes hero-dominate-glow { 0%, 100% { filter: drop-shadow(0 0 6px rgba(255, 126, 182, .35)); } 50% { filter: drop-shadow(0 0 18px rgba(255, 126, 182, .65)); } }
+/* Homepage hero animation — hero-local only. The headline accent word
+   is solid Pale Red now (no shimmer gradient, no glow — sampled spec). */
+.dominate-shimmer { color: #f2a0bc; }
 /* One animation declaration carrying BOTH keyframes — two classes each setting
    the `animation` shorthand would override each other and kill the shimmer. */
-.dominate-animated { animation: hero-dominate-shimmer 4s ease-in-out infinite, hero-dominate-glow 3s ease-in-out infinite; }
+.dominate-animated { animation: none; }
 @keyframes hero-fan-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
 .hero-fan-float { animation: hero-fan-float 5s ease-in-out infinite; }
 @keyframes hero-shine { 0% { transform: translateX(-150%) skewX(-18deg); } 60%, 100% { transform: translateX(250%) skewX(-18deg); } }
 .hero-shine { animation: hero-shine 3.8s ease-in-out infinite; }
-@keyframes hero-join-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(139, 92, 246, .45), 0 0 40px rgba(139, 92, 246, .35); } 50% { box-shadow: 0 0 0 6px rgba(139, 92, 246, 0), 0 0 55px rgba(139, 92, 246, .55); } }
+@keyframes hero-join-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(242, 168, 188, .45); } 50% { box-shadow: 0 0 0 6px rgba(242, 168, 188, 0); } }
 .hero-join-pulse { animation: hero-join-pulse 2.4s ease-in-out infinite; }
 @keyframes hero-badge-float { 0%, 100% { transform: rotate(-6deg) translateY(0); } 50% { transform: rotate(-6deg) translateY(-7px); } }
 .hero-badge-float { animation: hero-badge-float 4s ease-in-out infinite; }
@@ -152,10 +158,10 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #8b5cf6; outline-
 @keyframes sakura-breeze-sway { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }
 .sakura-breeze-sway { animation: sakura-breeze-sway 9s ease-in-out infinite; }
 
-/* Whole-homepage green treatment (homepage only, .green-* classes). */
-.green-panel { background: linear-gradient(160deg, rgba(22, 56, 42, .72), rgba(16, 27, 46, .72)); border: 1px solid rgba(255, 255, 255, .09); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
-.green-card-hover { transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease; }
-.green-card-hover:hover { transform: translateY(-4px); border-color: rgba(249, 168, 212, .55); box-shadow: 0 12px 40px rgba(236, 72, 153, .22); }
+/* Whole-homepage panels (draftparty.me: surface-1 + hairline, flat). */
+.green-panel { background: #3c4043; border: 1px solid #58765a; }
+.green-card-hover { transition: transform .451s cubic-bezier(0.4, 0, 0.2, 1), border-color .451s cubic-bezier(0.4, 0, 0.2, 1), background-color .451s cubic-bezier(0.4, 0, 0.2, 1); }
+.green-card-hover:hover { transform: translateY(-4px); border-color: #58765a; background-color: #446048; }
 @keyframes hero-gold-shine { 0% { transform: translateX(-150%) skewX(-18deg); } 55%, 100% { transform: translateX(250%) skewX(-18deg); } }
 .hero-gold-shine { animation: hero-gold-shine 4.5s ease-in-out infinite; }
 /* Character marquee: duplicated track, translateX(-50%) loop. Pauses on hover
@@ -168,13 +174,11 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #8b5cf6; outline-
 .group:hover .hero-marquee { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .hero-marquee { animation: none; } }
 
-/* Landing redesign (reference look, 2026-12-09): metallic silver wordmark,
-   violet DOMINATE, hexagon PLAY buttons, hero scrim. All collapsed by the
-   reduced-motion rule above, like every other animation. */
-.landing-metallic { background: linear-gradient(180deg, #FFFFFF 0%, #F3E8FF 28%, #C4B5FD 48%, #9F7AEA 62%, #E9D5FF 82%, #FFFFFF 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.dominate-purple { background: linear-gradient(90deg, #C084FC, #A855F7, #D946EF, #A855F7, #C084FC); background-size: 200% auto; -webkit-background-clip: text; background-clip: text; color: transparent; }
-@keyframes hero-dominate-glow-purple { 0%, 100% { filter: drop-shadow(0 0 6px rgba(168, 85, 247, .35)); } 50% { filter: drop-shadow(0 0 18px rgba(217, 70, 239, .65)); } }
-.dominate-purple-animated { animation: hero-dominate-shimmer 4s ease-in-out infinite, hero-dominate-glow-purple 3s ease-in-out infinite; }
+/* Landing redesign (reference look, 2026-12-09) — the landing itself was
+   removed; these classes are dead code kept for reference only. */
+.landing-metallic { color: #f5f0e3; }
+.dominate-purple { color: #f2a0bc; }
+.dominate-purple-animated { animation: none; }
 /* Hexagon PLAY buttons (reference: pointed sides, violet gradient). The
    glow lives on a wrapper via drop-shadow so it follows the clipped shape;
    clip-path also clips the focus outline, so focus adds a brightness lift. */
@@ -185,67 +189,36 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #8b5cf6; outline-
    legible over the bright moon in the hero art. */
 .landing-scrim { background: radial-gradient(ellipse 62% 58% at 50% 44%, rgba(9, 5, 20, .78) 0%, rgba(9, 5, 20, .45) 55%, rgba(9, 5, 20, 0) 78%); }
 
-/* SPYDEX themes — data-theme on <html>, applied by EffectsProvider + the
-   boot script in layout.tsx. Additive only: body background + glass panels
-   follow the variables; every other rule (hero, cards, buttons) is untouched. */
-:root, html[data-theme="sakura"] {
-  --sdx-bg: #080810; --sdx-text: #f8fafc; --sdx-muted: #a5a5bc;
-  --sdx-glass: rgba(25, 22, 45, .65); --sdx-glass-strong: rgba(25, 22, 45, .85);
-  --sdx-border: rgba(255, 255, 255, .08);
+/* SPYDEX theme — draftparty.me tokens (2026-12-09 retheme). ONE theme for
+   the whole site: the old selectable themes (sakura/matcha/midnight/
+   eclipse) are retired; data-theme is no longer branched on. The variables
+   below are the single source of truth for body background + glass panels. */
+:root {
+  --sdx-bg: #3f5a44; --sdx-text: #f5f0e3; --sdx-muted: #d6ddce;
+  --sdx-glass: #3c4043; --sdx-glass-strong: #446048;
+  --sdx-border: #58765a;
 }
-html[data-theme="matcha"] {
-  --sdx-bg: #0e241b; --sdx-text: #f2f7ef; --sdx-muted: #a9c4b2;
-  --sdx-glass: rgba(22, 56, 42, .66); --sdx-glass-strong: rgba(18, 48, 36, .88);
-  --sdx-border: rgba(220, 255, 230, .10);
-}
-html[data-theme="matcha"] body {
-  background-image: radial-gradient(900px 500px at 85% -10%, rgba(236, 72, 153, .14), transparent 60%), radial-gradient(700px 400px at 0% 0%, rgba(0, 232, 157, .10), transparent 60%);
-}
-html[data-theme="matcha"] .glass { background: var(--sdx-glass); border-color: var(--sdx-border); }
-html[data-theme="matcha"] .glass-strong { background: var(--sdx-glass-strong); border-color: rgba(220, 255, 230, .12); }
-html[data-theme="midnight"] {
-  --sdx-bg: #050507; --sdx-text: #f4f4f5; --sdx-muted: #8e8e9a;
-  --sdx-glass: rgba(12, 12, 20, .68); --sdx-glass-strong: rgba(10, 10, 18, .88);
-  --sdx-border: rgba(255, 255, 255, .06);
-}
-html[data-theme="midnight"] body { background-image: none; }
-html[data-theme="midnight"] .glass { background: var(--sdx-glass); border-color: var(--sdx-border); }
-html[data-theme="midnight"] .glass-strong { background: var(--sdx-glass-strong); border-color: rgba(255, 255, 255, .08); }
-/* Sakura Eclipse — Premium Edition (dashboard theme, 2026-12-09):
-   midnight purple + neon violet + sakura pink + royal gold. */
-html[data-theme="eclipse"] {
-  --sdx-bg: #080612; --sdx-text: #f8f7ff; --sdx-muted: #b8b0cc;
-  --sdx-glass: rgba(27, 21, 48, .66); --sdx-glass-strong: rgba(27, 21, 48, .88);
-  --sdx-border: rgba(176, 76, 255, .16);
-}
-html[data-theme="eclipse"] body {
-  background-image: radial-gradient(1000px 520px at 85% -10%, rgba(147, 51, 234, .20), transparent 60%), radial-gradient(760px 460px at 0% 0%, rgba(244, 114, 182, .10), transparent 60%);
-}
-html[data-theme="eclipse"] .glass { background: var(--sdx-glass); border-color: var(--sdx-border); }
-html[data-theme="eclipse"] .glass-strong { background: var(--sdx-glass-strong); border-color: rgba(176, 76, 255, .22); }
-/* Cinematic serif for event titles and character names (Cinzel, loaded in
-   layout.tsx). Falls back to Playfair/serif if the font is unavailable. */
-.font-cinematic { font-family: var(--font-cinzel), "Playfair Display", Georgia, serif; }
-/* Sakura Eclipse dashboard panels: glass card on the eclipse field with a
-   violet illuminated border. The dashboard uses these (not data-theme) so
-   it keeps its premium grade under every selected theme. */
+/* Cinematic serif for event titles and character names — now Big
+   Shoulders Display (the sampled display face), per the retheme. */
+.font-cinematic { font-family: var(--font-big-shoulders), "Mona Sans Variable", sans-serif; }
+/* Dashboard panels: surface-1 + hairline, flat, 12px radius (sampled
+   card radius). The dashboard's supplied .sdx-dash design is untouched;
+   these classes are the site's own panels around it. */
 .eclipse-panel {
-  background: linear-gradient(180deg, rgba(27, 21, 48, .94), rgba(16, 12, 32, .94));
-  border: 1px solid rgba(176, 76, 255, .22);
-  border-radius: 16px;
-  box-shadow: 0 10px 36px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .05);
+  background: #3c4043;
+  border: 1px solid #58765a;
+  border-radius: 12px;
 }
 .eclipse-panel-gold {
-  background: linear-gradient(180deg, rgba(27, 21, 48, .94), rgba(16, 12, 32, .94));
-  border: 1px solid rgba(232, 196, 119, .35);
-  border-radius: 16px;
-  box-shadow: 0 10px 36px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .05);
+  background: #3c4043;
+  border: 1px solid #58765a;
+  border-radius: 12px;
 }
 /* Slow atmospheric drift for the eclipse hero glow (collapsed by the
    reduced-motion / data-reduce-effects rules, like all other motion). */
 @keyframes eclipse-drift { 0% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(2%, -1.5%, 0) scale(1.04); } 100% { transform: translate3d(0, 0, 0) scale(1); } }
 .eclipse-drift { animation: eclipse-drift 26s ease-in-out infinite; }
-@keyframes eclipse-glow-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(232, 196, 119, .0), 0 0 24px rgba(232, 196, 119, .18); } 50% { box-shadow: 0 0 0 6px rgba(232, 196, 119, .08), 0 0 36px rgba(232, 196, 119, .32); } }
+@keyframes eclipse-glow-pulse { 0%, 100% { opacity: .7; } 50% { opacity: 1; } }
 .eclipse-rank-glow { animation: eclipse-glow-pulse 2.8s ease-in-out infinite; }
 /* Reduce effects (stored preference): same collapse as the system
    prefers-reduced-motion rule above — CSS animations/transitions stop. */
@@ -258,8 +231,8 @@ html[data-reduce-effects="true"] *, html[data-reduce-effects="true"] *::before, 
    entrance (framer-motion in the component). The "Enter" arrow fades in on
    hover/focus so the tile reads as a button, not a card. Collapsed by the
    reduced-motion / reduce-effects rules above, like all other motion. */
-.mode-tile { transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease; -webkit-tap-highlight-color: transparent; }
-.mode-tile:hover { transform: translateY(-4px); border-color: rgba(249, 168, 212, .55); box-shadow: 0 14px 44px rgba(236, 72, 153, .25); }
+.mode-tile { transition: transform .451s cubic-bezier(0.4, 0, 0.2, 1), border-color .451s cubic-bezier(0.4, 0, 0.2, 1), background-color .451s cubic-bezier(0.4, 0, 0.2, 1); -webkit-tap-highlight-color: transparent; }
+.mode-tile:hover { transform: translateY(-4px); border-color: #58765a; background-color: #446048; }
 .mode-tile:active { transform: translateY(-1px) scale(.98); }
 .mode-tile:hover .mode-icon, .mode-tile:focus-visible .mode-icon { transform: translateY(-2px) scale(1.08); border-color: rgba(255, 255, 255, .25); }
 .mode-tile:hover .mode-arrow, .mode-tile:focus-visible .mode-arrow { opacity: 1; }
@@ -319,7 +292,7 @@ html[data-reduce-effects="true"] *, html[data-reduce-effects="true"] *::before, 
   30% { opacity: 0; }
 }
 .battle-lightning {
-  background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(139,92,246,.25) 45%, transparent 75%);
+  background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(242,168,188,.25) 45%, transparent 75%);
   animation: battle-lightning-kf 2.8s ease-out 1;
   pointer-events: none;
 }

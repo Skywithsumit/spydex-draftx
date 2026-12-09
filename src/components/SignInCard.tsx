@@ -159,7 +159,7 @@ export default function SignInCard({ onClose, defaultEmailOpen = false, prominen
   };
 
   return (
-    <div className="glass-strong rounded-3xl p-6 w-full max-w-md">
+    <div className="glass-strong rounded-xl p-6 w-full max-w-md">
       {onClose && (
         <button type="button" onClick={onClose} aria-label="Back to home" className="mb-4 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-bold text-muted transition hover:bg-white/10 hover:text-white">
           <ArrowLeft size={16} /> Back
@@ -193,7 +193,7 @@ export default function SignInCard({ onClose, defaultEmailOpen = false, prominen
           )}
           <div><label className="text-sm font-bold">Email</label><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full mt-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2.5" placeholder="you@example.com" /></div>
           <div><label className="text-sm font-bold">Password</label><input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="w-full mt-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2.5" placeholder="Your password" /></div>
-          {showResend && <button type="button" onClick={resend} disabled={busy} className="w-full text-sm font-bold bg-[#EC4899]/15 border border-[#EC4899]/40 text-pink rounded-lg py-2.5 disabled:opacity-50">Resend confirmation email</button>}
+          {showResend && <button type="button" onClick={resend} disabled={busy} className="w-full text-sm font-bold bg-[#f2a0bc]/15 border border-[#f2a0bc]/40 text-pink rounded-lg py-2.5 disabled:opacity-50">Resend confirmation email</button>}
           <button disabled={busy} className="w-full gradient-bg rounded-lg py-3 font-black disabled:opacity-50">{busy ? (authMode === "login" ? "LOGGING IN…" : "CREATING…") : (authMode === "login" ? "LOG IN" : "SIGN UP")}</button>
           {authMode === "login" ? (
             <div className="flex items-center justify-between text-sm">

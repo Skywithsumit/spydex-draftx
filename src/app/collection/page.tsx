@@ -29,8 +29,8 @@ function UniversePill({ name, color, collected, total, active, tabbable, onToggl
       tabIndex={tabbable ? 0 : -1}
       className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-3.5 py-2 text-xs font-black transition ${
         active
-          ? "gradient-bg border-transparent text-white shadow-[0_0_20px_rgba(139,92,246,0.45)]"
-          : "border-white/15 bg-[#17172A]/90 text-text hover:border-[#8B5CF6]/60"
+          ? "gradient-bg border-transparent"
+          : "border-white/15 bg-[#3c4043]/90 text-text hover:border-[#f2a0bc]/60"
       }`}
     >
       <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: color }} />
@@ -134,7 +134,7 @@ function CollectionInner() {
         </div>
 
         {/* Real-roster count + progress (never draftparty's counts). */}
-        <div className="glass mt-6 rounded-3xl p-5">
+        <div className="glass mt-6 rounded-xl p-5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p className="text-lg font-black text-white">
               <span className="font-num text-3xl text-pink">{collected.size}</span>
@@ -168,10 +168,10 @@ function CollectionInner() {
 
         {/* Empty state: honest, and different for guests vs logged-in players. */}
         {collected.size === 0 && (
-          <div className="glass mt-6 rounded-3xl p-6 text-center">
+          <div className="glass mt-6 rounded-xl p-6 text-center">
             <p className="text-base font-bold text-white">Your collection is empty yet — finish a battle with characters on your team to collect them.{isGuest ? " Guests don't save progress: log in to keep your collection." : ""}</p>
             <div className="mt-4 flex flex-wrap justify-center gap-3">
-              <Link href="/create" className="rounded-xl bg-[#F9A8D4] px-5 py-2.5 font-black text-ink transition hover:-translate-y-0.5">Start a draft</Link>
+              <Link href="/create" className="rounded-xl bg-[#f2a0bc] px-5 py-2.5 font-black text-ink transition hover:-translate-y-0.5">Start a draft</Link>
               {isGuest && <Link href="/login" className="rounded-xl border border-white/20 px-5 py-2.5 font-bold text-white hover:bg-white/10">Log in to save progress</Link>}
             </div>
           </div>
@@ -189,13 +189,13 @@ function CollectionInner() {
                 type="button"
                 onClick={() => setSelected(c)}
                 aria-label={isCollected ? `${c.name} — ${r.label} rarity` : `${c.name} — locked`}
-                className="card-hover group overflow-hidden rounded-2xl border border-white/15 bg-[#10101E] text-left"
+                className="card-hover group overflow-hidden rounded-2xl border border-white/15 bg-[#3c4043] text-left"
               >
                 <span className="relative block aspect-square">
                   {c.image ? (
                     <Image src={c.image} alt={isCollected ? `${c.name} — ${c.form}` : "Locked character"} fill className={`object-cover object-top ${isCollected ? "" : "scale-110 blur-md grayscale"}`} sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw" />
                   ) : (
-                    <span className="absolute inset-0 flex items-center justify-center font-black text-2xl" style={{ background: `linear-gradient(160deg, ${universeColor(c.universe)}, #1A1A2E)` }}>{c.name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase()}</span>
+                    <span className="absolute inset-0 flex items-center justify-center font-black text-2xl" style={{ background: `linear-gradient(160deg, ${universeColor(c.universe)}, #3c4043)` }}>{c.name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase()}</span>
                   )}
                   {isCollected ? (
                     <span className="absolute left-2 top-2 rounded-md px-2 py-0.5 text-xs font-black text-ink" style={{ background: r.color }}>{r.letter} · {r.label}</span>
@@ -219,7 +219,7 @@ function CollectionInner() {
       {selected && (
         <div role="dialog" aria-modal="true" aria-label={selectedCollected ? selected.name : "Locked character"} className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={() => setSelected(null)}>
           <div aria-hidden="true" className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
-          <div className="slot-pop glass-strong relative w-full max-w-sm overflow-hidden rounded-3xl" onClick={(e) => e.stopPropagation()}>
+          <div className="slot-pop glass-strong relative w-full max-w-sm overflow-hidden rounded-xl" onClick={(e) => e.stopPropagation()}>
             <button type="button" onClick={() => setSelected(null)} aria-label="Close" autoFocus className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-black/60 text-white transition hover:bg-black/80">
               <X size={18} />
             </button>
@@ -227,7 +227,7 @@ function CollectionInner() {
               {selected.image ? (
                 <Image src={selected.image} alt={selectedCollected ? `${selected.name} — ${selected.form}` : "Locked character"} fill className={`object-cover object-top ${selectedCollected ? "" : "scale-110 blur-md grayscale"}`} sizes="400px" />
               ) : (
-                <span className="absolute inset-0 flex items-center justify-center font-black text-3xl" style={{ background: "#1A1A2E" }}>{selected.name.slice(0, 2).toUpperCase()}</span>
+                <span className="absolute inset-0 flex items-center justify-center font-black text-3xl" style={{ background: "#3c4043" }}>{selected.name.slice(0, 2).toUpperCase()}</span>
               )}
               {selectedRarity && (
                 <span className="absolute left-3 top-3 rounded-md px-2.5 py-1 text-sm font-black text-ink" style={{ background: selectedRarity.color }}>{selectedRarity.letter} · {selectedRarity.label}</span>

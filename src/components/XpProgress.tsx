@@ -9,7 +9,7 @@ export default function XpProgress({ xp, showText = true }: { xp: number; showTe
     <div className="flex items-center gap-2">
       <span className="shrink-0 rounded-full border border-[#F59E0B]/40 bg-[#F59E0B]/20 px-2 py-0.5 text-xs font-black text-gold">Level {lvl.level}</span>
       <span className="h-1.5 w-28 overflow-hidden rounded-full bg-white/10">
-        <span className="block h-full rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#EC4899]" style={{ width: `${lvl.xpIntoLevel}%` }} />
+        <span className="block h-full rounded-full bg-[#f2a0bc]" style={{ width: `${lvl.xpIntoLevel}%` }} />
       </span>
       {showText && <span className="text-xs text-muted">{lvl.xpIntoLevel}/100 XP to Level {lvl.level + 1}</span>}
     </div>

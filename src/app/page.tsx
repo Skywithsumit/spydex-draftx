@@ -84,8 +84,8 @@ function HeroFan({ tall = false }: { tall?: boolean }) {
       {cards.map((c, i) => (
         <motion.div
           key={c.id}
-          className="absolute overflow-hidden rounded-2xl border-[3px] border-[#E8C46A] bg-[#151522]"
-          style={{ left: `${i * 22}%`, top: i % 2 === 0 ? (tall ? 28 : 10) : 0, width: tall ? 168 : 100, height: tall ? 252 : 150, zIndex: i + 1, boxShadow: "0 18px 40px rgba(0,0,0,.5), 0 0 24px rgba(245,158,11,.22)" }}
+          className="absolute overflow-hidden rounded-xl border border-[#58765a] bg-[#3c4043]"
+          style={{ left: `${i * 22}%`, top: i % 2 === 0 ? (tall ? 28 : 10) : 0, width: tall ? 168 : 100, height: tall ? 252 : 150, zIndex: i + 1 }}
           initial={reduce ? false : { opacity: 0, rotate: 0, y: 32, scale: 0.85 }}
           animate={{ opacity: 1, rotate: FAN_ROT[i], y: 0, scale: 1 }}
           transition={{ type: "spring", stiffness: 200, damping: 20, delay: 0.55 + i * 0.14 }}
@@ -97,7 +97,7 @@ function HeroFan({ tall = false }: { tall?: boolean }) {
           </div>
         </motion.div>
       ))}
-      <Link href="/characters" aria-label={`${CHARACTERS.length} characters — browse the roster`} className="hero-badge-float absolute -bottom-4 left-0 z-10 flex h-20 w-20 flex-col items-center justify-center rounded-full bg-gradient-to-br from-[#FDE68A] via-[#F59E0B] to-[#B45309] text-ink shadow-xl ring-4 ring-[#16382A] transition hover:scale-105 md:h-24 md:w-24">
+      <Link href="/characters" aria-label={`${CHARACTERS.length} characters — browse the roster`} className="hero-badge-float absolute -bottom-4 left-0 z-10 flex h-20 w-20 flex-col items-center justify-center rounded-full bg-[#f2a0bc] text-[#2b1d22] shadow-none ring-2 ring-[#58765a] transition hover:scale-105 md:h-24 md:w-24">
         <span className="font-num text-2xl font-bold leading-none md:text-3xl">{CHARACTERS.length}</span>
         <span className="text-caption font-black tracking-wider md:text-caption">CHARACTERS</span>
       </Link>
@@ -114,7 +114,7 @@ function DailyDraftCard({ info }: { info: DailyInfo }) {
   const FAN_ROT = [-24, -17, -11, -5, 0, 5, 11, 17, 24];
   return (
     <motion.section initial={{ opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ duration: 0.55, ease: "easeOut" }} className="mx-auto max-w-7xl px-4 py-4">
-      <Link href="/daily" aria-label={`Daily Draft number ${info.dayNumber}, ${info.universe.name} deck — same cards for everyone, one try`} className="green-panel green-card-hover group relative block overflow-hidden rounded-3xl p-6 md:p-8">
+      <Link href="/daily" aria-label={`Daily Draft number ${info.dayNumber}, ${info.universe.name} deck — same cards for everyone, one try`} className="green-panel green-card-hover group relative block overflow-hidden rounded-xl p-6 md:p-8">
         <div aria-hidden="true" className="relative mx-auto h-28 w-full max-w-md">
           {info.deck.map((d, i) => {
             const r = ratingOf(d.character);
@@ -131,7 +131,7 @@ function DailyDraftCard({ info }: { info: DailyInfo }) {
             <div className="mt-1 text-lg font-black text-pink">{info.universe.name} · #{info.dayNumber}</div>
             <p className="mt-1 text-sm text-sage">Same cards for everyone. One try.</p>
           </div>
-          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#F9A8D4] text-ink transition group-hover:scale-110 md:h-16 md:w-16"><ArrowRight size={26} /></span>
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#f2a0bc] text-[#2b1d22] transition group-hover:scale-110 md:h-16 md:w-16"><ArrowRight size={26} /></span>
         </div>
       </Link>
     </motion.section>
@@ -165,52 +165,48 @@ function FullHome() {
   return (
     <div className="relative">
       <SakuraBackground />
-      {/* Hero: no background of its own — the fixed sage field
-          (#435146, SakuraBackground) shows through. The glow blobs below
-          float over it. Cream/pink hero text keeps 5:1+ contrast on sage. */}
+      {/* Hero: no background of its own — the muted-green canvas
+          (#3f5a44, SakuraBackground) shows through. Typographic hero
+          (draftparty.me): headline, subhead, scarce CTA — no glow blobs,
+          no photo collage. */}
       <section className="relative overflow-hidden">
-        <div aria-hidden="true" className="hero-drift pointer-events-none absolute -left-32 top-10 h-96 w-96 rounded-full" style={{ background: "radial-gradient(circle, rgba(236,72,153,.30), transparent 65%)" }} />
-        <div aria-hidden="true" className="hero-drift-slow pointer-events-none absolute -right-24 top-40 h-[28rem] w-[28rem] rounded-full" style={{ background: "radial-gradient(circle, rgba(245,158,11,.22), transparent 65%)" }} />
-        <div aria-hidden="true" className="hero-drift pointer-events-none absolute bottom-0 left-1/3 h-80 w-80 rounded-full" style={{ background: "radial-gradient(circle, rgba(139,92,246,.22), transparent 65%)" }} />
         <div className="relative z-[2] mx-auto max-w-7xl px-4 py-14 md:py-20">
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
             <motion.div className="min-w-0 lg:col-span-7" variants={heroContainer} initial={reduceMotion ? false : "hidden"} animate="show">
-              <motion.span variants={heroItem} className="inline-flex items-center gap-2 text-caption font-black tracking-[0.18em] text-pink-light bg-[#EC4899]/15 border border-[#EC4899]/40 rounded-full px-4 py-1.5 sm:text-xs sm:tracking-[0.25em]"><Flower2 size={14} className="sakura-float" /> SAKURA SEASON IN THE MULTIVERSE</motion.span>
-              <motion.h1 variants={heroContainer} className="mt-5 text-[clamp(2.75rem,12.5vw,7.25rem)] font-black uppercase leading-[0.88] tracking-tight">
+              <motion.span variants={heroItem} className="inline-flex items-center gap-2 text-caption font-black tracking-[0.18em] text-[#f4afc7] bg-[#f2a0bc]/15 border border-[#f2a0bc]/40 rounded-full px-4 py-1.5 sm:text-xs sm:tracking-[0.25em]"><Flower2 size={14} className="sakura-float" /> SAKURA SEASON IN THE MULTIVERSE</motion.span>
+              <motion.h1 variants={heroContainer} className="mt-5 font-display text-[clamp(2.75rem,12.5vw,7.25rem)] font-semibold uppercase leading-[1.08] tracking-[-0.028em]">
                 <motion.span variants={heroLine} custom={0} className="block text-cream">Draft.</motion.span>
                 <motion.span variants={heroLine} custom={1} className="block text-cream">Battle.</motion.span>
-                <motion.span variants={heroLine} custom={2} className="dominate-shimmer dominate-animated block">Dominate.</motion.span>
+                <motion.span variants={heroLine} custom={2} className="dominate-shimmer block">Dominate.</motion.span>
               </motion.h1>
               <motion.p variants={heroItem} className="mt-5 max-w-xl text-lg text-mist">Draft legendary anime characters with friends, anywhere — make a room, share the code, and battle for the multiverse.</motion.p>
               <motion.div variants={heroItem} className="mt-8 pb-5 lg:hidden"><HeroFan /></motion.div>
               <motion.div variants={heroItem} className="relative mt-8 grid gap-4 sm:grid-cols-2">
-                <Link href="/create" className="group relative overflow-hidden rounded-3xl p-6 text-ink shadow-xl transition hover:-translate-y-1" style={{ background: "linear-gradient(135deg,#FBCFE8 0%, #F9A8D4 35%, #F472B6 75%, #FB7185 100%)" }}>
-                  <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: "repeating-conic-gradient(from 180deg at 50% 118%, rgba(255,255,255,.38) 0deg 7deg, transparent 7deg 16deg)" }} />
-                  <span aria-hidden="true" className="hero-shine pointer-events-none absolute inset-y-0 left-0 w-1/3" style={{ background: "linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent)" }} />
+                <Link href="/create" className="group relative overflow-hidden rounded-xl p-6 text-[#2b1d22] shadow-none transition hover:-translate-y-1" style={{ background: "#f2a0bc" }}>
                   <div className="relative">
                     <Wifi size={28} />
-                    <div className="mt-10 text-3xl font-black leading-[0.95]">Play<br />Online</div>
-                    <p className="mt-2 text-sm font-semibold text-ink">Make a room. Friends join with a code.</p>
+                    <div className="mt-10 font-display text-3xl font-semibold leading-[1.08] tracking-[-0.02em]">Play<br />Online</div>
+                    <p className="mt-2 text-sm font-semibold">Make a room. Friends join with a code.</p>
                     <span className="mt-4 inline-flex items-center gap-1 text-sm font-black">Start a room <ArrowRight size={16} className="transition group-hover:translate-x-1" /></span>
                   </div>
                 </Link>
-                <Link href="/join" className="group relative overflow-hidden rounded-3xl border border-[#38BDF8]/25 bg-[#0E2233] p-6 text-cream shadow-xl transition hover:-translate-y-1">
+                <Link href="/join" className="group relative overflow-hidden rounded-xl border border-[#58765a] bg-[#3c4043] p-6 text-cream shadow-none transition hover:-translate-y-1 hover:bg-[#446048]">
                   <Smartphone size={28} />
-                  <div className="mt-10 text-3xl font-black leading-[0.95]">Join a<br />Room</div>
-                  <p className="mt-2 text-sm font-semibold text-steel">Got a party code? Jump straight in.</p>
-                  <span className="mt-4 inline-flex items-center gap-1 text-sm font-black text-pink">Enter a code <ArrowRight size={16} className="transition group-hover:translate-x-1" /></span>
+                  <div className="mt-10 font-display text-3xl font-semibold leading-[1.08] tracking-[-0.02em]">Join a<br />Room</div>
+                  <p className="mt-2 text-sm font-semibold text-mist">Got a party code? Jump straight in.</p>
+                  <span className="mt-4 inline-flex items-center gap-1 text-sm font-black text-[#f2a0bc]">Enter a code <ArrowRight size={16} className="transition group-hover:translate-x-1" /></span>
                 </Link>
               </motion.div>
-              <motion.form variants={heroItem} onSubmit={submitPartyCode} className="mt-4 rounded-2xl border border-[#38BDF8]/20 bg-[#0D1F2D]/85 p-4">
+              <motion.form variants={heroItem} onSubmit={submitPartyCode} className="mt-4 rounded-lg border border-[#58765a] bg-[#506e53] p-4">
                 <label htmlFor="hero-party-code" className="text-xs font-black tracking-[0.3em] text-cream">PARTY CODE</label>
                 <div className="mt-2 flex gap-3">
-                  <input id="hero-party-code" value={partyCode} onChange={(e) => setPartyCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))} maxLength={6} placeholder="ABCDEF" autoComplete="off" className="min-w-0 flex-1 rounded-lg border border-white/15 bg-white/5 px-4 py-3 font-mono text-lg tracking-[0.3em] uppercase text-cream placeholder:text-steel" />
+                  <input id="hero-party-code" value={partyCode} onChange={(e) => setPartyCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))} maxLength={6} placeholder="ABCDEF" autoComplete="off" className="min-w-0 flex-1 rounded-lg border border-[#58765a] bg-[#3c4043] px-4 py-3 font-mono text-lg tracking-[0.3em] uppercase text-cream placeholder:text-muted" />
                   <button type="submit" className="hero-join-pulse gradient-bg rounded-lg px-6 py-3 font-black flex items-center gap-2">JOIN <ArrowRight size={18} /></button>
                 </div>
               </motion.form>
               <motion.div variants={heroItem}>
                 <button onClick={async () => { setGuestErr(""); const res = await playAsGuest(); if (!res.ok) setGuestErr("Guest play is unavailable right now — please log in or try again."); /* Already on the homepage — stay here with all options + PLAY. */ }} className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-pink hover:text-white"><UserRound size={16} /> Play as Guest — no account needed</button>
-                {guestErr && <p className="text-sm text-red-400 mt-2">{guestErr}</p>}
+                {guestErr && <p className="text-sm text-[#fecaca] mt-2">{guestErr}</p>}
                 <div className="mt-8 flex flex-wrap gap-8 text-sm text-sage-light">
                   <span><b className="text-cream text-xl block">{CHARACTERS.length}+</b>Characters</span>
                   <span><b className="text-cream text-xl block">{UNIVERSES.length}</b>Universes</span>
@@ -230,9 +226,9 @@ function FullHome() {
       <ModeButtons />
       <DailyDraftCard info={dailyToday} />
       <motion.section initial={reduceMotion ? false : { opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ duration: 0.55, ease: "easeOut" }} className="mx-auto max-w-7xl px-4 py-12">
-        <div className="green-panel relative overflow-hidden rounded-3xl p-6 md:p-8">
+        <div className="green-panel relative overflow-hidden rounded-xl p-6 md:p-8">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="inline-flex items-center gap-2 rounded-full border border-[#EC4899]/40 bg-[#EC4899]/15 px-4 py-1.5 text-caption font-black tracking-[0.25em] text-pink-light sm:text-xs"><Sparkles size={14} /> TODAY&rsquo;S FEATURED BATTLE</span>
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#f2a0bc]/40 bg-[#f2a0bc]/15 px-4 py-1.5 text-caption font-black tracking-[0.25em] text-[#f4afc7] sm:text-xs"><Sparkles size={14} /> TODAY&rsquo;S FEATURED BATTLE</span>
             <span className="text-xs text-sage">Highest-rated legends in the draft pool</span>
           </div>
           <div className="mt-6 grid items-center gap-8 lg:grid-cols-2">
@@ -243,10 +239,7 @@ function FullHome() {
               <div className="mt-6 space-y-2">
                 {[{ a: "Gojo", b: "Sukuna", tag: "Sorcerer War" }, { a: "Luffy (Gear 5)", b: "Naruto (Kurama Mode)", tag: "Rival Legends" }].map((f) => (
                   <div key={f.tag} className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm">
-                    {/* Tag chip text lightened #A78BFA -> #C4B5FD: the accent
-                        was 3.57:1 on the chip's purple/20 over the green
-                        panel; lavender is ~6.2:1. */}
-                    <span className="rounded-full bg-[#8B5CF6]/20 px-2 py-0.5 text-caption font-black tracking-wider text-lavender">{f.tag}</span>
+                    <span className="rounded-full bg-[#f2a0bc]/15 px-2 py-0.5 text-caption font-black tracking-wider text-[#f2a0bc]">{f.tag}</span>
                     <span className="font-bold text-cream">{f.a} <span className="text-rose">vs</span> {f.b}</span>
                     <Link href="/create" className="ml-auto text-xs font-bold text-pink">Recreate →</Link>
                   </div>
@@ -258,7 +251,7 @@ function FullHome() {
                 individually labelled images. */}
             <div role="group" aria-label="Top-rated characters" className="relative mx-auto h-60 w-full max-w-md md:h-72">
               {featured.slice(0, 5).map((c, i) => (
-                <div key={c.id} className="absolute overflow-hidden rounded-2xl border-2 border-[#E8C46A] bg-[#151522] shadow-2xl transition duration-300 hover:-translate-y-2 hover:scale-105" style={{ left: `${i * 18}%`, top: i % 2 === 0 ? 24 : 0, width: 96, height: 144, transform: `rotate(${[-12, -6, 0, 6, 12][i]}deg)`, zIndex: i + 1 }}>
+                <div key={c.id} className="absolute overflow-hidden rounded-xl border border-[#58765a] bg-[#3c4043] shadow-none transition duration-300 hover:-translate-y-2 hover:scale-105" style={{ left: `${i * 18}%`, top: i % 2 === 0 ? 24 : 0, width: 96, height: 144, transform: `rotate(${[-12, -6, 0, 6, 12][i]}deg)`, zIndex: i + 1 }}>
                   {c.image && <Image src={c.image} alt={`${c.name} — ${c.form}`} width={192} height={288} className="h-full w-full object-cover" />}
                   <span className="absolute left-1 top-1 rounded bg-black/70 px-1.5 py-0.5 text-caption font-black text-cream">{ratingTier(ratingOf(c))}</span>
                   <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-2 pb-1 pt-5 text-xs font-bold text-white">{ratingOf(c).toFixed(1)}</span>
@@ -270,42 +263,40 @@ function FullHome() {
       </motion.section>
 
       <motion.section initial={reduceMotion ? false : { opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ duration: 0.55, ease: "easeOut" }} className="mx-auto max-w-7xl px-4 py-4">
-        <Link href="/create" className="group relative block overflow-hidden rounded-3xl p-6 text-ink shadow-xl md:p-7" style={{ background: "linear-gradient(135deg,#FDE68A 0%, #F59E0B 55%, #D97706 100%)" }}>
-          <span aria-hidden="true" className="hero-gold-shine pointer-events-none absolute inset-y-0 left-0 w-1/3" style={{ background: "linear-gradient(90deg, transparent, rgba(255,255,255,.6), transparent)" }} />
+        <Link href="/create" className="group relative block overflow-hidden rounded-xl border border-[#58765a] bg-[#446048] p-6 text-cream shadow-none md:p-7">
           <div className="relative flex flex-wrap items-center gap-4">
-            <Coins size={36} />
+            <Coins size={36} className="text-[#f2a0bc]" />
             <div className="min-w-0 flex-1">
-              <div className="text-2xl font-black md:text-3xl">$20 DRAFT CHALLENGE</div>
-              <p className="text-sm font-semibold text-ink">$20 budget · 5 picks · strongest team wins. Choose &ldquo;$20 Draft Challenge&rdquo; in the game-mode list on the create page.</p>
+              <div className="font-display text-2xl font-semibold tracking-[-0.02em] md:text-3xl">$20 DRAFT CHALLENGE</div>
+              <p className="text-sm font-semibold text-mist">$20 budget · 5 picks · strongest team wins. Choose &ldquo;$20 Draft Challenge&rdquo; in the game-mode list on the create page.</p>
             </div>
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#231A1E] px-4 py-2 text-sm font-black text-gold-light">Play now <ArrowRight size={16} className="transition group-hover:translate-x-1" /></span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#f2a0bc] px-4 py-2 text-sm font-black text-[#2b1d22]">Play now <ArrowRight size={16} className="transition group-hover:translate-x-1" /></span>
           </div>
         </Link>
       </motion.section>
 
       <motion.section initial={reduceMotion ? false : { opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ duration: 0.55, ease: "easeOut" }} className="mx-auto max-w-7xl px-4 py-4">
-        <Link href="/solo-role-draft?theme=anti-heroes" className="group relative block overflow-hidden rounded-3xl p-6 text-ink shadow-xl md:p-7" style={{ background: "linear-gradient(135deg,#FDE68A 0%, #F59E0B 55%, #D97706 100%)" }}>
-          <span aria-hidden="true" className="hero-gold-shine pointer-events-none absolute inset-y-0 left-0 w-1/3" style={{ background: "linear-gradient(90deg, transparent, rgba(255,255,255,.6), transparent)" }} />
+        <Link href="/solo-role-draft?theme=anti-heroes" className="group relative block overflow-hidden rounded-xl border border-[#58765a] bg-[#446048] p-6 text-cream shadow-none md:p-7">
           <div className="relative flex flex-wrap items-center gap-4">
-            <Skull size={36} />
+            <Skull size={36} className="text-[#f2a0bc]" />
             <div className="min-w-0 flex-1">
-              <div className="text-2xl font-black md:text-3xl">ANTI-HEROES WEEK</div>
-              <p className="text-sm font-semibold text-ink">Heroes with an edge — draft Light, Sasuke, Vegeta and more in Solo Role Draft, starting straight at the Anti-Heroes theme.</p>
+              <div className="font-display text-2xl font-semibold tracking-[-0.02em] md:text-3xl">ANTI-HEROES WEEK</div>
+              <p className="text-sm font-semibold text-mist">Heroes with an edge — draft Light, Sasuke, Vegeta and more in Solo Role Draft, starting straight at the Anti-Heroes theme.</p>
             </div>
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#231A1E] px-4 py-2 text-sm font-black text-gold-light">Draft anti-heroes <ArrowRight size={16} className="transition group-hover:translate-x-1" /></span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#f2a0bc] px-4 py-2 text-sm font-black text-[#2b1d22]">Draft anti-heroes <ArrowRight size={16} className="transition group-hover:translate-x-1" /></span>
           </div>
         </Link>
       </motion.section>
 
       <motion.section initial={reduceMotion ? false : { opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ duration: 0.55, ease: "easeOut" }} className="mx-auto max-w-7xl px-4 py-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Link href="/solo-role-draft" className="green-panel green-card-hover group rounded-3xl p-6">
+          <Link href="/solo-role-draft" className="green-panel green-card-hover group rounded-xl p-6">
             <Bot size={28} className="text-pink" />
             <div className="mt-8 text-2xl font-black text-cream">Solo Role Draft</div>
             <p className="mt-2 text-sm text-sage">Draft a 6-role team solo — pick a theme or an anime, choose Fair fight or Chaos, and chase a high score or beat the boss.</p>
             <span className="mt-4 inline-flex items-center gap-1 text-sm font-black text-pink">Start a Role Draft <ArrowRight size={16} className="transition group-hover:translate-x-1" /></span>
           </Link>
-          <Link href="/collection" className="green-panel green-card-hover group rounded-3xl p-6">
+          <Link href="/collection" className="green-panel green-card-hover group rounded-xl p-6">
             <Layers size={28} className="text-pink" />
             <div className="mt-8 text-2xl font-black text-cream">Your Collection</div>
             <p className="mt-2 text-sm text-sage">Every legend in one place — browse the roster by universe, rarity and theme, and track the characters you have collected.</p>

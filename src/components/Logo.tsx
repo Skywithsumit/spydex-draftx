@@ -14,13 +14,13 @@ function SakuraMark({ className }: { className?: string }) {
     <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
       <defs>
         <linearGradient id="logo-tile" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#8B5CF6" />
-          <stop offset="0.55" stopColor="#EC4899" />
-          <stop offset="1" stopColor="#38BDF8" />
+          <stop offset="0" stopColor="#3f5a44" />
+          <stop offset="0.55" stopColor="#f2a0bc" />
+          <stop offset="1" stopColor="#58765a" />
         </linearGradient>
         <linearGradient id="logo-blade" x1="0" y1="1" x2="1" y2="0">
           <stop offset="0" stopColor="#FFFFFF" />
-          <stop offset="1" stopColor="#FBCFE8" />
+          <stop offset="1" stopColor="#f4afc7" />
         </linearGradient>
       </defs>
       <rect x="2" y="2" width="44" height="44" rx="13" fill="url(#logo-tile)" />
@@ -32,12 +32,12 @@ function SakuraMark({ className }: { className?: string }) {
       {/* Sakura blossom, top-right */}
       <g transform="translate(38 8)">
         {[0, 72, 144, 216, 288].map((deg) => (
-          <ellipse key={deg} cx="0" cy="-4.6" rx="2.6" ry="5" fill="#F9A8D4" transform={`rotate(${deg})`} />
+          <ellipse key={deg} cx="0" cy="-4.6" rx="2.6" ry="5" fill="#f2a0bc" transform={`rotate(${deg})`} />
         ))}
         <circle r="1.8" fill="#FDE68A" />
       </g>
       {/* Small falling petal */}
-      <ellipse cx="13" cy="12" rx="2.2" ry="3.4" fill="#FBCFE8" opacity="0.9" transform="rotate(-24 13 12)" />
+      <ellipse cx="13" cy="12" rx="2.2" ry="3.4" fill="#f4afc7" opacity="0.9" transform="rotate(-24 13 12)" />
     </svg>
   );
 }
@@ -46,7 +46,7 @@ export default function Logo({ compact = false }: { compact?: boolean }) {
   const [imgFailed, setImgFailed] = useState(false);
   return (
     <Link href="/" className="group flex items-center gap-2.5 shrink-0" aria-label="SPYDEX DRAFTX — home">
-      <span className="relative block w-10 h-10 drop-shadow-[0_0_14px_rgba(236,72,153,0.55)] transition-transform duration-300 group-hover:rotate-[-6deg] group-hover:scale-105">
+      <span className="relative block w-10 h-10 transition-transform duration-300 group-hover:rotate-[-6deg] group-hover:scale-105">
         {imgFailed ? (
           <SakuraMark className="w-10 h-10" />
         ) : (
@@ -67,7 +67,7 @@ export default function Logo({ compact = false }: { compact?: boolean }) {
         </span>
         {!compact && (
           <span className="mt-1 flex items-center gap-1.5 text-caption font-black tracking-[0.28em] text-pink">
-            <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#EC4899]" />
+            <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#f2a0bc]" />
             DRAFT YOUR LEGENDS
           </span>
         )}

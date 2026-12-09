@@ -98,7 +98,7 @@ export default function ResultsPage() {
       <p className="text-sm text-muted mt-1">Community votes are separate from the simulator winner. No self-voting, one vote per category. Results stay hidden until voting closes.</p>
       {!loading && !userId && <p className="text-sm text-amber-300 mt-3">Log in to vote. <Link href="/login" className="font-bold underline">Log in →</Link></p>}
       {isParticipant && <p className="text-sm text-muted mt-3">You played on Team {myTeam} — you can vote for the other team only.</p>}
-      {err && <p className="text-sm text-red-400 mt-3">{err}</p>}
+      {err && <p className="text-sm text-[#fecaca] mt-3">{err}</p>}
       <div className="space-y-4 mt-4">
         {CATEGORIES.map((cat) => {
           const c = counts(cat.id);
@@ -109,9 +109,9 @@ export default function ResultsPage() {
               {closed ? (
                 <div className="mt-3 space-y-2">
                   <div className="flex justify-between text-sm"><span>Team A — {battle.teamA.name}</span><b>{c.A} vote{c.A === 1 ? "" : "s"}</b></div>
-                  <div className="h-2 rounded bg-white/10 overflow-hidden"><div className="h-full bg-[#8B5CF6]" style={{ width: `${c.total ? (c.A / c.total) * 100 : 0}%` }} /></div>
+                  <div className="h-2 rounded bg-white/10 overflow-hidden"><div className="h-full bg-[#f2a0bc]" style={{ width: `${c.total ? (c.A / c.total) * 100 : 0}%` }} /></div>
                   <div className="flex justify-between text-sm"><span>Team B — {battle.teamB.name}</span><b>{c.B} vote{c.B === 1 ? "" : "s"}</b></div>
-                  <div className="h-2 rounded bg-white/10 overflow-hidden"><div className="h-full bg-[#38BDF8]" style={{ width: `${c.total ? (c.B / c.total) * 100 : 0}%` }} /></div>
+                  <div className="h-2 rounded bg-white/10 overflow-hidden"><div className="h-full bg-[#edf0f3]" style={{ width: `${c.total ? (c.B / c.total) * 100 : 0}%` }} /></div>
                   <p className="text-xs text-muted">{c.total} total votes · Winner: {c.A === c.B ? "Tie" : c.A > c.B ? "Team A" : "Team B"}</p>
                 </div>
               ) : (
@@ -129,7 +129,7 @@ export default function ResultsPage() {
       </div>
       {!closed && isParticipant && <button onClick={doClose} disabled={busy} className="mt-6 glass rounded-lg px-6 py-3 font-bold disabled:opacity-50">Close voting & reveal results</button>}
       {!closed && !isParticipant && <p className="text-sm text-muted mt-6">Results are revealed when a participant closes voting.</p>}
-      {closed && <p className="text-sm text-green-400 mt-4">Voting is closed — results above are final.</p>}
+      {closed && <p className="text-sm text-[#86efac] mt-4">Voting is closed — results above are final.</p>}
     </div>
   );
 }

@@ -73,8 +73,8 @@ type Drop = { x: number; y: number; len: number; speed: number; alpha: number };
 // Soft pastel pink gradients (pale top → deeper base), one per variant —
 // the reference petal's gradient, three close siblings for variety.
 const PETAL_GRADIENTS: Array<[string, string, string]> = [
-  ["#FDE9F2", "#FBCFE8", "#F9A8D4"],
-  ["#FCE7F3", "#F9A8D4", "#F472B6"],
+  ["#FDE9F2", "#f4afc7", "#f2a0bc"],
+  ["#FCE7F3", "#f2a0bc", "#f2a0bc"],
   ["#FFF1F7", "#FBD5E8", "#F8A9CC"],
 ];
 
@@ -249,7 +249,7 @@ export default function SakuraRain({ className = "pointer-events-none fixed inse
       // diagonal streaks — the petals draw on top of them.
       ctx.lineWidth = 1;
       for (const d of drops) {
-        ctx.strokeStyle = `rgba(249, 168, 212, ${d.alpha})`;
+        ctx.strokeStyle = `rgba(242, 168, 188, ${d.alpha})`;
         ctx.beginPath();
         ctx.moveTo(d.x, d.y);
         ctx.lineTo(d.x - 2, d.y + d.len);
@@ -296,7 +296,7 @@ export default function SakuraRain({ className = "pointer-events-none fixed inse
       // Still frame: the 15 petals + rain drawn once, no motion.
       ctx.clearRect(0, 0, w, h);
       for (const d of drops) {
-        ctx.strokeStyle = `rgba(249, 168, 212, ${d.alpha})`;
+        ctx.strokeStyle = `rgba(242, 168, 188, ${d.alpha})`;
         ctx.beginPath();
         ctx.moveTo(d.x, d.y);
         ctx.lineTo(d.x - 2, d.y + d.len);

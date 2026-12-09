@@ -27,22 +27,24 @@ type Tile = {
   roomMode?: boolean; // picked in the mode list on /create
 };
 
+// Icon chips share the ink colour; the PLAY tile's icon is Pale Red
+// (the single chromatic accent, used scarce — no per-tile rainbow).
 const TILES: Tile[] = [
-  { id: "play-online", label: "Play Online", desc: "Make a room. Friends join with a code.", href: "/create", icon: Wifi, accent: "#EC4899", primary: true },
-  { id: "anime-power-draft", label: "Anime Power Draft", desc: "Snake draft — pick it in the mode list.", href: "/create", icon: Swords, accent: "#8B5CF6", roomMode: true },
-  { id: "1v1", label: "1v1 Character Battle", desc: "One legend each — pick it in the mode list.", href: "/create", icon: Zap, accent: "#38BDF8", roomMode: true },
-  { id: "team-vs-team", label: "Team vs Team", desc: "Full squads clash — pick it in the mode list.", href: "/create", icon: Users, accent: "#00E89D", roomMode: true },
-  { id: "20-challenge", label: "$20 Draft Challenge", desc: "$20 budget, 5 picks — pick it in the mode list.", href: "/create", icon: Coins, accent: "#F59E0B", roomMode: true },
-  { id: "auction", label: "Character Auction", desc: "Bid for legends — pick it in the mode list.", href: "/create", icon: Gavel, accent: "#F472B6", roomMode: true },
-  { id: "daily", label: "Daily Draft", desc: "Same 9 cards for everyone. One try a day.", href: "/daily", icon: CalendarDays, accent: "#EC4899" },
-  { id: "solo-role", label: "Solo Role Draft", desc: "Draft a 6-role team solo. Beat the boss.", href: "/solo-role-draft", icon: Bot, accent: "#A78BFA" },
-  { id: "collection", label: "Collection", desc: "Every legend you have unlocked, in one place.", href: "/collection", icon: Layers, accent: "#F9A8D4" },
-  { id: "leaderboard", label: "Leaderboard", desc: "Top drafters, XP and win records.", href: "/leaderboard", icon: Trophy, accent: "#F59E0B" },
-  { id: "characters", label: "Characters", desc: "Browse all 83 legends and their ratings.", href: "/characters", icon: Star, accent: "#FFD166" },
-  { id: "universes", label: "Universes", desc: "Draft from 22 anime universes.", href: "/anime", icon: Globe, accent: "#38BDF8" },
-  { id: "how-to-play", label: "How to Play", desc: "Rules, ratings and the battle simulator.", href: "/how-to-play", icon: BookOpen, accent: "#00E89D" },
-  { id: "settings", label: "Settings", desc: "Themes, petals, sounds and your profile.", href: "/settings", icon: Settings, accent: "#A5A5BC" },
-  { id: "join-room", label: "Join a Room", desc: "Got a party code? Jump straight in.", href: "/join", icon: Smartphone, accent: "#38BDF8" },
+  { id: "play-online", label: "Play Online", desc: "Make a room. Friends join with a code.", href: "/create", icon: Wifi, accent: "#f2a0bc", primary: true },
+  { id: "anime-power-draft", label: "Anime Power Draft", desc: "Snake draft — pick it in the mode list.", href: "/create", icon: Swords, accent: "#f5f0e3", roomMode: true },
+  { id: "1v1", label: "1v1 Character Battle", desc: "One legend each — pick it in the mode list.", href: "/create", icon: Zap, accent: "#f5f0e3", roomMode: true },
+  { id: "team-vs-team", label: "Team vs Team", desc: "Full squads clash — pick it in the mode list.", href: "/create", icon: Users, accent: "#f5f0e3", roomMode: true },
+  { id: "20-challenge", label: "$20 Draft Challenge", desc: "$20 budget, 5 picks — pick it in the mode list.", href: "/create", icon: Coins, accent: "#f5f0e3", roomMode: true },
+  { id: "auction", label: "Character Auction", desc: "Bid for legends — pick it in the mode list.", href: "/create", icon: Gavel, accent: "#f5f0e3", roomMode: true },
+  { id: "daily", label: "Daily Draft", desc: "Same 9 cards for everyone. One try a day.", href: "/daily", icon: CalendarDays, accent: "#f5f0e3" },
+  { id: "solo-role", label: "Solo Role Draft", desc: "Draft a 6-role team solo. Beat the boss.", href: "/solo-role-draft", icon: Bot, accent: "#f5f0e3" },
+  { id: "collection", label: "Collection", desc: "Every legend you have unlocked, in one place.", href: "/collection", icon: Layers, accent: "#f5f0e3" },
+  { id: "leaderboard", label: "Leaderboard", desc: "Top drafters, XP and win records.", href: "/leaderboard", icon: Trophy, accent: "#f5f0e3" },
+  { id: "characters", label: "Characters", desc: "Browse all 83 legends and their ratings.", href: "/characters", icon: Star, accent: "#f5f0e3" },
+  { id: "universes", label: "Universes", desc: "Draft from 22 anime universes.", href: "/anime", icon: Globe, accent: "#f5f0e3" },
+  { id: "how-to-play", label: "How to Play", desc: "Rules, ratings and the battle simulator.", href: "/how-to-play", icon: BookOpen, accent: "#f5f0e3" },
+  { id: "settings", label: "Settings", desc: "Petals, sounds and your profile.", href: "/settings", icon: Settings, accent: "#f5f0e3" },
+  { id: "join-room", label: "Join a Room", desc: "Got a party code? Jump straight in.", href: "/join", icon: Smartphone, accent: "#f5f0e3" },
 ];
 
 const gridContainer: Variants = { hidden: {}, show: { transition: { staggerChildren: 0.045, delayChildren: 0.05 } } };
@@ -64,7 +66,7 @@ function TileInner({ tile, index }: { tile: Tile; index: number }) {
       <span className="relative mt-3 block min-w-0">
         <span className="flex items-center gap-2">
           <span className="truncate text-base font-black leading-tight text-cream">{tile.label}</span>
-          {tile.primary && <span className="shrink-0 rounded-full bg-[#D6336C] px-2 py-0.5 text-caption font-black tracking-wider text-white">PLAY</span>}
+          {tile.primary && <span className="shrink-0 rounded-full bg-[#f2a0bc] px-2 py-0.5 text-caption font-black tracking-wider text-[#2b1d22]">PLAY</span>}
           {tile.roomMode && <span className="shrink-0 rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-caption font-black tracking-wider text-sage">ON CREATE PAGE</span>}
         </span>
         <span className="mt-1 block text-sm leading-snug text-sage">{tile.desc}</span>
@@ -121,9 +123,9 @@ export default function ModeButtons() {
         className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4"
       >
         {TILES.map((tile, i) => {
-          const tileClass = `mode-tile group relative flex h-full min-h-[132px] flex-col overflow-hidden rounded-2xl border p-4 text-left focus-visible:outline-2 focus-visible:outline-[#E040FB] ${
+          const tileClass = `mode-tile group relative flex h-full min-h-[132px] flex-col overflow-hidden rounded-xl border p-4 text-left focus-visible:outline-2 focus-visible:outline-[#e49ab2] ${
             tile.primary
-              ? "border-[#EC4899]/50 bg-gradient-to-br from-[#8B5CF6]/35 via-[#EC4899]/25 to-[#38BDF8]/25 shadow-[0_0_36px_rgba(236,72,153,.28)]"
+              ? "green-panel border-[#f2a0bc]/60"
               : "green-panel"
           }`;
           const inner = <TileInner tile={tile} index={i} />;
@@ -168,11 +170,11 @@ export default function ModeButtons() {
               disabled={guestBusy}
               data-mode-tile="play-as-guest"
               aria-label="Play as Guest — no account needed. Starts a guest session on the homepage."
-              className="mode-tile group relative flex h-full min-h-[132px] w-full flex-col overflow-hidden rounded-2xl border border-[#38BDF8]/30 bg-[#0E2233] p-4 text-left focus-visible:outline-2 focus-visible:outline-[#E040FB] disabled:opacity-60"
+              className="mode-tile group relative flex h-full min-h-[132px] w-full flex-col overflow-hidden rounded-xl border border-[#58765a] bg-[#3c4043] p-4 text-left focus-visible:outline-2 focus-visible:outline-[#e49ab2] disabled:opacity-60"
             >
-              <TileInner tile={{ id: "play-as-guest", label: "Play as Guest", desc: guestBusy ? "Starting your guest session…" : "No account needed — jump straight in.", href: "", icon: UserRound, accent: "#38BDF8" }} index={TILES.length} />
+              <TileInner tile={{ id: "play-as-guest", label: "Play as Guest", desc: guestBusy ? "Starting your guest session…" : "No account needed — jump straight in.", href: "", icon: UserRound, accent: "#f5f0e3" }} index={TILES.length} />
             </button>
-            {guestErr && <p className="mt-2 text-sm text-red-400" role="alert">{guestErr}</p>}
+            {guestErr && <p className="mt-2 text-sm text-[#fecaca]" role="alert">{guestErr}</p>}
           </motion.div>
         )}
       </motion.div>

@@ -1,4 +1,4 @@
-// E2E for the sage-green sakura homepage background + the global sakura
+// E2E for the muted-green sakura homepage background + the global sakura
 // layer — run against the LOCAL-mode production build:
 //   mv .env.local .env.local.keep && npm run build && npm start -- -p 3104   (one shell)
 //   node scripts/e2e-sakura-background.mjs                                     (another)
@@ -6,7 +6,7 @@
 // NOTE (landing removal 2026-12-09): "/" renders FullHome directly for
 // every visitor — there is no landing step and nothing to "enter" first.
 // Verifies, in a real browser:
-//  - fixed sage field #435146 covers the viewport on the homepage
+//  - fixed muted-green field #3f5a44 covers the viewport on the homepage
 //  - exactly two corner branches from the GLOBAL layer (SakuraBranch,
 //    top-right + bottom-left), swaying 4s infinite ease-in-out, ±1.5deg
 //    (sakura-branch-sway, running) per Sumit's 2026-12-09 spec
@@ -21,7 +21,7 @@
 //  - all homepage CTAs still clickable, 0 overflow + 0 console/page errors
 //  - FPS measured honestly with an rAF counter (headless software rendering
 //    under-reports; the number is reported, not claimed as hardware 60fps)
-//  - petals-off hides canvas + branches (sage field stays); reduce-effects
+//  - petals-off hides canvas + branches (muted-green field stays); reduce-effects
 //    renders a still frame (petals drawn once, sway collapsed).
 import { chromium } from "playwright-core";
 import fs from "node:fs";
@@ -91,7 +91,7 @@ async function enterApp(page) {
 
 const browser = await chromium.launch({ executablePath: exe });
 
-// ---------- Part 1: desktop 1440 — sage field, branches, petals, motion ----------
+// ---------- Part 1: desktop 1440 — muted-green field, branches, petals, motion ----------
 {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await ctx.addInitScript(seedDemo);
@@ -115,7 +115,7 @@ const browser = await chromium.launch({ executablePath: exe });
     const r = el.getBoundingClientRect();
     return { bg: cs.backgroundColor, position: cs.position, pointerEvents: cs.pointerEvents, zIndex: cs.zIndex, w: r.width, h: r.height };
   });
-  check("bg: fixed sage field #435146 covers the viewport", bg?.bg === "rgb(67, 81, 70)" && bg?.position === "fixed" && bg?.pointerEvents === "none" && bg?.zIndex === "-10" && bg?.w === 1440 && bg?.h === 900, JSON.stringify(bg));
+  check("bg: fixed muted-green field #3f5a44 covers the viewport", bg?.bg === "rgb(63, 90, 68)" && bg?.position === "fixed" && bg?.pointerEvents === "none" && bg?.zIndex === "-10" && bg?.w === 1440 && bg?.h === 900, JSON.stringify(bg));
   check("bg: exactly one background layer", (await page.locator('[data-testid="sakura-background"]').count()) === 1);
   check("branches: exactly two corner branches", (await page.locator('[data-testid="sakura-branch"]').count()) === 2);
   const branchBoxes = await page.evaluate(() => [...document.querySelectorAll('[data-testid="sakura-branch"]')].map((el) => {
@@ -240,7 +240,7 @@ const browser = await chromium.launch({ executablePath: exe });
     const el = document.querySelector('[data-testid="sakura-background"]');
     return el ? getComputedStyle(el).backgroundColor : null;
   });
-  check("mobile: sage field #435146", bg === "rgb(67, 81, 70)", bg);
+  check("mobile: muted-green field #3f5a44", bg === "rgb(63, 90, 68)", bg);
   check("mobile: two branches + one canvas", (await page.locator('[data-testid="sakura-branch"]').count()) === 2 && (await page.locator("canvas").count()) === 1);
   const petalCount = await page.evaluate(() => document.querySelector('[data-testid="sakura-rain-canvas"]')?.getAttribute("data-petal-count"));
   check("mobile: canvas renders exactly 15 petals (new spec)", petalCount !== null && +petalCount === 15, `count=${petalCount}`);
@@ -281,7 +281,7 @@ const browser = await chromium.launch({ executablePath: exe });
     const el = document.querySelector('[data-testid="sakura-background"]');
     return el ? getComputedStyle(el).backgroundColor : null;
   });
-  check("petals off: sage field still shows", bg === "rgb(67, 81, 70)", bg);
+  check("petals off: muted-green field still shows", bg === "rgb(63, 90, 68)", bg);
   check("petals off: canvas hidden", (await page.locator('[data-testid="sakura-rain-canvas"]').count()) === 0);
   check("petals off: branches hidden", (await page.locator('[data-testid="sakura-branch"]').count()) === 0);
   await ctx.close();

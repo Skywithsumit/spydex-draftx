@@ -9,14 +9,38 @@ starts with it), so the transform only:
   2. rewrites `url('assets/<name>')` to `url(/images/footer/<name>)`
      (the supplied assets live in public/images/footer/).
 
-The supplied footer is used in EXACT mode (footer.html): above 900px the
-reference image renders full-width at its native aspect ratio and the
-HTML content is visually hidden (1px clipped, still available to screen
-readers); at 900px and below the HTML layout replaces the image, stacking
-the panels on mobile. Both variants are intentionally non-interactive —
-no links, buttons, JS or navigation — and this transform changes none of
-that. No rule is dropped and no declaration is altered except the asset
-paths.
+The supplied footer is used in EXACT mode (footer.html): the reference
+image renders at the site container width (max-w-7xl, same as the lobby
+above) at its native aspect ratio at ALL widths — including phone
+(2026-12-09, Sumit: "Phone par bhi landscape image dikhao"; at 390px
+the image is ~358x201, a proper landscape strip). The HTML content is
+visually hidden at all widths (1px clipped, still available to screen
+readers) — the same treatment exact mode used to apply only above 900px.
+The <=900px / <=560px rules only style that hidden HTML layout and are
+harmless. Both variants are intentionally non-interactive — no links,
+buttons, JS or navigation — and this transform changes none of that. No
+rule is dropped and no declaration is altered except the asset paths and
+the two mobile-image rules handled below.
+
+Resize (2026-12-09, Sumit: "footer ko website according resize karo"):
+the supplied footer rendered full-bleed across the whole viewport while
+the lobby above sits in the site's centered max-w-7xl container, so it
+dwarfed the lobby. An appended rule (APPENDED below) constrains the
+`.sdx-footer` wrapper to the SAME container the lobby and the global
+Footer use (Tailwind mx-auto max-w-7xl px-4: max-w-7xl = 80rem, px-4 =
+1rem), so the footer aligns with the content above on desktop, tablet
+and mobile. The exact-mode image scales down proportionally inside it
+(width 100%, height auto — native 1672:941 aspect ratio kept, no crop,
+no distortion) at every width, including phone.
+
+Mobile landscape image (2026-12-09, Sumit: "Phone par bhi landscape
+image dikhao"): the supplied exact mode hides the reference image at
+900px and below and shows the HTML layout instead. APPENDED now carries
+the visually-hidden `.sdf-content` rule UNCONDITIONALLY (it used to live
+only inside `@media(min-width:901px)`, which the transform now drops),
+and the transform strips the `@media(max-width:900px)` rule that set
+`.sdf-reference{display:none}` — so the landscape image renders at all
+widths and the HTML content stays 1px-clipped for screen readers only.
 
 Run: python3 scripts/transform-footer-css.py
 """
@@ -103,7 +127,25 @@ def transform(css: str) -> str:
         if not selector:
             continue
         if selector.startswith("@media"):
+            norm = selector.replace(" ", "")
+            if "min-width:901px" in norm:
+                # Exact mode used to hide the HTML content only above
+                # 900px. Sumit (2026-12-09, "Phone par bhi landscape
+                # image dikhao") wants the reference image visible at
+                # ALL widths — the visually-hidden content rule is
+                # re-added unconditionally in APPENDED instead.
+                continue
             inner = transform(block)
+            if "max-width:900px" in norm:
+                # Drop the rule that hides the reference image on small
+                # screens — the image stays visible on phone too. The
+                # remaining rules only style the (now hidden) HTML
+                # layout, so they are harmless dead code.
+                inner = re.sub(
+                    r"\.sdx-footer \.spydex-footer\.sdf-exact \.sdf-reference\{display:none\}",
+                    "",
+                    inner,
+                )
             if inner.strip():
                 out.append(f"{selector}{{{inner}}}")
             continue
@@ -118,6 +160,68 @@ def transform(css: str) -> str:
     return "\n".join(out)
 
 
+# Resize (2026-12-09): appended after the ported rules — constrains the
+# `.sdx-footer` wrapper to the website's content container (see the module
+# docstring). The exact-mode image and the mobile HTML layout both scale
+# inside it.
+APPENDED = """
+/* --- Site-width resize (2026-12-09, Sumit: "footer ko website
+ * according resize karo") — the footer matches the lobby container
+ * above and the global Footer: Tailwind mx-auto max-w-7xl px-4
+ * (max-w-7xl = 80rem, px-4 = 1rem). The exact-mode image scales down
+ * proportionally inside it (width 100%, height auto — native 1672:941
+ * aspect ratio kept, no crop, no distortion); the mobile HTML layout
+ * sits inside the same container with matching padding. --- */
+.sdx-footer{box-sizing:border-box;max-width:80rem;margin-left:auto;margin-right:auto;padding-left:1rem;padding-right:1rem}
+
+/* --- Landscape image at all widths (2026-12-09, Sumit: "Phone par
+ * bhi landscape image dikhao") — the exact-mode reference image
+ * renders at every width, including phone (390px -> ~358x201, native
+ * 1672:941 kept). The HTML content is visually hidden at ALL widths
+ * (1px clipped, still available to screen readers) — the same
+ * treatment exact mode used to apply only above 900px. --- */
+.sdx-footer .spydex-footer.sdf-exact .sdf-content{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;border:0}
+"""
+
+HEADER = (
+    "/* Battle Room Lobby footer — ported from the supplied vanilla\n"
+    " * source (footer.css, exact mode: footer.html) and scoped under\n"
+    " * `.sdx-footer` so no rule leaks into the global design system.\n"
+    " * Generated by scripts/transform-footer-css.py — do not hand-edit;\n"
+    " * re-run the script after changing the supplied source.\n"
+    " *\n"
+    " * Exact mode: the reference image renders at the site container\n"
+    " * width (max-w-7xl, same as the lobby above) at its native aspect\n"
+    " * ratio at ALL widths — including phone (2026-12-09, Sumit:\n"
+    " * \"Phone par bhi landscape image dikhao\"; at 390px the image is\n"
+    " * ~358x201, a proper landscape strip). The HTML content is\n"
+    " * visually hidden at all widths (1px clipped, still available to\n"
+    " * screen readers); the <=900px / <=560px rules only style that\n"
+    " * hidden HTML layout and are harmless.\n"
+    " *\n"
+    " * Resize (2026-12-09): the footer is constrained to the website's\n"
+    " * max-w-7xl content container (appended rule at the end of this\n"
+    " * file) instead of rendering full-bleed across the viewport.\n"
+    " *\n"
+    " * Asset map (supplied -> public/):\n"
+    " *  footer-reference.png -> /images/footer/footer-reference.png\n"
+    " *  brand.webp / sky.webp / landscape.webp / play-art.webp /\n"
+    " *  learn-art.webp / social-art.webp -> /images/footer/<same>\n"
+    " *  (the supplied footer's own artwork, used exactly as its README\n"
+    " *  directs — unlike the lobby/dashboard sources, this README\n"
+    " *  carries no 'verify rights' warning and calls the reference\n"
+    " *  'the original generated artwork'; the image does contain\n"
+    " *  Naruto-derived symbols — Konoha spiral, Akatsuki cloud cloak —\n"
+    " *  and a baked-in fan-made disclaimer, flagged to Sumit.)\n"
+    " *\n"
+    " * The footer is intentionally non-interactive: no links, buttons,\n"
+    " * JS or navigation. Play, Learn, social icons and email are\n"
+    " * display-only. Only the Play and Learn sections are kept (the\n"
+    " * supplied footer already has no Account section).\n"
+    " */\n"
+)
+
+
 def main():
     css = strip_comments(open(SRC).read())
     scoped = transform(css)
@@ -127,38 +231,17 @@ def main():
     assert "position:fixed" not in scoped.replace(" ", ""), "footer CSS must not use position:fixed"
     assert "position:sticky" not in scoped.replace(" ", ""), "footer CSS must not use position:sticky"
     assert "url(assets/" not in scoped, "asset URLs were not all rewritten"
-    header = (
-        "/* Battle Room Lobby footer — ported from the supplied vanilla\n"
-        " * source (footer.css, exact mode: footer.html) and scoped under\n"
-        " * `.sdx-footer` so no rule leaks into the global design system.\n"
-        " * Generated by scripts/transform-footer-css.py — do not hand-edit;\n"
-        " * re-run the script after changing the supplied source.\n"
-        " *\n"
-        " * Exact mode: above 900px the reference image renders full-width\n"
-        " * at its native aspect ratio and the HTML content is visually\n"
-        " * hidden (1px clipped, still available to screen readers); at\n"
-        " * 900px and below the HTML layout replaces the image, stacking\n"
-        " * the panels on mobile (single column at 560px and below).\n"
-        " *\n"
-        " * Asset map (supplied -> public/):\n"
-        " *  footer-reference.png -> /images/footer/footer-reference.png\n"
-        " *  brand.webp / sky.webp / landscape.webp / play-art.webp /\n"
-        " *  learn-art.webp / social-art.webp -> /images/footer/<same>\n"
-        " *  (the supplied footer's own artwork, used exactly as its README\n"
-        " *  directs — unlike the lobby/dashboard sources, this README\n"
-        " *  carries no 'verify rights' warning and calls the reference\n"
-        " *  'the original generated artwork'; the image does contain\n"
-        " *  Naruto-derived symbols — Konoha spiral, Akatsuki cloud cloak —\n"
-        " *  and a baked-in fan-made disclaimer, flagged to Sumit.)\n"
-        " *\n"
-        " * The footer is intentionally non-interactive: no links, buttons,\n"
-        " * JS or navigation. Play, Learn, social icons and email are\n"
-        " * display-only. Only the Play and Learn sections are kept (the\n"
-        " * supplied footer already has no Account section).\n"
-        " */\n"
-    )
-    open(OUT, "w").write(header + scoped)
-    print(f"wrote {OUT} ({len(scoped)} chars)")
+    out = HEADER + scoped + APPENDED
+    assert "max-width:80rem" in out, "site-width resize rule missing"
+    # Mobile landscape image (2026-12-09): the reference image must
+    # never be display:none, and the HTML content must be visually
+    # hidden at ALL widths (not only above 900px).
+    flat = out.replace(" ", "")
+    assert ".sdf-reference{display:none}" not in flat, "reference image must stay visible at all widths"
+    assert ".sdf-content{position:absolute!important" in flat, "unconditional visually-hidden content rule missing"
+    assert "position:fixed" not in out.replace(" ", ""), "footer CSS must not use position:fixed"
+    open(OUT, "w").write(out)
+    print(f"wrote {OUT} ({len(out)} chars)")
 
 
 if __name__ == "__main__":

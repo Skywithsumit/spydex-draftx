@@ -86,7 +86,7 @@ function ModeTile({ mode }: { mode: ModeCard }) {
       <div className="relative aspect-[4/3] overflow-hidden">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={mode.thumb} alt={mode.thumbAlt} loading="lazy" className="h-full w-full object-cover object-top transition duration-300 group-hover:scale-105" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B1E] via-transparent to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#3f5a44] via-transparent to-transparent" />
         {mode.status === "live" ? (
           <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#22C55E] px-2.5 py-1 text-xs font-extrabold uppercase tracking-wide text-black">
             <Play size={11} fill="currentColor" /> Play now
@@ -108,7 +108,7 @@ function ModeTile({ mode }: { mode: ModeCard }) {
   );
   if (mode.status === "live" && mode.href) {
     return (
-      <Link href={mode.href} className={`${G.panel} group block overflow-hidden transition hover:border-[#A855F7] hover:shadow-[0_0_32px_rgba(168,85,247,0.35)]`} aria-label={`Play ${mode.name}`}>
+      <Link href={mode.href} className={`${G.panel} group block overflow-hidden transition hover:border-[#f2a0bc]`} aria-label={`Play ${mode.name}`}>
         {body}
       </Link>
     );
@@ -152,7 +152,7 @@ export default function GamesHubPage() {
             <div className="relative md:w-72 md:shrink-0">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/images/role-draft-hidden-card.jpg" alt="Hidden Role Draft card — original SPYDEX art" className="h-48 w-full object-cover object-top md:h-full" />
-              <div className="absolute inset-0 bg-gradient-to-r from-transparent to-[#151528]/40" />
+              <div className="absolute inset-0 bg-gradient-to-r from-transparent to-[#3c4043]/40" />
             </div>
             <div className="flex flex-1 flex-col justify-center p-6">
               <h2 className={`${G.headline} text-2xl md:text-3xl`}>Role Draft</h2>

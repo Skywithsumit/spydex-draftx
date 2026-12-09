@@ -45,7 +45,7 @@ export default function ProfilePage() {
 
   if (mode === "supabase" && !sbLoaded) return <p className="text-center py-20 text-muted">Loading profile from Supabase…</p>;
   const user = mode === "supabase"
-    ? sbProfile ? { id: sbProfile.id, username: sbProfile.username, email: "Supabase account", avatarColor: sbProfile.avatar_color || "#8B5CF6", avatarUrl: sbProfile.avatar_url, createdAt: sbProfile.created_at, isAdmin: sbProfile.is_admin, isGuest: Boolean(sbProfile.is_guest) } : null
+    ? sbProfile ? { id: sbProfile.id, username: sbProfile.username, email: "Supabase account", avatarColor: sbProfile.avatar_color || "#f2a0bc", avatarUrl: sbProfile.avatar_url, createdAt: sbProfile.created_at, isAdmin: sbProfile.is_admin, isGuest: Boolean(sbProfile.is_guest) } : null
     : localUser;
   const isOwn = user ? (mode === "supabase" ? authUser?.id === user.id : sessionUser?.id === user.id) : false;
   const battles = mode === "supabase" ? sbBattles : localBattles;
@@ -81,11 +81,11 @@ export default function ProfilePage() {
       {fav.length === 0 ? <p className="text-sm text-muted mt-2">No drafted characters yet.</p> :
         <div className="flex flex-wrap gap-2 mt-3">{fav.map(({ c, n }) => <Link key={c!.id} href={`/character/${c!.id}`} className="glass rounded-full px-4 py-2 text-sm font-bold">{c!.name} · picked {n}×</Link>)}</div>}
       <h2 className="font-black text-xl mt-8">Achievements</h2>
-      <div className="flex flex-wrap gap-2 mt-3">{ACHIEVEMENTS.map((a) => <span key={a.id} className={`rounded-full px-4 py-2 text-sm font-bold ${earned.includes(a.id) ? "bg-[#8B5CF6]/25 text-accent" : "bg-white/5 text-muted opacity-60"}`}>{earned.includes(a.id) ? "✓ " : ""}{a.name}</span>)}</div>
+      <div className="flex flex-wrap gap-2 mt-3">{ACHIEVEMENTS.map((a) => <span key={a.id} className={`rounded-full px-4 py-2 text-sm font-bold ${earned.includes(a.id) ? "bg-[#f2a0bc]/25 text-accent" : "bg-white/5 text-muted opacity-60"}`}>{earned.includes(a.id) ? "✓ " : ""}{a.name}</span>)}</div>
       <h2 className="font-black text-xl mt-8">Recent Battles</h2>
       {myBattles.length === 0 ? <p className="text-sm text-muted mt-2">No battles yet.</p> :
         <div className="space-y-2 mt-3">{myBattles.slice(0, 8).map((b) => { const won = (b.winner === "A" ? b.teamA : b.teamB).playerIds.includes(user.id); return (
-          <Link key={b.id} href={`/results/${b.id}`} className="flex justify-between bg-white/5 rounded-xl px-4 py-3 hover:bg-white/10 text-sm"><span className="font-bold">{b.teamA.name} vs {b.teamB.name}</span><span className={`font-black ${won ? "text-green-400" : "text-red-400"}`}>{won ? "WIN" : "LOSS"} {b.aPoints}–{b.bPoints}</span></Link>); })}</div>}
+          <Link key={b.id} href={`/results/${b.id}`} className="flex justify-between bg-white/5 rounded-xl px-4 py-3 hover:bg-white/10 text-sm"><span className="font-bold">{b.teamA.name} vs {b.teamB.name}</span><span className={`font-black ${won ? "text-[#86efac]" : "text-[#fecaca]"}`}>{won ? "WIN" : "LOSS"} {b.aPoints}–{b.bPoints}</span></Link>); })}</div>}
     </div>
   );
 }

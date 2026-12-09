@@ -49,32 +49,32 @@ function BranchArt({ defId, flip = false }: { defId: string; flip?: boolean }) {
       <ellipse cx="352" cy="84" rx="4.4" ry="2.3" fill="#8FB89A" transform="rotate(-52 352 84)" />
       {/* Blossom cluster A — top-right, near the corner. */}
       <g>
-        <use href={`#${defId}`} color="#FBCFE8" transform="translate(372 46) scale(1.35) rotate(12)" />
-        <use href={`#${defId}`} color="#F9A8D4" transform="translate(398 72) scale(1.15) rotate(-20)" />
+        <use href={`#${defId}`} color="#f4afc7" transform="translate(372 46) scale(1.35) rotate(12)" />
+        <use href={`#${defId}`} color="#f2a0bc" transform="translate(398 72) scale(1.15) rotate(-20)" />
         <use href={`#${defId}`} color="#FFF7FB" transform="translate(348 78) scale(1.05) rotate(40)" />
-        <use href={`#${defId}`} color="#F472B6" transform="translate(386 102) scale(0.95) rotate(8)" />
+        <use href={`#${defId}`} color="#f2a0bc" transform="translate(386 102) scale(0.95) rotate(8)" />
         <use href={`#${defId}`} color="#F5D0FE" transform="translate(330 52) scale(0.85) rotate(-35)" />
-        <use href={`#${defId}`} color="#FBCFE8" transform="translate(410 106) scale(0.9) rotate(55)" />
+        <use href={`#${defId}`} color="#f4afc7" transform="translate(410 106) scale(0.9) rotate(55)" />
         <use href={`#${defId}`} color="#FFF7FB" transform="translate(360 100) scale(0.7) rotate(-60)" />
       </g>
       {/* Blossom cluster B — mid branch. */}
       <g>
-        <use href={`#${defId}`} color="#F9A8D4" transform="translate(292 138) scale(1.15) rotate(18)" />
+        <use href={`#${defId}`} color="#f2a0bc" transform="translate(292 138) scale(1.15) rotate(18)" />
         <use href={`#${defId}`} color="#FFF7FB" transform="translate(318 158) scale(0.95) rotate(-28)" />
-        <use href={`#${defId}`} color="#F472B6" transform="translate(272 162) scale(0.9) rotate(48)" />
-        <use href={`#${defId}`} color="#FBCFE8" transform="translate(306 118) scale(0.8) rotate(-10)" />
+        <use href={`#${defId}`} color="#f2a0bc" transform="translate(272 162) scale(0.9) rotate(48)" />
+        <use href={`#${defId}`} color="#f4afc7" transform="translate(306 118) scale(0.8) rotate(-10)" />
       </g>
       {/* Blossom cluster C — lower-left tip of the main stem. */}
       <g>
-        <use href={`#${defId}`} color="#FBCFE8" transform="translate(168 228) scale(1.1) rotate(22)" />
-        <use href={`#${defId}`} color="#F9A8D4" transform="translate(190 248) scale(0.9) rotate(-32)" />
+        <use href={`#${defId}`} color="#f4afc7" transform="translate(168 228) scale(1.1) rotate(22)" />
+        <use href={`#${defId}`} color="#f2a0bc" transform="translate(190 248) scale(0.9) rotate(-32)" />
         <use href={`#${defId}`} color="#FFF7FB" transform="translate(148 246) scale(0.85) rotate(60)" />
-        <use href={`#${defId}`} color="#F472B6" transform="translate(206 220) scale(0.75) rotate(-5)" />
+        <use href={`#${defId}`} color="#f2a0bc" transform="translate(206 220) scale(0.75) rotate(-5)" />
       </g>
       {/* Loose petals drifting just off the tips. */}
-      <ellipse cx="338" cy="182" rx="4.5" ry="2.4" fill="#F9A8D4" opacity="0.9" transform="rotate(-30 338 182)" />
-      <ellipse cx="258" cy="204" rx="4" ry="2.2" fill="#FBCFE8" opacity="0.85" transform="rotate(24 258 204)" />
-      <ellipse cx="212" cy="262" rx="4" ry="2.2" fill="#F9A8D4" opacity="0.8" transform="rotate(-48 212 262)" />
+      <ellipse cx="338" cy="182" rx="4.5" ry="2.4" fill="#f2a0bc" opacity="0.9" transform="rotate(-30 338 182)" />
+      <ellipse cx="258" cy="204" rx="4" ry="2.2" fill="#f4afc7" opacity="0.85" transform="rotate(24 258 204)" />
+      <ellipse cx="212" cy="262" rx="4" ry="2.2" fill="#f2a0bc" opacity="0.8" transform="rotate(-48 212 262)" />
     </>
   );
   return flip ? <g transform="translate(420 0) scale(-1 1)">{art}</g> : <>{art}</>;

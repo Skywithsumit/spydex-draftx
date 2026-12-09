@@ -16,7 +16,7 @@ import { startAuction, placeBid, closeLot, minBid, balanceOf, winsOf, botNextBid
 import { simulateBattle, type SimFighter } from "@/lib/simulator";
 import { overallRating, teamAverage, teamSynergy, BUDGET_AMOUNT } from "@/lib/rating";
 import { getCharacter, universeName, universeColor, matchesCharacterSearch, UNIVERSES } from "@/lib/data";
-import CharacterCard, { StatBar } from "@/components/CharacterCard";
+import CharacterCard, { StatBar, initialsTextColor } from "@/components/CharacterCard";
 import LevelUpModal from "@/components/LevelUpModal";
 import YouGotModal from "@/components/YouGotModal";
 import SoldStamp from "@/components/SoldStamp";
@@ -40,7 +40,7 @@ function TeamSlots({ ids, size, accent, amounts }: { ids: string[]; size: number
       {slots.map((id, i) => {
         if (!id) {
           return (
-            <div key={`empty-${i}`} className={`rounded-xl border border-dashed ${accent === "purple" ? "border-[#8B5CF6]/40" : "border-[#FF4567]/40"} bg-white/[0.03] aspect-[3/4] flex flex-col items-center justify-center gap-1`}>
+            <div key={`empty-${i}`} className={`rounded-xl border border-dashed ${accent === "purple" ? "border-[#f2a0bc]/40" : "border-[#FF4567]/40"} bg-white/[0.03] aspect-[3/4] flex flex-col items-center justify-center gap-1`}>
               <Sparkles size={14} className="text-muted/60" />
               <span className="text-caption font-bold text-muted/60">SLOT {i + 1}</span>
             </div>
@@ -50,9 +50,9 @@ function TeamSlots({ ids, size, accent, amounts }: { ids: string[]; size: number
         if (!c) return null;
         const amount = amounts?.(id);
         return (
-          <div key={id} className={`slot-pop rounded-xl overflow-hidden border ${accent === "purple" ? "border-[#8B5CF6]/50 shadow-[0_0_16px_rgba(139,92,246,0.25)]" : "border-[#FF4567]/50 shadow-[0_0_16px_rgba(255,69,103,0.25)]"} bg-[#10101E]`}>
+          <div key={id} className={`slot-pop rounded-xl overflow-hidden border ${accent === "purple" ? "border-[#f2a0bc]/50" : "border-[#FF4567]/50"} bg-[#3c4043]`}>
             <div className="relative aspect-square">
-              {c.image ? <Image src={c.image} alt={c.name} fill className="object-cover object-top" sizes="120px" /> : <div className="absolute inset-0 flex items-center justify-center font-black text-lg" style={{ background: `linear-gradient(160deg, ${universeColor(c.universe)}, #1A1A2E)` }}>{c.name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase()}</div>}
+              {c.image ? <Image src={c.image} alt={c.name} fill className="object-cover object-top" sizes="120px" /> : <div className="absolute inset-0 flex items-center justify-center font-black text-lg" style={{ background: `linear-gradient(160deg, ${universeColor(c.universe)}, #3c4043)`, textShadow: "0 1px 6px rgba(0,0,0,.55)" }}>{c.name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase()}</div>}
             </div>
             <div className="px-1.5 py-1.5 text-center">
               <div className="text-xs font-bold leading-tight truncate">{c.name}</div>
@@ -569,7 +569,7 @@ export default function RoomPage() {
   const lotChar = auction?.current ? allCharacters().find((c) => c.id === auction.current) : undefined;
   // Universe aura colour for the current lot: drives the hero vignette, the
   // lot-card glow and the portrait aura (Yuji pink, Goku blue, Naruto orange…).
-  const auraColor = lotChar ? universeColor(lotChar.universe) : "#EC4899";
+  const auraColor = lotChar ? universeColor(lotChar.universe) : "#f2a0bc";
   // Amount paid for a won character, from the closed-lot history.
   const auctionAmountFor = (characterId: string) => auction?.history.find((h) => h.characterId === characterId)?.amount ?? null;
   // Room title: the last word ("Battle" in the default "<name>'s Battle")
@@ -924,8 +924,6 @@ export default function RoomPage() {
     <div className="relative mx-auto max-w-7xl px-4 py-10">
       {/* Ambient pink/purple grading, like the reference: soft glows behind the content. */}
       <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -top-24 right-0 h-96 w-96 rounded-full bg-[#EC4899]/15 blur-[120px]" />
-        <div className="absolute top-1/3 -left-32 h-96 w-96 rounded-full bg-[#8B5CF6]/15 blur-[120px]" />
         <div className="absolute bottom-0 right-1/4 h-80 w-80 rounded-full bg-[#DB2777]/10 blur-[100px]" />
       </div>
       <div className="relative z-10">
@@ -933,18 +931,18 @@ export default function RoomPage() {
           (dashboard banner art while in the lobby) — title on the left, the
           character large on the right, like the reference design. */}
       {room.mode === "auction" && !inLobby ? (
-        <div className="relative rounded-3xl overflow-hidden border border-white/10 bg-[#151522]">
+        <div className="relative rounded-xl overflow-hidden border border-white/10 bg-[#3c4043]">
           {/* Atmospheric sparkles over the hero art. */}
           <div aria-hidden className="pointer-events-none absolute inset-0 z-10">
-            <span className="absolute top-6 right-[30%] w-1.5 h-1.5 rounded-full bg-[#F9A8D4] pulse-glow" />
-            <span className="absolute bottom-8 right-[22%] w-1 h-1 rounded-full bg-[#A78BFA] pulse-glow" />
-            <span className="absolute top-10 right-[38%] w-1 h-1 rounded-full bg-[#38BDF8] pulse-glow" />
+            <span className="absolute top-6 right-[30%] w-1.5 h-1.5 rounded-full bg-[#f2a0bc] pulse-glow" />
+            <span className="absolute bottom-8 right-[22%] w-1 h-1 rounded-full bg-[#f4afc7] pulse-glow" />
+            <span className="absolute top-10 right-[38%] w-1 h-1 rounded-full bg-[#edf0f3] pulse-glow" />
           </div>
           <div className="relative flex items-stretch">
             <div className="flex-1 min-w-0 px-5 sm:px-8 py-7 sm:py-9">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <h1 className="gaming-title text-3xl sm:text-4xl">{roomTitle}</h1>
-                <button onClick={copyLink} className="glass rounded-lg px-4 py-2.5 text-sm font-bold flex items-center gap-2 shrink-0">{copied ? <Check size={16} className="text-green-400" /> : <Copy size={16} />} {copied ? "Copied!" : "Copy invite link"}</button>
+                <button onClick={copyLink} className="glass rounded-lg px-4 py-2.5 text-sm font-bold flex items-center gap-2 shrink-0">{copied ? <Check size={16} className="text-[#86efac]" /> : <Copy size={16} />} {copied ? "Copied!" : "Copy invite link"}</button>
                 <button onClick={openInvite} className="glass rounded-lg px-4 py-2.5 text-sm font-bold flex items-center gap-2 shrink-0"><Share2 size={16} /> Invite Friends</button>
               </div>
               <p className="text-muted text-sm mt-2">Room code <span className="font-mono font-bold text-white tracking-widest">{room.code}</span> · Character Auction · {room.universe === "all" ? "Multiverse" : universeName(room.universe)} · Team size {room.teamSize} · {room.timerSec}s turns</p>
@@ -954,8 +952,8 @@ export default function RoomPage() {
             </div>
             <div className="relative w-44 sm:w-72 shrink-0">
               <Image src={lotChar?.image || "/images/dashboard-heroes.jpg"} alt="" fill priority className="object-cover object-top" sizes="288px" />
-              <div className="absolute inset-0 bg-gradient-to-r from-[#151522] via-[#151522]/20 to-transparent" />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#151522]/50 via-transparent to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-r from-[#3c4043] via-[#3c4043]/20 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#3c4043]/50 via-transparent to-transparent" />
               <div className="absolute inset-0" style={{ boxShadow: `inset 0 0 70px ${auraColor}55` }} />
             </div>
           </div>
@@ -1064,7 +1062,6 @@ export default function RoomPage() {
                        overlay span (an infinite framer animate on the button itself
                        re-runs the entrance scale forever and never settles). */
                     <motion.button key={`invite-seat-${i}`} type="button" onClick={openInvite} onMouseEnter={hoverTick} initial={reduce ? false : { opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.4, delay: i * 0.08 }} whileHover={reduce ? undefined : { y: -2 }} className="empty-card">
-                      {!reduce && <span aria-hidden className="pointer-events-none absolute inset-0 rounded-2xl animate-pulse" style={{ boxShadow: "0 0 22px rgba(139,92,246,0.35)" }} />}
                       <span className="empty-icon"><Plus className="sdx-ic" /></span>
                       <span><strong>Invite a Player</strong><small>Share the room code to join</small></span>
                     </motion.button>
@@ -1080,7 +1077,7 @@ export default function RoomPage() {
                 </div>
                 <div className="universe-art" title={room.universe === "all" ? "Multiverse" : universeName(room.universe)}>
                   {universeChips.map((u) => (
-                    <span key={u.id} title={u.name} aria-label={u.name} className="flex items-center justify-center w-9 h-9 rounded-full text-[11px] font-black text-white ring-1 ring-white/25 shrink-0" style={{ background: u.color }}>{initials(u.name)}</span>
+                    <span key={u.id} title={u.name} aria-label={u.name} className="flex items-center justify-center w-9 h-9 rounded-full text-[11px] font-black ring-1 ring-white/25 shrink-0" style={{ background: u.color, color: initialsTextColor(u.color) }}>{initials(u.name)}</span>
                   ))}
                   {room.universe !== "all" && <span className="text-xs font-bold text-muted ml-1">{universeName(room.universe)}</span>}
                 </div>
@@ -1090,7 +1087,6 @@ export default function RoomPage() {
                      pulse is a decorative overlay span, never the button's
                      own animate — that blocked clicks before. */
                   <motion.button onClick={() => { playCue("start-draft"); void start(); }} disabled={busy} onMouseEnter={hoverTick} whileHover={reduce ? undefined : { y: -2 }} whileTap={{ scale: 0.97 }} className="start-button" title={room.players.length < 2 ? "Need at least 2 players — add an AI opponent or invite a friend." : undefined}>
-                    {!reduce && !busy && <span aria-hidden className="pointer-events-none absolute inset-0 animate-pulse" style={{ boxShadow: "0 0 44px rgba(168,85,247,0.6)", borderRadius: "1.2cqw 0.55cqw 1.2cqw 0.55cqw" }} />}
                     <Play className="sdx-ic" /> <span>{room.mode === "auction" ? "START AUCTION" : "START DRAFT"}</span> <span aria-hidden>»</span>
                   </motion.button>
                 ) : !isMember ? (
@@ -1104,7 +1100,7 @@ export default function RoomPage() {
                   )
                 ) : <p className="text-sm text-muted" style={{ flex: 1.04, textAlign: "center" }}>Waiting for the host to start the {room.mode === "auction" ? "auction" : "draft"}…</p>}
               </div>
-              {error && <p className="text-sm text-red-400 w-full">{error}</p>}
+              {error && <p className="text-sm text-[#fecaca] w-full">{error}</p>}
             </motion.div>
           </motion.div>
           {/* Room settings — read-only, real values (the supplied demo's
@@ -1160,7 +1156,7 @@ export default function RoomPage() {
             {mode === "supabase" && <p className="text-xs text-green-300 mt-1">● Live room — picks and turns sync in realtime via Supabase{onlineUsers.length > 0 ? ` · ${onlineUsers.length} online` : ""}</p>}
             {mode === "local" && <p className="text-xs text-amber-300 mt-1">Local demo room — visible only in this browser.{onlineUsers.length > 0 ? ` · ${onlineUsers.length} online` : ""}</p>}
           </div>
-          <button onClick={copyLink} className="glass rounded-lg px-4 py-2.5 text-sm font-bold flex items-center gap-2">{copied ? <Check size={16} className="text-green-400" /> : <Copy size={16} />} {copied ? "Copied!" : "Copy invite link"}</button>
+          <button onClick={copyLink} className="glass rounded-lg px-4 py-2.5 text-sm font-bold flex items-center gap-2">{copied ? <Check size={16} className="text-[#86efac]" /> : <Copy size={16} />} {copied ? "Copied!" : "Copy invite link"}</button>
           <button onClick={openInvite} className="glass rounded-lg px-4 py-2.5 text-sm font-bold flex items-center gap-2"><Share2 size={16} /> Invite Friends</button>
         </div>
       )}
@@ -1170,7 +1166,7 @@ export default function RoomPage() {
           instead. Same cards as before: real avatar, crown + (Host),
           Online / AI / drafting… states, dashed invite seats. */}
       {!inLobby && (
-      <motion.div variants={lobbyContainer} initial={reduce ? false : "hidden"} animate="show" className="glass rounded-2xl p-5 mt-6" style={{ borderColor: "rgba(139,92,246,0.45)", boxShadow: "0 0 40px rgba(139,92,246,0.15)" }}>
+      <motion.div variants={lobbyContainer} initial={reduce ? false : "hidden"} animate="show" className="glass rounded-2xl p-5 mt-6" style={{ borderColor: "#58765a" }}>
         <div className="flex flex-wrap justify-between gap-3 items-center">
           <h2 className="font-black flex items-center gap-2"><Users size={18} className="text-accent" /> Players ({room.players.length}/{room.playerLimit})</h2>
           {room.status === "lobby" && inLobby && isHost && mode === "local" && <button onClick={() => { playCue("click"); addBot(); }} className="text-sm font-bold bg-white/10 rounded-lg px-3 py-2 flex items-center gap-1.5"><Bot size={16} /> Add AI opponent</button>}
@@ -1182,7 +1178,7 @@ export default function RoomPage() {
               const isHostCard = p.id === room.hostId;
               const isOnline = onlineUsers.some((o) => o.userId === p.id);
               return (
-                <motion.div key={p.id} layout initial={reduce ? false : { opacity: 0, scale: 0.92, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={reduce ? undefined : { opacity: 0, scale: 0.9 }} transition={{ type: "spring", stiffness: 260, damping: 22 }} whileHover={reduce ? undefined : { y: -2 }} className={`relative overflow-hidden rounded-2xl border p-4 flex items-center gap-3 ${isHostCard ? "border-[#8B5CF6]/60 bg-gradient-to-r from-[#8B5CF6]/25 via-[#151522] to-[#151522] shadow-[0_0_28px_rgba(139,92,246,0.3)]" : activeId === p.id ? "border-[#38BDF8]/50 bg-white/5" : "border-white/10 bg-white/5"}`}>
+                <motion.div key={p.id} layout initial={reduce ? false : { opacity: 0, scale: 0.92, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={reduce ? undefined : { opacity: 0, scale: 0.9 }} transition={{ type: "spring", stiffness: 260, damping: 22 }} whileHover={reduce ? undefined : { y: -2 }} className={`relative overflow-hidden rounded-2xl border p-4 flex items-center gap-3 ${isHostCard ? "border-[#f2a0bc]/60 bg-[#446048]" : activeId === p.id ? "border-[#edf0f3]/50 bg-white/5" : "border-white/10 bg-white/5"}`}>
                   {isHostCard && <Crown aria-hidden size={64} className="absolute -right-2 top-1/2 -translate-y-1/2 text-gold opacity-10 pointer-events-none" />}
                   <UserAvatar name={p.name} color={p.id === user?.id ? user.avatarColor : avatarColorFor(p.id)} avatarUrl={p.id === user?.id ? user.avatarUrl ?? null : null} size={56} className="ring-2 ring-white/10" />
                   <div className="min-w-0 flex-1 relative">
@@ -1192,7 +1188,7 @@ export default function RoomPage() {
                       {isHostCard && <span className="text-accent shrink-0">(Host)</span>}
                     </div>
                     <div className="text-sm mt-0.5">
-                      {isOnline ? <span className="text-green-400 font-bold">● Online</span> : !p.isBot ? <span className="text-muted font-bold">○ Offline</span> : null}
+                      {isOnline ? <span className="text-[#86efac] font-bold">● Online</span> : !p.isBot ? <span className="text-muted font-bold">○ Offline</span> : null}
                       {p.isBot && <span className="text-muted font-bold"> · AI</span>}
                       {activeId === p.id && <span className="text-accent font-bold"> · drafting…</span>}
                     </div>
@@ -1205,9 +1201,8 @@ export default function RoomPage() {
             /* Entrance is one-shot; the glow pulse lives on a decorative
                overlay span (an infinite framer animate on the button itself
                re-runs the entrance scale forever and never settles). */
-            <motion.button key={`invite-seat-${i}`} type="button" onClick={openInvite} onMouseEnter={hoverTick} initial={reduce ? false : { opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.4, delay: i * 0.08 }} whileHover={reduce ? undefined : { y: -2 }} className="relative rounded-2xl border-2 border-dashed border-[#8B5CF6]/50 bg-[#8B5CF6]/[0.06] p-4 flex items-center gap-3 text-left hover:border-[#8B5CF6]/80 hover:bg-[#8B5CF6]/[0.12]">
-              {!reduce && <span aria-hidden className="pointer-events-none absolute inset-0 rounded-2xl animate-pulse" style={{ boxShadow: "0 0 22px rgba(139,92,246,0.35)" }} />}
-              <span className="relative flex items-center justify-center w-14 h-14 shrink-0 rounded-full border-2 border-[#C084FC]/70 bg-[#8B5CF6]/15 text-[#E9D5FF]"><Plus size={26} /></span>
+            <motion.button key={`invite-seat-${i}`} type="button" onClick={openInvite} onMouseEnter={hoverTick} initial={reduce ? false : { opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.4, delay: i * 0.08 }} whileHover={reduce ? undefined : { y: -2 }} className="relative rounded-2xl border-2 border-dashed border-[#f2a0bc]/50 bg-[#f2a0bc]/[0.06] p-4 flex items-center gap-3 text-left hover:border-[#f2a0bc]/80 hover:bg-[#f2a0bc]/[0.12]">
+              <span className="relative flex items-center justify-center w-14 h-14 shrink-0 rounded-full border-2 border-[#f4afc7]/70 bg-[#f2a0bc]/15 text-[#edf0f3]"><Plus size={26} /></span>
               <span className="relative min-w-0">
                 <span className="block font-black text-base">Invite a Player</span>
                 <span className="block text-sm text-muted mt-0.5">Share the room code to join</span>
@@ -1217,19 +1212,18 @@ export default function RoomPage() {
         </div>
         {room.status === "lobby" && inLobby && (
           <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-white/10 pt-5">
-            <button onClick={() => void copyLink()} onMouseEnter={hoverTick} className="glass rounded-lg px-4 py-2.5 text-sm font-bold flex items-center gap-2 hover:bg-white/15 transition w-full sm:w-auto justify-center">{copied ? <Check size={16} className="text-green-400" /> : <Copy size={16} />} {copied ? "Copied!" : "Copy Invite Link"}</button>
+            <button onClick={() => void copyLink()} onMouseEnter={hoverTick} className="glass rounded-lg px-4 py-2.5 text-sm font-bold flex items-center gap-2 hover:bg-white/15 transition w-full sm:w-auto justify-center">{copied ? <Check size={16} className="text-[#86efac]" /> : <Copy size={16} />} {copied ? "Copied!" : "Copy Invite Link"}</button>
             <button onClick={openInvite} onMouseEnter={hoverTick} className="glass rounded-lg px-4 py-2.5 text-sm font-bold flex items-center gap-2 hover:bg-white/15 transition w-full sm:w-auto justify-center"><Share2 size={16} /> Invite Friends</button>
             <button onClick={openInvite} onMouseEnter={hoverTick} className="glass rounded-lg px-4 py-2.5 text-sm font-bold flex items-center gap-2 hover:bg-white/15 transition w-full sm:w-auto justify-center"><QrCode size={16} /> Show QR Code</button>
             <div className="flex items-center gap-1.5" title={room.universe === "all" ? "Multiverse" : universeName(room.universe)}>
               {universeChips.map((u) => (
-                <span key={u.id} title={u.name} aria-label={u.name} className="flex items-center justify-center w-9 h-9 rounded-full text-[11px] font-black text-white ring-1 ring-white/25" style={{ background: u.color }}>{initials(u.name)}</span>
+                <span key={u.id} title={u.name} aria-label={u.name} className="flex items-center justify-center w-9 h-9 rounded-full text-[11px] font-black ring-1 ring-white/25" style={{ background: u.color, color: initialsTextColor(u.color) }}>{initials(u.name)}</span>
               ))}
               {room.universe !== "all" && <span className="text-xs font-bold text-muted ml-1">{universeName(room.universe)}</span>}
             </div>
             <div className="flex flex-wrap gap-3 items-center w-full sm:w-auto sm:ms-auto">
               {authLoading ? <p className="text-sm text-muted">Loading…</p> : isHost ? (
-                <motion.button onClick={() => { playCue("start-draft"); void start(); }} disabled={busy} onMouseEnter={hoverTick} whileHover={reduce ? undefined : { y: -2 }} whileTap={{ scale: 0.97 }} className="relative gradient-bg rounded-xl px-6 sm:px-8 py-3.5 font-black flex items-center gap-2 disabled:opacity-50 w-full sm:w-auto justify-center text-base shadow-[0_0_30px_rgba(168,85,247,0.45)]">
-                  {!reduce && !busy && <span aria-hidden className="pointer-events-none absolute inset-0 rounded-xl animate-pulse" style={{ boxShadow: "0 0 44px rgba(168,85,247,0.6)" }} />}
+                <motion.button onClick={() => { playCue("start-draft"); void start(); }} disabled={busy} onMouseEnter={hoverTick} whileHover={reduce ? undefined : { y: -2 }} whileTap={{ scale: 0.97 }} className="relative gradient-bg rounded-xl px-6 sm:px-8 py-3.5 font-black flex items-center gap-2 disabled:opacity-50 w-full sm:w-auto justify-center text-base">
                   <Play size={18} className="relative" /> <span className="relative">{room.mode === "auction" ? "START AUCTION" : "START DRAFT"}</span> <span aria-hidden className="relative">»</span>
                 </motion.button>
               ) : !isMember ? (
@@ -1243,7 +1237,7 @@ export default function RoomPage() {
                 </div>
               ) : <p className="text-sm text-muted">Waiting for the host to start the {room.mode === "auction" ? "auction" : "draft"}…</p>}
             </div>
-            {error && <p className="text-sm text-red-400 w-full">{error}</p>}
+            {error && <p className="text-sm text-[#fecaca] w-full">{error}</p>}
           </div>
         )}
       </motion.div>
@@ -1263,7 +1257,7 @@ export default function RoomPage() {
               {isHost && <button onClick={togglePause} className="bg-white/10 rounded-lg px-3 py-2 text-sm font-bold flex items-center gap-1.5">{draft.paused ? <Play size={15} /> : <Pause size={15} />} {draft.paused ? "Resume" : "Pause"}</button>}
             </div>
           </div>
-          {error && <p className="text-sm text-red-400 mt-3">{error}</p>}
+          {error && <p className="text-sm text-[#fecaca] mt-3">{error}</p>}
           {room.mode === "budget" && draft && user && (
             <>
               <div className="glass rounded-2xl p-5 mt-4">
@@ -1272,7 +1266,7 @@ export default function RoomPage() {
                   <span className="text-3xl font-black text-accent">${BUDGET_AMOUNT}</span>
                 </div>
                 <div className="grid grid-cols-3 gap-3 mt-4">
-                  <div className="bg-white/5 rounded-xl p-3"><div className="text-xl font-black text-green-400">${spentFor(draft, user.id)}</div><div className="text-xs text-muted font-bold mt-1">Spent</div></div>
+                  <div className="bg-white/5 rounded-xl p-3"><div className="text-xl font-black text-[#86efac]">${spentFor(draft, user.id)}</div><div className="text-xs text-muted font-bold mt-1">Spent</div></div>
                   <div className="bg-white/5 rounded-xl p-3"><div className="text-xl font-black">${remainingBudgetFor(draft, user.id)}</div><div className="text-xs text-muted font-bold mt-1">Remaining</div></div>
                   <div className="bg-white/5 rounded-xl p-3"><div className="text-xl font-black">{myPicks.length}/{room.teamSize}</div><div className="text-xs text-muted font-bold mt-1">Picks</div></div>
                 </div>
@@ -1303,7 +1297,7 @@ export default function RoomPage() {
             })}
           </div>
           {pool.length === 0 && <p className="text-muted text-sm mt-4">No characters match that search.</p>}
-          <div className="glass rounded-2xl p-5 mt-6" style={{ borderColor: "rgba(139,92,246,0.45)" }}>
+          <div className="glass rounded-2xl p-5 mt-6" style={{ borderColor: "#58765a" }}>
             <h3 className="font-black flex items-center gap-2"><Users size={16} className="text-accent" /> Your team ({myPicks.length}/{room.teamSize}){room.mode === "budget" && draft && user ? <span className="text-sm text-muted font-bold"> · Spent ${spentFor(draft, user.id)} / ${BUDGET_AMOUNT} · ${remainingBudgetFor(draft, user.id)} left</span> : ""}</h3>
             <TeamSlots ids={myPicks} size={room.teamSize} accent="purple" amounts={room.mode === "budget" ? (id) => allCharacters().find((x) => x.id === id)?.price ?? null : undefined} />
           </div>
@@ -1313,10 +1307,10 @@ export default function RoomPage() {
       {/* Character Auction — live lot */}
       {room.mode === "auction" && auction && auction.status === "running" && lotChar && (
         <div className="mt-6">
-          <div className="relative overflow-hidden rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3 border border-[#C084FC]/60 bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#EC4899] shadow-[0_0_45px_rgba(168,85,247,0.45)]">
+          <div className="relative overflow-hidden rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3 border border-[#f4afc7]/60 bg-[#f2a0bc] text-[#2b1d22]">
             <div>
-              <div className="font-black text-lg flex items-center gap-2"><Gavel size={20} className="text-gold" /> Lot {auction.index + 1}/{auction.pool.length} — {lotChar.name} is up for auction</div>
-              <p className="text-sm text-white/85">Highest bidder wins when the timer ends. A bid in the last 5s extends the lot by 5s. Money leaves the winner&apos;s balance only when the lot closes.</p>
+              <div className="font-black text-lg flex items-center gap-2"><Gavel size={20} className="text-[#2b1d22]" /> Lot {auction.index + 1}/{auction.pool.length} — {lotChar.name} is up for auction</div>
+              <p className="text-sm text-[#2b1d22]/80">Highest bidder wins when the timer ends. A bid in the last 5s extends the lot by 5s. Money leaves the winner&apos;s balance only when the lot closes.</p>
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -1325,23 +1319,23 @@ export default function RoomPage() {
                 aria-label={prefs.sound ? "Mute sound effects" : "Unmute sound effects"}
                 aria-pressed={prefs.sound}
                 title={prefs.sound ? "Sound on — click to mute" : "Sound off — click to unmute"}
-                className="rounded-xl bg-[#09090F]/70 border border-white/25 p-2.5 text-white hover:bg-[#09090F]/90"
+                className="rounded-xl bg-[#2b1d22]/10 border border-[#2b1d22]/25 p-2.5 text-[#2b1d22] hover:bg-[#2b1d22]/20"
               >
                 {prefs.sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
               </button>
-              <div className={`flex items-center gap-2 rounded-xl bg-[#09090F]/70 border px-4 py-2 ${auctionSecondsLeft <= 5 ? "border-[#FF4567]/70 animate-pulse" : "border-white/25"}`}>
-                <Timer size={18} className={auctionSecondsLeft <= 5 ? "text-danger" : "text-blush"} />
+              <div className={`flex items-center gap-2 rounded-xl bg-[#2b1d22]/10 border px-4 py-2 ${auctionSecondsLeft <= 5 ? "border-[#FF4567]/70 animate-pulse" : "border-[#2b1d22]/25"}`}>
+                <Timer size={18} className={auctionSecondsLeft <= 5 ? "text-danger" : "text-[#2b1d22]"} />
                 <motion.span
                   animate={auctionSecondsLeft <= 5 ? { scale: [1, 1.18, 1] } : { scale: 1 }}
                   transition={auctionSecondsLeft <= 5 ? { repeat: Infinity, duration: 0.6 } : { duration: 0.2 }}
-                  className={`font-num font-bold text-3xl inline-block ${auctionSecondsLeft <= 5 ? "text-danger" : "text-blush"}`}
+                  className={`font-num font-bold text-3xl inline-block ${auctionSecondsLeft <= 5 ? "text-danger" : "text-[#2b1d22]"}`}
                 >
                   {Math.floor(auctionSecondsLeft / 60)}:{String(auctionSecondsLeft % 60).padStart(2, "0")}
                 </motion.span>
               </div>
             </div>
             {/* Countdown progress: drains as the lot runs; red pulse under 5s. */}
-            <div aria-hidden className={`absolute bottom-0 left-0 h-1 transition-[width] duration-500 ${auctionSecondsLeft <= 5 ? "bg-[#FF4567] animate-pulse" : "bg-gradient-to-r from-[#EC4899] via-[#E040FB] to-[#38BDF8]"}`} style={{ width: `${Math.max(0, Math.min(100, (auctionSecondsLeft / AUCTION_LOT_SECONDS) * 100))}%` }} />
+            <div aria-hidden className={`absolute bottom-0 left-0 h-1 transition-[width] duration-500 ${auctionSecondsLeft <= 5 ? "bg-[#FF4567] animate-pulse" : "bg-[#2b1d22]"}`} style={{ width: `${Math.max(0, Math.min(100, (auctionSecondsLeft / AUCTION_LOT_SECONDS) * 100))}%` }} />
           </div>
           {/* Lot reveal: the whole lot slides/fades in when a new lot starts
               (keyed on the lot index — a fresh mount per lot). Reduced motion
@@ -1353,46 +1347,46 @@ export default function RoomPage() {
             transition={{ type: "spring", stiffness: 200, damping: 24 }}
             className="grid md:grid-cols-2 gap-4 mt-4"
           >
-            <div className="rounded-2xl overflow-hidden flex" style={{ background: "linear-gradient(#17172A,#17172A) padding-box, linear-gradient(135deg, rgba(139,92,246,.75), rgba(236,72,153,.25) 45%, rgba(56,189,248,.4)) border-box", border: "1px solid transparent", boxShadow: `0 0 55px ${auraColor}4D` }}>
+            <div className="rounded-2xl overflow-hidden flex" style={{ background: "#3c4043", border: "1px solid #58765a" }}>
               <div className="relative w-44 sm:w-60 shrink-0">
                 {lotChar.image ? (
                   <Image src={lotChar.image} alt={lotChar.name} fill className="object-cover object-top" sizes="240px" />
                 ) : (
-                  <div className="absolute inset-0 flex items-center justify-center font-black text-4xl" style={{ background: `linear-gradient(160deg, ${UNIVERSES.find((u) => u.id === lotChar.universe)?.color || "#8B5CF6"}, #1A1A2E)` }}>{lotChar.name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase()}</div>
+                  <div className="absolute inset-0 flex items-center justify-center font-black text-4xl" style={{ background: `linear-gradient(160deg, ${UNIVERSES.find((u) => u.id === lotChar.universe)?.color || "#f2a0bc"}, #3c4043)`, textShadow: "0 1px 6px rgba(0,0,0,.55)" }}>{lotChar.name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase()}</div>
                 )}
-                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-[#17172A]/60" />
+                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-[#3c4043]/60" />
                 <div className="absolute inset-0" style={{ boxShadow: `inset 0 0 70px ${auraColor}66` }} />
               </div>
               <div className="flex-1 min-w-0 p-5 flex flex-col">
                 <div className="text-xs font-bold text-accent uppercase tracking-wide">{universeName(lotChar.universe)}{lotChar.form ? ` · ${lotChar.form}` : ""}</div>
                 <h3 className="text-3xl sm:text-4xl font-black mt-1 leading-tight">{lotChar.name}</h3>
                 <div className="flex flex-wrap gap-2 mt-3">
-                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#8B5CF6]/20 border border-[#8B5CF6]/40 text-lavender px-2.5 py-1 text-sm font-bold"><Star size={13} /> Rating <b className="font-num text-white">{overallRating(lotChar.stats)}</b></span>
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#f2a0bc]/20 border border-[#f2a0bc]/40 text-lavender px-2.5 py-1 text-sm font-bold"><Star size={13} /> Rating <b className="font-num text-white">{overallRating(lotChar.stats)}</b></span>
                   <span className="inline-flex items-center gap-1.5 rounded-lg bg-green-400/15 border border-green-400/30 text-green-300 px-2.5 py-1 text-sm font-bold"><Coins size={13} /> Starting bid <b className="font-num text-white">${AUCTION_STARTING_BID}</b></span>
                 </div>
                 <p className="text-sm text-silver mt-3">{lotChar.description}</p>
                 <div className="space-y-2 mt-4">
                   <StatBar label="Attack" value={lotChar.stats.attack} color="#FF4567" icon={<Sword size={13} />} />
-                  <StatBar label="Speed" value={lotChar.stats.speed} color="#38BDF8" icon={<Zap size={13} />} />
+                  <StatBar label="Speed" value={lotChar.stats.speed} color="#edf0f3" icon={<Zap size={13} />} />
                   <StatBar label="Durability" value={lotChar.stats.durability} color="#00E89D" icon={<Shield size={13} />} />
-                  <StatBar label="Abilities" value={lotChar.stats.abilities} color="#8B5CF6" icon={<Star size={13} />} />
+                  <StatBar label="Abilities" value={lotChar.stats.abilities} color="#f2a0bc" icon={<Star size={13} />} />
                 </div>
-                <div className="flex flex-wrap gap-1.5 mt-4">{lotChar.abilities.slice(0, 3).map((a) => <span key={a} className="inline-flex items-center gap-1 text-xs bg-[#8B5CF6]/20 text-lavender rounded-full px-2.5 py-1">{abilityIcon(a)}{a}</span>)}</div>
+                <div className="flex flex-wrap gap-1.5 mt-4">{lotChar.abilities.slice(0, 3).map((a) => <span key={a} className="inline-flex items-center gap-1 text-xs bg-[#f2a0bc]/20 text-lavender rounded-full px-2.5 py-1">{abilityIcon(a)}{a}</span>)}</div>
               </div>
             </div>
-            <div className="glass rounded-2xl p-5" style={{ background: "linear-gradient(#17172A,#17172A) padding-box, linear-gradient(135deg, rgba(139,92,246,.75), rgba(236,72,153,.25) 45%, rgba(56,189,248,.4)) border-box", border: "1px solid transparent", boxShadow: `0 0 55px ${auraColor}40` }}>
+            <div className="glass rounded-2xl p-5" style={{ background: "#3c4043", border: "1px solid #58765a" }}>
               <div className="flex items-baseline justify-between">
                 <h3 className="font-black tracking-wide flex items-center gap-2"><Coins size={18} className="text-accent" /> YOUR AUCTION BALANCE</h3>
                 <span className="text-4xl font-bold gradient-text-pink"><AnimatedNumber value={myAuctionBalance} prefix="$" /></span>
               </div>
               <div className="grid grid-cols-3 gap-3 mt-4">
                 <div className="bg-white/5 rounded-xl p-3"><div className="text-xl font-black flex items-center gap-1.5"><Crown size={16} className="text-gold shrink-0" /><motion.span key={auction.highBid ? auction.highBid.amount : "none"} initial={{ scale: 1.35 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 300, damping: 15 }}>{auction.highBid ? `$${auction.highBid.amount}` : "—"}</motion.span></div><div className="text-xs text-muted font-bold mt-1">Highest bid{auction.highBid ? ` · ${room.players.find((p) => p.id === auction.highBid!.playerId)?.name || "Player"}` : ""}</div></div>
-                <div className="bg-white/5 rounded-xl p-3"><div className="text-xl font-black flex items-center gap-1.5"><Coins size={16} className="text-green-400 shrink-0" />${auctionMin}</div><div className="text-xs text-muted font-bold mt-1">Minimum bid</div></div>
+                <div className="bg-white/5 rounded-xl p-3"><div className="text-xl font-black flex items-center gap-1.5"><Coins size={16} className="text-[#86efac] shrink-0" />${auctionMin}</div><div className="text-xs text-muted font-bold mt-1">Minimum bid</div></div>
                 <div className="bg-white/5 rounded-xl p-3"><div className="text-xl font-black flex items-center gap-1.5"><Users size={16} className="text-secondary shrink-0" />{myAuctionWins.length}/{AUCTION_TEAM_SIZE}</div><div className="text-xs text-muted font-bold mt-1">Your team</div></div>
               </div>
               <div className="flex gap-2 mt-4">
                 <input type="number" min={auctionMin} max={myAuctionBalance} value={bidAmount} onChange={(e) => setBidAmount(e.target.value)} placeholder={`Min $${auctionMin}`} aria-label="Bid amount" className="flex-1 min-w-0 bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 font-num font-bold text-lg" />
-                <motion.button whileTap={{ scale: 0.94 }} onClick={() => void placeAuctionBid(Number(bidAmount) || auctionMin)} disabled={!canBid} className="gradient-bg rounded-lg px-6 py-2.5 font-black flex items-center gap-2 disabled:opacity-50 transition hover:-translate-y-0.5 hover:shadow-[0_8px_30px_rgba(224,64,251,0.45)]"><Gavel size={16} /> {bidBusy ? "BIDDING…" : "BID"}</motion.button>
+                <motion.button whileTap={{ scale: 0.94 }} onClick={() => void placeAuctionBid(Number(bidAmount) || auctionMin)} disabled={!canBid} className="gradient-bg rounded-lg px-6 py-2.5 font-black flex items-center gap-2 disabled:opacity-50 transition hover:-translate-y-0.5"><Gavel size={16} /> {bidBusy ? "BIDDING…" : "BID"}</motion.button>
               </div>
               <div className="flex flex-wrap gap-2 mt-2">
                 <button onClick={() => { playCue("click"); setBidAmount(String(auctionMin)); }} className="text-xs font-bold bg-white/10 rounded-lg px-3 py-1.5">Min ${auctionMin}</button>
@@ -1429,7 +1423,7 @@ export default function RoomPage() {
             </div>
           </motion.div>
           <div className="grid md:grid-cols-2 gap-4 mt-4">
-            <div className="glass rounded-2xl p-5" style={{ borderColor: "rgba(139,92,246,0.45)" }}>
+            <div className="glass rounded-2xl p-5" style={{ borderColor: "#58765a" }}>
               <h3 className="font-black flex items-center gap-2"><Users size={16} className="text-accent" /> Your team ({myAuctionWins.length}/{AUCTION_TEAM_SIZE}) · ${auctionStartBalance - myAuctionBalance} spent</h3>
               <TeamSlots ids={myAuctionWins} size={AUCTION_TEAM_SIZE} accent="purple" amounts={auctionAmountFor} />
             </div>
@@ -1462,7 +1456,7 @@ export default function RoomPage() {
                   <div className="flex gap-6 mt-3 text-sm"><span>Total power <b className="text-lg">{s.power}</b></span><span>Avg rating <b className="text-lg">{s.avg}</b></span><span>Synergy <b className="text-lg">{s.synergy}/10</b></span><span>Spent <b className="text-lg">${spent} / ${auctionStartBalance}</b></span></div>
                   <div className="space-y-2 mt-4">
                     <StatBar label="Attack" value={Math.round(s.chars.reduce((a, c) => a + c.stats.attack, 0) / Math.max(1, s.chars.length))} color="#FF4567" />
-                    <StatBar label="Speed" value={Math.round(s.chars.reduce((a, c) => a + c.stats.speed, 0) / Math.max(1, s.chars.length))} color="#38BDF8" />
+                    <StatBar label="Speed" value={Math.round(s.chars.reduce((a, c) => a + c.stats.speed, 0) / Math.max(1, s.chars.length))} color="#edf0f3" />
                     <StatBar label="Durability" value={Math.round(s.chars.reduce((a, c) => a + c.stats.durability, 0) / Math.max(1, s.chars.length))} color="#00E89D" />
                     <StatBar label="Abilities" value={Math.round(s.chars.reduce((a, c) => a + c.stats.abilities, 0) / Math.max(1, s.chars.length))} />
                   </div>
@@ -1471,8 +1465,8 @@ export default function RoomPage() {
               );
             })}
           </div>
-          {error && <p className="text-sm text-red-400 mt-4">{error}</p>}
-          {!battleReady && <p className="text-sm text-red-400 mt-4">Both teams need at least one character to battle.</p>}
+          {error && <p className="text-sm text-[#fecaca] mt-4">{error}</p>}
+          {!battleReady && <p className="text-sm text-[#fecaca] mt-4">Both teams need at least one character to battle.</p>}
           <button onClick={runBattle} disabled={busy || !battleReady} className="mt-6 gradient-bg glow rounded-xl px-8 py-3.5 font-black flex items-center gap-2 disabled:opacity-50"><Swords size={18} /> {busy ? "RECORDING BATTLE…" : "RUN BATTLE SIMULATION"}</button>
           <p className="text-xs text-muted mt-3">The simulator uses seeded rounds, speed edges, ability counters and synergy — the higher-rated team does not automatically win.{mode === "supabase" ? " The result is recorded in Supabase (create_battle → record_battle_rounds → complete_battle) and XP is awarded server-side, exactly once." : ""}</p>
         </div>
@@ -1491,7 +1485,7 @@ export default function RoomPage() {
                   <div className="flex gap-6 mt-3 text-sm"><span>Total power <b className="text-lg">{s.power}</b></span><span>Avg rating <b className="text-lg">{s.avg}</b></span><span>Synergy <b className="text-lg">{s.synergy}/10</b></span>{room.mode === "budget" && <span>Cost <b className="text-lg">${s.cost} / ${BUDGET_AMOUNT}</b></span>}</div>
                   <div className="space-y-2 mt-4">
                     <StatBar label="Attack" value={Math.round(s.chars.reduce((a, c) => a + c.stats.attack, 0) / Math.max(1, s.chars.length))} color="#FF4567" />
-                    <StatBar label="Speed" value={Math.round(s.chars.reduce((a, c) => a + c.stats.speed, 0) / Math.max(1, s.chars.length))} color="#38BDF8" />
+                    <StatBar label="Speed" value={Math.round(s.chars.reduce((a, c) => a + c.stats.speed, 0) / Math.max(1, s.chars.length))} color="#edf0f3" />
                     <StatBar label="Durability" value={Math.round(s.chars.reduce((a, c) => a + c.stats.durability, 0) / Math.max(1, s.chars.length))} color="#00E89D" />
                     <StatBar label="Abilities" value={Math.round(s.chars.reduce((a, c) => a + c.stats.abilities, 0) / Math.max(1, s.chars.length))} />
                   </div>
@@ -1500,7 +1494,7 @@ export default function RoomPage() {
               );
             })}
           </div>
-          {error && <p className="text-sm text-red-400 mt-4">{error}</p>}
+          {error && <p className="text-sm text-[#fecaca] mt-4">{error}</p>}
           <button onClick={runBattle} disabled={busy || !battleReady} className="mt-6 gradient-bg glow rounded-xl px-8 py-3.5 font-black flex items-center gap-2 disabled:opacity-50"><Swords size={18} /> {busy ? "RECORDING BATTLE…" : "RUN BATTLE SIMULATION"}</button>
           <p className="text-xs text-muted mt-3">The simulator uses seeded rounds, speed edges, ability counters and synergy — the higher-rated team does not automatically win.{mode === "supabase" ? " The result is recorded in Supabase (create_battle → record_battle_rounds → complete_battle) and XP is awarded server-side, exactly once." : ""}</p>
         </div>
@@ -1516,10 +1510,12 @@ export default function RoomPage() {
     </div>
     </div>
     {/* Supplied anime footer (exact mode) — normal document flow after
-        all page content, full-width outside the max-w-7xl container, so
-        it appears only when the user scrolls to the end. The global
-        Footer is hidden on /room/* (AppChrome), so there is no
-        duplication. Everything above this line is untouched. */}
+        all page content, constrained to the website's max-w-7xl
+        container (same width/centering/padding as the lobby above, so
+        it no longer dwarfs it), so it appears only when the user scrolls
+        to the end. The global Footer is hidden on /room/* (AppChrome),
+        so there is no duplication. Everything above this line is
+        untouched. */}
     <LobbyFooter />
   </>
   );

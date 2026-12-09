@@ -4,7 +4,7 @@
 "use client";
 import { motion } from "framer-motion";
 
-const COLORS = ["#F59E0B", "#EC4899", "#8B5CF6", "#38BDF8", "#00E89D", "#FCD34D"];
+const COLORS = ["#F59E0B", "#f2a0bc", "#f4afc7", "#edf0f3", "#00E89D", "#FCD34D"];
 const COUNT = 42;
 
 export default function BattleConfetti() {

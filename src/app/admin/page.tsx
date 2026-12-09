@@ -89,7 +89,7 @@ export default function AdminPage() {
       const res = await upsertDbUniverse(id, newUniverse.name.trim(), newUniverse.tagline.trim() || "Admin-added universe.");
       if (!res.ok) { setErr(res.error || "Could not save the universe to Supabase."); return; }
     } else {
-      const u = { id, name: newUniverse.name.trim(), color: "#8B5CF6", tagline: newUniverse.tagline.trim() || "Admin-added universe." };
+      const u = { id, name: newUniverse.name.trim(), color: "#f2a0bc", tagline: newUniverse.tagline.trim() || "Admin-added universe." };
       saveCustomUniverses([...customU, u]);
     }
     setNewUniverse({ name: "", tagline: "" }); setMsg(`Added universe ${newUniverse.name.trim()}.`); setErr("");
@@ -141,10 +141,10 @@ export default function AdminPage() {
           </div>
           <input value={form.abilitiesList} onChange={(e) => setForm({ ...form, abilitiesList: e.target.value })} className={field} placeholder="Abilities, comma-separated" />
           <input value={form.desc} onChange={(e) => setForm({ ...form, desc: e.target.value })} className={field} placeholder="Description" />
-          {err && <p className="text-sm text-red-400">{err}</p>}{msg && <p className="text-sm text-green-400">{msg}</p>}
+          {err && <p className="text-sm text-[#fecaca]">{err}</p>}{msg && <p className="text-sm text-[#86efac]">{msg}</p>}
           <button className="w-full gradient-bg rounded-lg py-2.5 font-bold">{editingId ? "SAVE CHANGES" : "ADD CHARACTER"}</button>
           {editingId && <button type="button" onClick={() => { setEditingId(null); setForm({ ...form, name: "", abilitiesList: "", desc: "" }); }} className="w-full glass rounded-lg py-2 text-sm font-bold">Cancel edit</button>}
-          {customList.length > 0 && <div className="text-xs text-muted space-y-1">Characters in the database:{customList.slice(0, 20).map((c) => <div key={c.id} className="flex justify-between bg-white/5 rounded-lg px-3 py-1.5 mt-1"><span>{c.name} ({c.form})</span><span><button type="button" onClick={() => editCharacter(c)} className="text-accent font-bold mr-3">Edit</button><button type="button" onClick={() => deleteCharacter(c.id)} className="text-red-400 font-bold">Delete</button></span></div>)}</div>}
+          {customList.length > 0 && <div className="text-xs text-muted space-y-1">Characters in the database:{customList.slice(0, 20).map((c) => <div key={c.id} className="flex justify-between bg-white/5 rounded-lg px-3 py-1.5 mt-1"><span>{c.name} ({c.form})</span><span><button type="button" onClick={() => editCharacter(c)} className="text-accent font-bold mr-3">Edit</button><button type="button" onClick={() => deleteCharacter(c.id)} className="text-[#fecaca] font-bold">Delete</button></span></div>)}</div>}
         </form>
         <div className="space-y-4">
           <form onSubmit={addUniverse} className="glass rounded-2xl p-6 space-y-3">
@@ -152,8 +152,8 @@ export default function AdminPage() {
             <input value={newUniverse.name} onChange={(e) => setNewUniverse({ ...newUniverse, name: e.target.value })} className={field} placeholder="Universe name" />
             <input value={newUniverse.tagline} onChange={(e) => setNewUniverse({ ...newUniverse, tagline: e.target.value })} className={field} placeholder="Tagline" />
             <button className="w-full gradient-bg rounded-lg py-2.5 font-bold">ADD UNIVERSE</button>
-            {err && <p className="text-sm text-red-400">{err}</p>}
-            {customU.length > 0 && mode === "local" && <div className="text-xs text-muted space-y-1">Custom universes:{customU.map((u) => <div key={u.id} className="flex justify-between bg-white/5 rounded-lg px-3 py-1.5 mt-1"><span>{u.name}</span><button type="button" onClick={() => deleteUniverse(u.id)} className="text-red-400 font-bold">Delete</button></div>)}</div>}
+            {err && <p className="text-sm text-[#fecaca]">{err}</p>}
+            {customU.length > 0 && mode === "local" && <div className="text-xs text-muted space-y-1">Custom universes:{customU.map((u) => <div key={u.id} className="flex justify-between bg-white/5 rounded-lg px-3 py-1.5 mt-1"><span>{u.name}</span><button type="button" onClick={() => deleteUniverse(u.id)} className="text-[#fecaca] font-bold">Delete</button></div>)}</div>}
           </form>
           <div className="glass rounded-2xl p-6">
             <h2 className="font-black">Users</h2>

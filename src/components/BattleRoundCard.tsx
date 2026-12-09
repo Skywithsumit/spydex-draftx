@@ -132,7 +132,7 @@ export default function BattleRoundCard({ round, scores, category, winnerChar, l
         <div className="flex-1">
           <div className="flex justify-between text-xs font-bold text-muted"><span>TEAM B</span><span><AnimatedNumber value={cumulative.b} /></span></div>
           <div className="h-2 rounded-full bg-white/10 overflow-hidden mt-1">
-            <div className="h-full rounded-full bg-[#38BDF8] transition-all duration-500" style={{ width: `${(cumulative.b / total) * 100}%` }} />
+            <div className="h-full rounded-full bg-[#edf0f3] transition-all duration-500" style={{ width: `${(cumulative.b / total) * 100}%` }} />
           </div>
         </div>
       </div>

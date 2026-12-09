@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Sora, Inter, Rajdhani, Cinzel } from "next/font/google";
+import { Big_Shoulders } from "next/font/google";
+import "@fontsource-variable/mona-sans";
 import "./globals.css";
 // Battle Lobby UI (src/app/room/[code]): the supplied vanilla theme,
 // scoped under `.sdx-lobby` — plain CSS may only be imported here.
@@ -13,12 +14,12 @@ import "./room/[code]/spydex-footer.css";
 import AppChrome from "@/components/AppChrome";
 import EffectsProvider from "@/components/EffectsProvider";
 
-// Premium AAA gaming type system: Sora for headings, Inter for body text,
-// Rajdhani for ratings, countdowns and numerical values.
-const sora = Sora({ variable: "--font-sora", subsets: ["latin"], weight: ["600", "700", "800"] });
-const inter = Inter({ variable: "--font-inter", subsets: ["latin"], weight: ["400", "500", "600", "700"] });
-const rajdhani = Rajdhani({ variable: "--font-rajdhani", subsets: ["latin"], weight: ["500", "600", "700"] });
-const cinzel = Cinzel({ variable: "--font-cinzel", subsets: ["latin"], weight: ["600", "700", "800"] });
+// draftparty.me type system (docs/draftparty-me-design-analysis.md,
+// applied 2026-12-09): Big Shoulders Display for display type (variable
+// font — no weights needed), Mona Sans Variable for body (Fontsource,
+// self-hosted — no runtime CDN). The old Sora/Inter/Rajdhani/Cinzel
+// system is retired with the purple theme.
+const bigShoulders = Big_Shoulders({ variable: "--font-big-shoulders", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "SPYDEX DRAFTX — Draft Your Legends. Dominate the Multiverse.",
@@ -29,11 +30,12 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${sora.variable} ${inter.variable} ${rajdhani.variable} ${cinzel.variable} h-full antialiased`}>
+    <html lang="en" className={`${bigShoulders.variable} h-full antialiased`}>
       <head>
-        {/* Apply the stored theme before first paint (no flash of the
-            default grade). EffectsProvider re-applies on every change. */}
-        <script dangerouslySetInnerHTML={{ __html: `(function(){try{var t=localStorage.getItem('sdx-theme');if(t)document.documentElement.setAttribute('data-theme',t);var r=localStorage.getItem('sdx-reduce-effects');if(r==='true'||(r===null&&window.matchMedia('(prefers-reduced-motion: reduce)').matches))document.documentElement.setAttribute('data-reduce-effects','true');}catch(e){}})();` }} />
+        {/* Apply the stored reduce-effects preference before first paint
+            (no motion flash). The old selectable theme is retired — the
+            site has one theme now, so no theme is applied here. */}
+        <script dangerouslySetInnerHTML={{ __html: `(function(){try{var r=localStorage.getItem('sdx-reduce-effects');if(r==='true'||(r===null&&window.matchMedia('(prefers-reduced-motion: reduce)').matches))document.documentElement.setAttribute('data-reduce-effects','true');}catch(e){}})();` }} />
       </head>
       <body className="min-h-full flex flex-col text-text">
         <EffectsProvider>

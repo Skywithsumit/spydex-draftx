@@ -20,10 +20,9 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
   return (
     <>
       {!isRoom && <Navbar />}
-      {/* pt-66px offsets the fixed navbar (64px bar + 2px gradient strip)
-          so page content never hides underneath it. Room pages have no
-          navbar, so they need no offset. */}
-      <main className={`flex-1 ${isRoom ? "" : "pt-[66px]"}`}>{children}</main>
+      {/* pt-14 offsets the fixed 56px navbar so page content never hides
+          underneath it. Room pages have no navbar, so they need no offset. */}
+      <main className={`flex-1 ${isRoom ? "" : "pt-14"}`}>{children}</main>
       {!isRoom && <Footer />}
     </>
   );

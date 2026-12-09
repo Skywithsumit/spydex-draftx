@@ -115,7 +115,7 @@ export default function InviteFriendsModal({ open, onClose, inviteUrl, roomCode,
       onClick={close}
     >
       <div
-        className="w-full max-w-md rounded-2xl border border-[#A855F7]/50 bg-[#151528] p-6 shadow-[0_0_32px_rgba(168,85,247,0.35)]"
+        className="w-full max-w-md rounded-2xl border border-[#f2a0bc]/50 bg-[#3c4043] p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
@@ -130,7 +130,7 @@ export default function InviteFriendsModal({ open, onClose, inviteUrl, roomCode,
         <p className="mt-1 text-sm text-fog">Share the room with your friends!</p>
 
         {/* QR code */}
-        <div className="mx-auto mt-5 w-fit rounded-2xl border border-[#A855F7]/40 bg-white p-3 shadow-[0_0_24px_rgba(168,85,247,0.35)]">
+        <div className="mx-auto mt-5 w-fit rounded-2xl border border-[#f2a0bc]/40 bg-white p-3">
           <QrCodeImage value={inviteUrl} size={200} />
         </div>
 
@@ -141,7 +141,7 @@ export default function InviteFriendsModal({ open, onClose, inviteUrl, roomCode,
         <p className="mt-1 text-center text-xs text-fog">Scan this QR code to join instantly!</p>
 
         {/* Invite link bar */}
-        <div className="mt-5 flex items-center gap-2 rounded-xl border border-[#A855F7]/40 bg-[#0B0B1E] px-3 py-2">
+        <div className="mt-5 flex items-center gap-2 rounded-xl border border-[#f2a0bc]/40 bg-[#3f5a44] px-3 py-2">
           <Link2 size={16} className="shrink-0 text-violet" />
           <input
             value={inviteUrl}

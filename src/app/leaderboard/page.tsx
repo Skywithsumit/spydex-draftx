@@ -54,7 +54,7 @@ export default function LeaderboardPage() {
   useEffect(() => {
     if (mode !== "supabase") return;
     let cancelled = false;
-    (async () => { const ps = await fetchAllProfiles(); if (!cancelled) setSbAvatars(new Map(ps.map((p) => [p.id, { url: p.avatar_url, color: p.avatar_color || "#8B5CF6" }]))); })();
+    (async () => { const ps = await fetchAllProfiles(); if (!cancelled) setSbAvatars(new Map(ps.map((p) => [p.id, { url: p.avatar_url, color: p.avatar_color || "#f2a0bc" }]))); })();
     return () => { cancelled = true; };
   }, [mode]);
   const list: (PlayerStats & { avatarUrl?: string | null; avatarColor?: string })[] = useMemo(() => {
@@ -67,7 +67,7 @@ export default function LeaderboardPage() {
         .filter((r) => !guestIds.has(r.userId))
         .map((r) => {
           const sb = sbAvatars.get(r.userId);
-          return { userId: r.userId, username: r.username, battles: r.battles, wins: r.wins, losses: r.losses, xp: r.xp, avatarUrl: r.avatarUrl ?? sb?.url ?? null, avatarColor: sb?.color ?? "#8B5CF6" };
+          return { userId: r.userId, username: r.username, battles: r.battles, wins: r.wins, losses: r.losses, xp: r.xp, avatarUrl: r.avatarUrl ?? sb?.url ?? null, avatarColor: sb?.color ?? "#f2a0bc" };
         });
     }
     const days = tab === "weekly" ? 7 : tab === "monthly" ? 30 : Infinity;
@@ -89,7 +89,7 @@ export default function LeaderboardPage() {
     return rows.map((r) => {
       const local = localUsers.find((u) => u.id === r.userId);
       const sb = sbAvatars.get(r.userId);
-      return { ...r, avatarUrl: mode === "supabase" ? sb?.url ?? null : local?.avatarUrl ?? null, avatarColor: mode === "supabase" ? sb?.color ?? "#8B5CF6" : local?.avatarColor ?? "#8B5CF6" };
+      return { ...r, avatarUrl: mode === "supabase" ? sb?.url ?? null : local?.avatarUrl ?? null, avatarColor: mode === "supabase" ? sb?.color ?? "#f2a0bc" : local?.avatarColor ?? "#f2a0bc" };
     });
   }, [battles, tab, universe, now, guestIds, mode, sbAvatars, localUsers, sbBoard]);
   const globalFromStats = mode === "supabase" && tab === "global" && universe === "all";
@@ -117,7 +117,7 @@ export default function LeaderboardPage() {
           list.map((p, i) => (
             <Link key={p.userId} href={`/profile/${encodeURIComponent(p.username)}`} className="flex items-center gap-4 p-4 hover:bg-white/5">
               <span className={`font-black w-8 text-center text-lg ${i === 0 ? "text-amber" : i === 1 ? "text-gray-300" : i === 2 ? "text-amber-600" : ""}`}>{i + 1}</span>
-              <UserAvatar name={p.username} color={p.avatarColor || "#8B5CF6"} avatarUrl={p.avatarUrl} size={36} />
+              <UserAvatar name={p.username} color={p.avatarColor || "#f2a0bc"} avatarUrl={p.avatarUrl} size={36} />
               <span className="font-bold flex-1">{p.username}</span>
               <span className="hidden sm:inline rounded-full border border-[#F59E0B]/40 bg-[#F59E0B]/20 px-2 py-0.5 text-xs font-black text-gold">Lv {levelForXp(p.xp).level}</span>
               <span className="text-sm text-muted hidden sm:inline">{p.battles} battle{p.battles === 1 ? "" : "s"} · {p.wins}W · {p.battles ? Math.round((p.wins / p.battles) * 100) : 0}% win</span>

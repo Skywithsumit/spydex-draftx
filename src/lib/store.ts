@@ -48,6 +48,14 @@ export function clientValue<T>(fn: () => T, fallback: T): T { try { return isBro
  * which renders different HTML on the client during hydration.
  * Every store write dispatches "sdx-store", so subscribers re-read. */
 const snapshotCache = new Map<string, unknown>();
+/* Server snapshots must be referentially stable per key: several call
+   sites pass an inline `[]` fallback, a fresh array every render, so an
+   uncached getServerSnapshot returned a new value on every call — React
+   warns ("getServerSnapshot should be cached") and, in the production
+   build, the shifting server snapshot surfaces as hydration error #418
+   on pages that read browser values (notably /room/[code]). The fallback
+   is semantically constant per key, so the first one wins. */
+const serverSnapshotCache = new Map<string, unknown>();
 export function refreshStore() { snapshotCache.clear(); if (isBrowser) window.dispatchEvent(new Event("sdx-store")); }
 export function useBrowserValue<T>(key: string, read: () => T, fallback: T): T {
   const subscribe = useCallback((onStoreChange: () => void) => {
@@ -61,7 +69,10 @@ export function useBrowserValue<T>(key: string, read: () => T, fallback: T): T {
     if (!snapshotCache.has(key)) snapshotCache.set(key, clientValue(read, fallback));
     return snapshotCache.get(key) as T;
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps -- read is keyed by `key`
-  const getServerSnapshot = useCallback((): T => fallback, [fallback]);
+  const getServerSnapshot = useCallback((): T => {
+    if (!serverSnapshotCache.has(key)) serverSnapshotCache.set(key, fallback);
+    return serverSnapshotCache.get(key) as T;
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps -- fallback is constant per key (see serverSnapshotCache)
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }
 

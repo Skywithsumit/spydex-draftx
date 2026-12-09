@@ -93,13 +93,13 @@ export default function CharacterDetailPage() {
       <Link href="/characters" className="inline-flex items-center gap-1.5 text-sm font-bold text-accent glass rounded-full px-4 py-2">← Back to Characters</Link>
 
       {/* Hero — big portrait left, identity + rating right */}
-      <div className="rounded-3xl overflow-hidden border border-[#8B5CF6]/25 mt-4 grid md:grid-cols-[380px_1fr]" style={{ background: "linear-gradient(160deg, #17172A, #0D0D1A)" }}>
+      <div className="rounded-xl overflow-hidden border border-[#f2a0bc]/25 mt-4 grid md:grid-cols-[380px_1fr]" style={{ background: "linear-gradient(160deg, #3c4043, #3f5a44)" }}>
         <div className="relative h-72 md:h-full min-h-72" style={{ background: `radial-gradient(420px 300px at 50% 20%, ${color}55, transparent)` }}>
           {c.image
             ? <Image src={c.image} alt={c.name} fill priority className="object-cover object-top" sizes="380px" />
-            : <div className="absolute inset-0 flex items-center justify-center text-8xl font-black" style={{ background: `linear-gradient(160deg, ${color}, #1A1A2E)` }}>{initials}</div>}
-          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-[#17172A]/40 md:bg-gradient-to-r md:from-transparent md:to-[#17172A]" />
-          <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#0D0D1A] to-transparent md:hidden" />
+            : <div className="absolute inset-0 flex items-center justify-center text-8xl font-black" style={{ background: `linear-gradient(160deg, ${color}, #3c4043)` }}>{initials}</div>}
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-[#3c4043]/40 md:bg-gradient-to-r md:from-transparent md:to-[#3c4043]" />
+          <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#3f5a44] to-transparent md:hidden" />
         </div>
         <div className="p-6 md:p-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -107,10 +107,10 @@ export default function CharacterDetailPage() {
               <p className="text-xs font-black tracking-[0.25em]" style={{ color }}>{universeName(c.universe).toUpperCase()} UNIVERSE</p>
               <h1 className="text-4xl md:text-6xl font-black leading-none mt-2">
                 {firstName}{" "}
-                {lastName && <span className="text-transparent bg-clip-text" style={{ backgroundImage: `linear-gradient(90deg, ${color}, #EC4899)` }}>{lastName}</span>}
+                {lastName && <span className="text-transparent bg-clip-text" style={{ backgroundImage: `linear-gradient(90deg, ${color}, #f2a0bc)` }}>{lastName}</span>}
               </h1>
               <p className="mt-2 font-bold" style={{ color }}>{universeName(c.universe)} · {c.form} Form</p>
-              <span className="inline-flex items-center gap-1.5 mt-3 text-xs font-black tracking-wider bg-[#8B5CF6]/20 text-lavender border border-[#8B5CF6]/40 rounded-full px-3 py-1"><Crown size={13} /> {tier}</span>
+              <span className="inline-flex items-center gap-1.5 mt-3 text-xs font-black tracking-wider bg-[#f2a0bc]/20 text-lavender border border-[#f2a0bc]/40 rounded-full px-3 py-1"><Crown size={13} /> {tier}</span>
               <span className="inline-flex items-center mt-3 ml-2 text-xs font-black bg-green-400/15 text-green-300 border border-green-400/30 rounded-full px-3 py-1" title="Draft price in the $20 Draft Challenge">${c.price} draft price</span>
             </div>
             <div className="text-center shrink-0">
@@ -142,30 +142,30 @@ export default function CharacterDetailPage() {
           <div className="glass rounded-2xl p-5 md:p-6">
             <div className="flex items-center justify-between">
               <h2 className="font-black flex items-center gap-2"><Sparkles size={18} className="text-accent" /> Attribute Breakdown</h2>
-              <span className="text-xs font-bold bg-[#8B5CF6]/20 text-lavender rounded-full px-3 py-1">Total: {rating} / 100</span>
+              <span className="text-xs font-bold bg-[#f2a0bc]/20 text-lavender rounded-full px-3 py-1">Total: {rating} / 100</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-4 mt-5">
               {ratingBreakdown(c.stats).map((b) => { const Icon = ATTR_ICONS[b.label] || Swords; return (
                 <div key={b.label}>
                   <div className="flex items-center gap-2 text-sm"><Icon size={15} style={{ color }} /><span className="font-semibold">{b.label} ({b.weight})</span><span className="ml-auto font-black">{b.value}</span></div>
-                  <div className="h-2.5 rounded-full bg-white/10 mt-1.5 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${b.value}%`, background: `linear-gradient(90deg, ${color}, #EC4899)` }} /></div>
+                  <div className="h-2.5 rounded-full bg-white/10 mt-1.5 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${b.value}%`, background: `linear-gradient(90deg, ${color}, #f2a0bc)` }} /></div>
                   <p className="text-xs text-muted mt-1">Contributes {b.contribution} pts to overall</p>
                 </div>); })}
             </div>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
             <div className="rounded-2xl p-5 border border-green-400/25 bg-green-400/5">
-              <h3 className="font-black text-green-400 flex items-center gap-2"><Check size={17} /> Strengths</h3>
-              <ul className="mt-3 space-y-2 text-sm text-silver">{c.strengths.map((s) => <li key={s} className="flex gap-2"><Check size={15} className="text-green-400 shrink-0 mt-0.5" />{s}</li>)}</ul>
+              <h3 className="font-black text-[#86efac] flex items-center gap-2"><Check size={17} /> Strengths</h3>
+              <ul className="mt-3 space-y-2 text-sm text-silver">{c.strengths.map((s) => <li key={s} className="flex gap-2"><Check size={15} className="text-[#86efac] shrink-0 mt-0.5" />{s}</li>)}</ul>
             </div>
             <div className="rounded-2xl p-5 border border-red-400/25 bg-red-400/5">
-              <h3 className="font-black text-red-400 flex items-center gap-2"><AlertTriangle size={17} /> Weaknesses</h3>
-              <ul className="mt-3 space-y-2 text-sm text-silver">{c.weaknesses.map((s) => <li key={s} className="flex gap-2"><AlertTriangle size={15} className="text-red-400 shrink-0 mt-0.5" />{s}</li>)}</ul>
+              <h3 className="font-black text-[#fecaca] flex items-center gap-2"><AlertTriangle size={17} /> Weaknesses</h3>
+              <ul className="mt-3 space-y-2 text-sm text-silver">{c.weaknesses.map((s) => <li key={s} className="flex gap-2"><AlertTriangle size={15} className="text-[#fecaca] shrink-0 mt-0.5" />{s}</li>)}</ul>
             </div>
           </div>
           <div className="glass rounded-2xl p-5 md:p-6 mt-4">
             <h3 className="font-black flex items-center gap-2"><Zap size={17} className="text-accent" /> Special Abilities</h3>
-            <div className="flex flex-wrap gap-2 mt-3">{c.abilities.map((a) => <span key={a} className="bg-[#8B5CF6]/20 text-lavender border border-[#8B5CF6]/30 rounded-full px-4 py-2 text-sm font-bold">{a}</span>)}</div>
+            <div className="flex flex-wrap gap-2 mt-3">{c.abilities.map((a) => <span key={a} className="bg-[#f2a0bc]/20 text-lavender border border-[#f2a0bc]/30 rounded-full px-4 py-2 text-sm font-bold">{a}</span>)}</div>
             <p className="text-xs text-muted mt-4">Game-balancing estimate, not an official canonical power measurement. Cross-universe battles are fictional simulations.</p>
           </div>
         </div>
@@ -177,7 +177,7 @@ export default function CharacterDetailPage() {
           <p className="text-sm text-muted mt-1">{c.name} fights with {c.abilities.length} signature {c.abilities.length === 1 ? "ability" : "abilities"} (Special Abilities score {c.stats.abilities}/100). Abilities feed the battle simulator&apos;s counter system — a countered ability loses ground in a round.</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-5">
             {c.abilities.map((a, i) => (
-              <div key={a} className="rounded-xl border border-[#8B5CF6]/30 bg-[#8B5CF6]/10 p-4">
+              <div key={a} className="rounded-xl border border-[#f2a0bc]/30 bg-[#f2a0bc]/10 p-4">
                 <div className="flex items-center gap-3"><span className="w-10 h-10 rounded-xl gradient-bg flex items-center justify-center font-black">{i + 1}</span><span className="font-black">{a}</span></div>
                 <p className="text-xs text-muted mt-3">Signature technique of {c.name} ({c.form} form).</p>
               </div>
@@ -199,7 +199,7 @@ export default function CharacterDetailPage() {
               const opp = myTeam === "A" ? b.teamB : b.teamA;
               return (
                 <Link key={b.id} href={`/results/${b.id}`} className="flex items-center gap-3 bg-white/5 rounded-xl px-4 py-3 hover:bg-white/10 text-sm">
-                  <span className={`font-black ${won ? "text-green-400" : "text-red-400"}`}>{won ? "WIN" : "LOSS"}</span>
+                  <span className={`font-black ${won ? "text-[#86efac]" : "text-[#fecaca]"}`}>{won ? "WIN" : "LOSS"}</span>
                   <span className="font-bold">vs {opp.name}</span>
                   <span className="text-muted">{b.aPoints}–{b.bPoints}</span>
                   <span className="ml-auto text-xs text-muted">{new Date(b.createdAt).toLocaleDateString()}</span>
@@ -219,10 +219,10 @@ export default function CharacterDetailPage() {
               <Link key={opp.id} href={`/character/${opp.id}`} className="flex items-center gap-3 bg-white/5 rounded-xl px-4 py-3 hover:bg-white/10">
                 {opp.image
                   ? <Image src={opp.image} alt={opp.name} width={44} height={44} className="w-11 h-11 rounded-xl object-cover object-top" />
-                  : <span className="w-11 h-11 rounded-xl flex items-center justify-center font-black" style={{ background: `linear-gradient(135deg, ${universeColor(opp.universe)}, #8B5CF6)` }}>{opp.name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase()}</span>}
+                  : <span className="w-11 h-11 rounded-xl flex items-center justify-center font-black" style={{ background: `linear-gradient(135deg, ${universeColor(opp.universe)}, #f2a0bc)` }}>{opp.name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase()}</span>}
                 <span className="font-bold text-sm">{opp.name}</span>
                 <span className="text-xs text-muted">Rating {ratingOf(opp)}</span>
-                <span className={`ml-auto text-sm font-black ${iWin ? "text-green-400" : "text-red-400"}`}>{iWin ? `${c.name.split(" ")[0]} wins` : `${opp.name.split(" ")[0]} wins`} {sim.aPoints}–{sim.bPoints}</span>
+                <span className={`ml-auto text-sm font-black ${iWin ? "text-[#86efac]" : "text-[#fecaca]"}`}>{iWin ? `${c.name.split(" ")[0]} wins` : `${opp.name.split(" ")[0]} wins`} {sim.aPoints}–{sim.bPoints}</span>
               </Link>); })}
           </div>
           <p className="text-xs text-muted mt-4">Simulated, not canonical — speed edges, ability counters and seeded variance can flip a matchup the ratings alone would call.</p>
@@ -243,7 +243,7 @@ export default function CharacterDetailPage() {
               <Link key={o.id} href={`/character/${o.id}`} className="shrink-0 w-44 rounded-2xl overflow-hidden border border-white/10 card-hover bg-white/5">
                 {o.image
                   ? <Image src={o.image} alt={o.name} width={176} height={120} className="w-full h-28 object-cover object-top" />
-                  : <div className="w-full h-28 flex items-center justify-center text-3xl font-black" style={{ background: `linear-gradient(160deg, ${universeColor(o.universe)}, #1A1A2E)` }}>{o.name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase()}</div>}
+                  : <div className="w-full h-28 flex items-center justify-center text-3xl font-black" style={{ background: `linear-gradient(160deg, ${universeColor(o.universe)}, #3c4043)` }}>{o.name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase()}</div>}
                 <div className="p-3"><div className="text-sm font-bold truncate">{o.name}</div><div className="text-xs text-muted mt-0.5">{o.form} · Rating {ratingOf(o)}</div></div>
               </Link>
             ))}

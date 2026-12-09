@@ -33,7 +33,7 @@ export function localUserToAuth(u: User): AuthUser {
 
 export function profileToAuth(p: DbProfile, email: string): AuthUser {
   return {
-    id: p.id, username: p.username, email, avatarColor: p.avatar_color || "#8B5CF6",
+    id: p.id, username: p.username, email, avatarColor: p.avatar_color || "#f2a0bc",
     avatarUrl: p.avatar_url || null,
     isAdmin: p.is_admin, createdAt: p.created_at, mode: "supabase", isGuest: false,
   };
@@ -93,7 +93,7 @@ export function useAuth(): { user: AuthUser | null; loading: boolean; mode: Back
       setSbUser(profile ? { ...profileToAuth(profile, u.email || ""), isGuest } : {
         id: u.id,
         username: (u.user_metadata?.username as string) || u.email?.split("@")[0] || "Player",
-        email: u.email || "", avatarColor: (u.user_metadata?.avatar_color as string) || "#8B5CF6",
+        email: u.email || "", avatarColor: (u.user_metadata?.avatar_color as string) || "#f2a0bc",
         avatarUrl: null,
         isAdmin: false, createdAt: u.created_at || new Date().toISOString(), mode: "supabase", isGuest,
       });

@@ -83,7 +83,7 @@ const ACH_ICONS: Record<string, LucideIcon> = {
  * variations by index). */
 function AchievementBadge({ icon, earned, tone, size = 44 }: { icon: string; earned: boolean; tone: number; size?: number }) {
   const Icon = ACH_ICONS[icon] ?? Award;
-  const tones: [string, string][] = [["#8a6a1f", "#e8c477"], ["#6d28d9", "#b04cff"], ["#9d174d", "#f472b6"]];
+  const tones: [string, string][] = [["#8a6a1f", "#e8c477"], ["#58765a", "#f2a0bc"], ["#9d174d", "#f2a0bc"]];
   const [a, b] = tones[tone % tones.length];
   return (
     <div className={`relative shrink-0 ${earned ? "" : "opacity-45 saturate-0"}`} style={earned ? { filter: "drop-shadow(0 0 10px rgba(232,196,119,.35))" } : undefined}>
@@ -268,32 +268,26 @@ export default function DashboardPage() {
   if (!user) return <p className="text-center py-20 text-eclipse-muted">Redirecting to login…</p>;
 
   const statCards = [
-    { label: "Total Battles", value: stats.battles, icon: Swords, tint: "#B04CFF", bg: "rgba(147,51,234,.38)" },
+    { label: "Total Battles", value: stats.battles, icon: Swords, tint: "#f2a0bc", bg: "rgba(242,168,188,.38)" },
     { label: "Wins", value: stats.wins, icon: Trophy, tint: "#E8C477", bg: "rgba(232,196,119,.32)" },
     { label: "Losses", value: stats.losses, icon: X, tint: "#FB7185", bg: "rgba(251,113,133,.30)" },
-    { label: "Win %", value: winPct, suffix: "%", icon: BarChart3, tint: "#60A5FA", bg: "rgba(96,165,250,.32)" },
-    { label: "Experience (XP)", value: stats.xp, icon: Star, tint: "#F472B6", bg: "rgba(176,76,255,.34)" },
+    { label: "Win %", value: winPct, suffix: "%", icon: BarChart3, tint: "#edf0f3", bg: "rgba(237,240,243,.32)" },
+    { label: "Experience (XP)", value: stats.xp, icon: Star, tint: "#f2a0bc", bg: "rgba(242,168,188,.34)" },
   ] as const;
 
   return (
     <div className="sdx-dash relative overflow-x-clip">
-      {/* Eclipse field glows (translucent — the falling petals from
-          SakuraRain stay visible through them). */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[520px] overflow-hidden">
-        <div className="eclipse-drift absolute -top-44 left-1/2 h-[420px] w-[860px] -translate-x-1/2 rounded-full bg-[#9333EA]/25 blur-[120px]" />
-        <div className="absolute right-[6%] top-28 h-56 w-56 rounded-full bg-[#F472B6]/15 blur-[100px]" />
-      </div>
 
       <div className="dashboard relative">
         {/* ---------- Cinematic welcome hero ---------- */}
         <section className="panel welcome" aria-label="Welcome">
           <div className="hero-art" aria-hidden="true">
             <Image src="/images/eclipse-hero.jpg" alt="" fill priority className="object-cover object-[78%_center]" />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#080612]/95 via-[#080612]/72 to-[#080612]/10" />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#080612]/85 via-transparent to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#3f5a44]/95 via-[#3f5a44]/72 to-[#3f5a44]/10" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#3f5a44]/85 via-transparent to-transparent" />
           </div>
           <div className="welcome-content">
-            <UserAvatar name={user.username} color={user.avatarColor} avatarUrl={user.avatarUrl} size={72} rounded="rounded-2xl" className="ring-2 ring-white/25 shadow-[0_0_24px_rgba(176,76,255,0.5)]" />
+            <UserAvatar name={user.username} color={user.avatarColor} avatarUrl={user.avatarUrl} size={72} rounded="rounded-2xl" className="ring-2 ring-white/25" />
             <div className="min-w-0">
               <h1>Welcome back, <span>{user.username}</span></h1>
               <p>Member since {new Date(user.createdAt).toLocaleDateString()}{mode === "supabase" ? " · Supabase account" : ""}</p>
@@ -350,7 +344,7 @@ export default function DashboardPage() {
           <article className="panel event flex flex-col" aria-label="Seasonal event">
             <div className="event-art" aria-hidden="true">
               <Image src="/images/eclipse-event.jpg" alt="" fill className="object-cover object-center opacity-60" />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#080612]/95 via-[#080612]/55 to-[#080612]/25" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#3f5a44]/95 via-[#3f5a44]/55 to-[#3f5a44]/25" />
             </div>
             <div className="panel-top">
               <span className="event-label"><i aria-hidden="true"><Flower2 size={13} /></i> SEASONAL EVENT</span>
@@ -376,8 +370,8 @@ export default function DashboardPage() {
               <p className="text-xs font-black tracking-widest text-eclipse-muted">TODAY&apos;S DECK — {universeName(daily.universe.id).toUpperCase()}</p>
               <div className="flex gap-2 mt-2">
                 {daily.deck.slice(0, 3).map(({ character: c }) => (
-                  <Link key={c.id} href={`/character/${c.id}`} className="flex items-center gap-2 rounded-xl bg-black/45 border border-white/10 pl-1 pr-3 py-1 hover:border-[#B04CFF]/60 transition" title={c.name}>
-                    <Avatar name={c.name} color="#8B5CF6" size={32} image={c.image} />
+                  <Link key={c.id} href={`/character/${c.id}`} className="flex items-center gap-2 rounded-xl bg-black/45 border border-white/10 pl-1 pr-3 py-1 hover:border-[#f2a0bc]/60 transition" title={c.name}>
+                    <Avatar name={c.name} color="#f2a0bc" size={32} image={c.image} />
                     <span className="text-xs font-bold leading-tight">{c.name}</span>
                   </Link>
                 ))}
@@ -434,11 +428,11 @@ export default function DashboardPage() {
                   const held = rank ? i <= rank.index : false;
                   const current = rank ? i === rank.index : false;
                   return (
-                    <div key={r.id} className={`flex items-center gap-2 text-sm rounded-lg px-2 py-1.5 ${current ? "bg-[#9333EA]/20" : ""}`}>
+                    <div key={r.id} className={`flex items-center gap-2 text-sm rounded-lg px-2 py-1.5 ${current ? "bg-[#f2a0bc]/20" : ""}`}>
                       <RankEmblem rank={r} active={current} earned={held} size={28} />
                       <span className="font-bold">{r.name}</span>
                       <span className="text-eclipse-muted text-xs">{r.minXp.toLocaleString()}+ XP</span>
-                      <span className={`ml-auto text-xs font-black ${current ? "text-gold-soft" : held ? "text-green-400" : "text-eclipse-muted"}`}>{current ? "CURRENT" : held ? "EARNED" : "LOCKED"}</span>
+                      <span className={`ml-auto text-xs font-black ${current ? "text-gold-soft" : held ? "text-[#86efac]" : "text-eclipse-muted"}`}>{current ? "CURRENT" : held ? "EARNED" : "LOCKED"}</span>
                     </div>
                   );
                 })}
@@ -478,10 +472,10 @@ export default function DashboardPage() {
                       {featuredChar.image ? (
                         <Image src={featuredChar.image} alt={featuredChar.name} fill className="object-cover object-top" />
                       ) : (
-                        <div className="absolute inset-0 flex items-center justify-center text-5xl font-black" style={{ background: "linear-gradient(135deg, #9333EA, #F472B6)" }}>{initials(featuredChar.name)}</div>
+                        <div className="absolute inset-0 flex items-center justify-center text-5xl font-black" style={{ background: "#f2a0bc", color: "#2b1d22" }}>{initials(featuredChar.name)}</div>
                       )}
-                      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-[#1B1530] via-transparent to-transparent md:bg-gradient-to-r md:from-[#1B1530] md:via-[#1B1530]/20 md:to-transparent" />
-                      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#1B1530]/70 via-transparent to-transparent" />
+                      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-[#3c4043] via-transparent to-transparent md:bg-gradient-to-r md:from-[#3c4043] md:via-[#3c4043]/20 md:to-transparent" />
+                      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#3c4043]/70 via-transparent to-transparent" />
                     </div>
                   </div>
                 )}
@@ -511,11 +505,11 @@ export default function DashboardPage() {
               : myBattles.length === 0 ? (
                 <div className="empty-battles">
                   <svg aria-hidden="true" width="120" height="72" viewBox="0 0 120 72" fill="none">
-                    <path d="M8 62 L22 30 L36 62 Z" stroke="#B04CFF" strokeWidth="1.5" opacity=".5" />
-                    <path d="M84 62 L98 26 L112 62 Z" stroke="#B04CFF" strokeWidth="1.5" opacity=".5" />
-                    <rect x="42" y="18" width="16" height="24" rx="3" transform="rotate(-10 50 30)" fill="#1B1530" stroke="#F472B6" strokeWidth="1.5" />
-                    <rect x="62" y="18" width="16" height="24" rx="3" transform="rotate(10 70 30)" fill="#1B1530" stroke="#B04CFF" strokeWidth="1.5" />
-                    <circle cx="50" cy="30" r="3" fill="#F472B6" /><circle cx="70" cy="30" r="3" fill="#B04CFF" />
+                    <path d="M8 62 L22 30 L36 62 Z" stroke="#f2a0bc" strokeWidth="1.5" opacity=".5" />
+                    <path d="M84 62 L98 26 L112 62 Z" stroke="#f2a0bc" strokeWidth="1.5" opacity=".5" />
+                    <rect x="42" y="18" width="16" height="24" rx="3" transform="rotate(-10 50 30)" fill="#3c4043" stroke="#f2a0bc" strokeWidth="1.5" />
+                    <rect x="62" y="18" width="16" height="24" rx="3" transform="rotate(10 70 30)" fill="#3c4043" stroke="#f2a0bc" strokeWidth="1.5" />
+                    <circle cx="50" cy="30" r="3" fill="#f2a0bc" /><circle cx="70" cy="30" r="3" fill="#f2a0bc" />
                   </svg>
                   <strong>No battles yet.</strong>
                   <p>Start your first battle and build your record!</p>
@@ -529,7 +523,7 @@ export default function DashboardPage() {
                   return (
                     <Link key={b.id} href={`/results/${b.id}`} className="history-entry">
                       <span className="flex items-center gap-2 min-w-0">
-                        {opp && <Avatar name={opp.name} color="#8B5CF6" size={30} image={opp.image} />}
+                        {opp && <Avatar name={opp.name} color="#f2a0bc" size={30} image={opp.image} />}
                         <span className="min-w-0">
                           <span className="block text-sm font-bold truncate">vs {b.teamA.playerIds.includes(user.id) ? b.teamB.name : b.teamA.name}</span>
                           <span className="block text-xs opacity-80">{b.mode} · {new Date(b.createdAt).toLocaleDateString()}</span>

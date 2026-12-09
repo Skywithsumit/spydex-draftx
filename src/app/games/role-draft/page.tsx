@@ -651,9 +651,9 @@ function RoleDraftRoomInner() {
       `}</style>
       {/* Energy-swirl backdrop: layered violet/blue glows, pointer-transparent. */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -top-40 left-1/4 h-[480px] w-[480px] rounded-full opacity-25 blur-3xl" style={{ background: "radial-gradient(circle, #7C3AED 0%, transparent 65%)" }} />
-        <div className="absolute bottom-0 right-0 h-[420px] w-[420px] rounded-full opacity-20 blur-3xl" style={{ background: "radial-gradient(circle, #38BDF8 0%, transparent 65%)" }} />
-        <div className="absolute left-0 top-1/3 h-[360px] w-[360px] rounded-full opacity-15 blur-3xl" style={{ background: "radial-gradient(circle, #EC4899 0%, transparent 65%)" }} />
+        <div className="absolute -top-40 left-1/4 h-[480px] w-[480px] rounded-full opacity-25 blur-3xl" style={{ background: "radial-gradient(circle, #f2a0bc 0%, transparent 65%)" }} />
+        <div className="absolute bottom-0 right-0 h-[420px] w-[420px] rounded-full opacity-20 blur-3xl" style={{ background: "radial-gradient(circle, #edf0f3 0%, transparent 65%)" }} />
+        <div className="absolute left-0 top-1/3 h-[360px] w-[360px] rounded-full opacity-15 blur-3xl" style={{ background: "radial-gradient(circle, #f2a0bc 0%, transparent 65%)" }} />
       </div>
 
       <div className="relative mx-auto max-w-6xl px-4 py-6 md:py-8">
@@ -673,7 +673,7 @@ function RoleDraftRoomInner() {
               <p className={`${G.subhead} mt-2`}>Multiplayer Role Draft — blind character cards, one per player per round. Draft a team, beat the Boss, out-score your friends.</p>
             </div>
             {mode === "supabase" && (
-              <p className="rd-fade-up mt-4 rounded-xl border border-[#A855F7]/40 bg-[#A855F7]/10 px-4 py-3 text-sm font-bold text-lilac">
+              <p className="rd-fade-up mt-4 rounded-xl border border-[#f2a0bc]/40 bg-[#f2a0bc]/10 px-4 py-3 text-sm font-bold text-lilac">
                 Live rooms: create a room and friends join from their own device with the room code or QR — no more pass-and-play on one screen.
               </p>
             )}
@@ -697,7 +697,7 @@ function RoleDraftRoomInner() {
                   <label className="mt-4 block text-xs font-bold text-fog" htmlFor="host-name">Your name (Host)</label>
                   <input id="host-name" value={hostName} onChange={(e) => { setHostName(e.target.value); setNames((prev) => { const n = [...prev]; n[0] = e.target.value; return n; }); }} placeholder="Your name" className={`${G.input} mt-1`} />
                   <label className="mt-4 block text-xs font-bold text-fog" htmlFor="player-count">Number of players</label>
-                  <select id="player-count" aria-label="Number of players" value={playerCount} onChange={(e) => { const n = Number(e.target.value); setPlayerCount(n); setNames((prev) => Array.from({ length: 8 }, (_, i) => prev[i] ?? "")); }} className="mt-1 w-full rounded-xl border border-[#A855F7]/40 bg-[#1A1A35] px-3 py-2.5 text-sm font-bold text-white outline-none focus:border-[#A855F7]">
+                  <select id="player-count" aria-label="Number of players" value={playerCount} onChange={(e) => { const n = Number(e.target.value); setPlayerCount(n); setNames((prev) => Array.from({ length: 8 }, (_, i) => prev[i] ?? "")); }} className="mt-1 w-full rounded-xl border border-[#f2a0bc]/40 bg-[#446048] px-3 py-2.5 text-sm font-bold text-white outline-none focus:border-[#f2a0bc]">
                     {Array.from({ length: ROOM_ROLE_DRAFT_MAX_PLAYERS - ROOM_ROLE_DRAFT_MIN_PLAYERS + 1 }, (_, i) => i + ROOM_ROLE_DRAFT_MIN_PLAYERS).map((n) => (
                       <option key={n} value={n}>{n} players</option>
                     ))}
@@ -743,7 +743,7 @@ function RoleDraftRoomInner() {
                   <div className="mt-6 grid gap-3 sm:grid-cols-2">
                     <div>
                       <label className="block text-xs font-bold text-fog" htmlFor="role-count">Roles to draft (Rounds)</label>
-                      <select id="role-count" aria-label="Roles to draft" value={roleCount} onChange={(e) => setRoleCount(Number(e.target.value))} className="mt-1 w-full rounded-xl border border-[#A855F7]/40 bg-[#1A1A35] px-3 py-2.5 text-sm font-bold text-white outline-none focus:border-[#A855F7]">
+                      <select id="role-count" aria-label="Roles to draft" value={roleCount} onChange={(e) => setRoleCount(Number(e.target.value))} className="mt-1 w-full rounded-xl border border-[#f2a0bc]/40 bg-[#446048] px-3 py-2.5 text-sm font-bold text-white outline-none focus:border-[#f2a0bc]">
                         {[3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{n} roles</option>)}
                       </select>
                     </div>
@@ -751,7 +751,7 @@ function RoleDraftRoomInner() {
                       <span className="block text-xs font-bold text-fog">Speed</span>
                       <div className="mt-1 grid grid-cols-4 gap-1.5">
                         {SPEED_OPTIONS.map((s) => (
-                          <button key={s.id} type="button" onClick={() => setSpeed(s.id)} aria-pressed={speed === s.id} title={`${s.label} — ${s.seconds}s per turn`} className={`rounded-lg border px-1 py-2 text-xs font-black transition hover:-translate-y-0.5 active:scale-[0.98] ${speed === s.id ? "border-[#A855F7] bg-[#A855F7]/20 text-white" : "border-white/15 bg-white/5 text-fog hover:text-white"}`}>{s.label}<span className="block text-caption font-bold opacity-70">{s.seconds}s</span></button>
+                          <button key={s.id} type="button" onClick={() => setSpeed(s.id)} aria-pressed={speed === s.id} title={`${s.label} — ${s.seconds}s per turn`} className={`rounded-lg border px-1 py-2 text-xs font-black transition hover:-translate-y-0.5 active:scale-[0.98] ${speed === s.id ? "border-[#f2a0bc] bg-[#f2a0bc]/20 text-white" : "border-white/15 bg-white/5 text-fog hover:text-white"}`}>{s.label}<span className="block text-caption font-bold opacity-70">{s.seconds}s</span></button>
                         ))}
                       </div>
                     </div>
@@ -870,11 +870,11 @@ function RoleDraftRoomInner() {
               </div>
 
               {/* Right-side lobby art (reference Panel 2): original swordsman + "Are you ready?" */}
-              <aside className="rd-fade-up relative hidden overflow-hidden rounded-2xl border border-[#A855F7]/35 shadow-[0_0_24px_rgba(168,85,247,0.2)] lg:block" aria-label="Lobby artwork">
+              <aside className="rd-fade-up relative hidden overflow-hidden rounded-2xl border border-[#f2a0bc]/35 lg:block" aria-label="Lobby artwork">
                 <div className="rd-float relative h-full min-h-[420px] w-full">
                   <Image src="/images/role-draft-lobby-art.jpg" alt="Original anime swordsman wreathed in purple energy" fill className="object-cover object-top" sizes="300px" priority={false} />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B1E]/85 via-transparent to-transparent" />
-                  <p className="absolute bottom-5 left-0 right-0 -rotate-3 text-center text-3xl font-black italic text-white drop-shadow-[0_2px_12px_rgba(168,85,247,0.9)]" style={{ fontFamily: "'Segoe Script', 'Brush Script MT', cursive" }}>Are you<br />ready?</p>
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#3f5a44]/85 via-transparent to-transparent" />
+                  <p className="absolute bottom-5 left-0 right-0 -rotate-3 text-center text-3xl font-black italic text-white drop-shadow-[0_2px_12px_rgba(242,168,188,0.9)]" style={{ fontFamily: "'Segoe Script', 'Brush Script MT', cursive" }}>Are you<br />ready?</p>
                 </div>
               </aside>
             </div>
@@ -944,7 +944,7 @@ function RoleDraftRoomInner() {
               {game.players.map((p) => {
                 const sc = scoreRoomPlayer(game, p.id);
                 return (
-                  <span key={p.id} className={`rd-fade-up rounded-full border px-3 py-1.5 text-xs font-bold transition ${p.id === activeId ? "border-[#A855F7] bg-[#A855F7]/20 text-white shadow-[0_0_16px_rgba(168,85,247,0.4)]" : "border-white/15 bg-white/5 text-fog"}`}>
+                  <span key={p.id} className={`rd-fade-up rounded-full border px-3 py-1.5 text-xs font-bold transition ${p.id === activeId ? "border-[#f2a0bc] bg-[#f2a0bc]/20 text-white" : "border-white/15 bg-white/5 text-fog"}`}>
                     {p.name} · {sc.picks.length}/{game.config.roleCount} · {sc.teamScore.toFixed(1)}
                   </span>
                 );
@@ -972,7 +972,7 @@ function RoleDraftRoomInner() {
                           onClick={() => pickRole(i)}
                           disabled={pickDisabled}
                           aria-label={`Assign to ${role.name}`}
-                          className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition hover:-translate-y-0.5 active:scale-[0.98] ${filled ? "cursor-not-allowed border-white/10 bg-white/5 opacity-70" : "border-[#A855F7]/40 bg-[#1A1A35] hover:border-[#A855F7] hover:shadow-[0_0_16px_rgba(168,85,247,0.35)]"}`}
+                          className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition hover:-translate-y-0.5 active:scale-[0.98] ${filled ? "cursor-not-allowed border-white/10 bg-white/5 opacity-70" : "border-[#f2a0bc]/40 bg-[#446048] hover:border-[#f2a0bc]"}`}
                         >
                           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg" style={{ background: `${role.color}26`, color: role.color }}><Icon size={16} /></span>
                           <span className="min-w-0 flex-1">
@@ -990,14 +990,14 @@ function RoleDraftRoomInner() {
               </section>
 
               {/* Centre: blind card (reference Panel 3) */}
-              <section className="relative flex flex-col items-center justify-center rounded-2xl border border-[#A855F7]/35 bg-[#151528]/60 p-6 text-center">
-                <div aria-hidden="true" className="rd-spin-slow pointer-events-none absolute left-1/2 top-1/2 -z-0 h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-30 blur-2xl" style={{ background: "conic-gradient(from 0deg, #7C3AED, #38BDF8, #EC4899, #7C3AED)" }} />
-                <div key={`${game.round}-${game.turnIndex}`} className="rd-pop relative z-10 w-full max-w-[320px] overflow-hidden rounded-2xl border-2 border-[#A855F7] bg-gradient-to-b from-[#1A1A35] to-[#0B0B1E] shadow-[0_0_40px_rgba(168,85,247,0.45)]">
+              <section className="relative flex flex-col items-center justify-center rounded-2xl border border-[#f2a0bc]/35 bg-[#3c4043]/60 p-6 text-center">
+                <div aria-hidden="true" className="rd-spin-slow pointer-events-none absolute left-1/2 top-1/2 -z-0 h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-30 blur-2xl" style={{ background: "conic-gradient(from 0deg, #f2a0bc, #edf0f3, #f2a0bc, #f2a0bc)" }} />
+                <div key={`${game.round}-${game.turnIndex}`} className="rd-pop relative z-10 w-full max-w-[320px] overflow-hidden rounded-2xl border-2 border-[#f2a0bc] bg-[#446048]">
                   <div className="relative aspect-[3/4] w-full">
                     <Image src="/images/role-draft-hidden-card.jpg" alt="Hidden character — a hooded figure wreathed in purple mystery energy" fill className="object-cover object-top" sizes="320px" priority={false} />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B1E]/60 via-transparent to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#3f5a44]/60 via-transparent to-transparent" />
                   </div>
-                  <div className="relative border-t border-[#A855F7]/40 bg-[#151528] px-4 py-3">
+                  <div className="relative border-t border-[#f2a0bc]/40 bg-[#3c4043] px-4 py-3">
                     <span className="font-mono text-2xl font-black text-white">???</span>
                     {activeOffer?.isFill && <span className="mt-1 block rounded-full bg-[#F59E0B]/20 px-2 py-0.5 text-caption font-bold text-amber-light">Multiverse fill — outside the picked anime</span>}
                   </div>
@@ -1014,7 +1014,7 @@ function RoleDraftRoomInner() {
                     const filled = viewPicks.find((p) => p.roleIndex === i);
                     const filledChar = filled ? getCharacter(filled.characterId) : null;
                     return (
-                      <li key={role.name} className={filledChar ? "rd-pop flex items-center gap-3 rounded-xl border border-[#A855F7]/40 bg-[#1A1A35] px-3 py-2.5" : "flex items-center gap-3 rounded-xl border border-white/10 bg-[#1A1A35] px-3 py-2.5"}>
+                      <li key={role.name} className={filledChar ? "rd-pop flex items-center gap-3 rounded-xl border border-[#f2a0bc]/40 bg-[#446048] px-3 py-2.5" : "flex items-center gap-3 rounded-xl border border-white/10 bg-[#446048] px-3 py-2.5"}>
                         {filledChar ? (
                           <>
                             <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg">
@@ -1065,7 +1065,7 @@ function RoleDraftRoomInner() {
 
             <div className="mt-6 space-y-5">
               {ranking.map((entry) => (
-                <section key={entry.playerId} className={`rd-fade-up rounded-2xl border p-5 ${entry.isWinner ? "border-[#F59E0B]/60 bg-[#151528] shadow-[0_0_30px_rgba(245,158,11,0.2)]" : G.panel}`}>
+                <section key={entry.playerId} className={`rd-fade-up rounded-2xl border p-5 ${entry.isWinner ? "border-[#F59E0B]/60 bg-[#3c4043]" : G.panel}`}>
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                       <span className="flex h-10 w-10 items-center justify-center rounded-full text-sm font-black text-white" style={{ background: entry.player.avatarColor }}>{entry.player.name.slice(0, 2).toUpperCase()}</span>
@@ -1075,7 +1075,7 @@ function RoleDraftRoomInner() {
                           {entry.player.isHost && <span className={G.badgeHost}>Host</span>}
                           {entry.isWinner && <span className="inline-flex items-center gap-1 rounded-full bg-[#F59E0B]/20 px-2 py-0.5 text-caption font-black uppercase text-gold-light"><Crown size={11} /> Winner</span>}
                         </div>
-                        <p className="text-xs text-fog">Total Power: <span className="font-mono font-black text-white">{entry.teamScore.toFixed(1)}</span>{entry.bossWon !== null && <> · Boss: <span className={entry.bossWon ? "font-black text-leaf" : "font-black text-red-300"}>{entry.bossWon ? "Win" : "Defeat"}</span></>}</p>
+                        <p className="text-xs text-fog">Total Power: <span className="font-mono font-black text-white">{entry.teamScore.toFixed(1)}</span>{entry.bossWon !== null && <> · Boss: <span className={entry.bossWon ? "font-black text-leaf" : "font-black text-[#fecaca]"}>{entry.bossWon ? "Win" : "Defeat"}</span></>}</p>
                       </div>
                     </div>
                     <span className="font-mono text-2xl font-black text-white">{entry.teamScore.toFixed(1)}</span>
@@ -1085,7 +1085,7 @@ function RoleDraftRoomInner() {
                       const c = getCharacter(pick.characterId);
                       if (!c) return null;
                       return (
-                        <li key={`${pick.characterId}-${pick.roleIndex}`} className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#1A1A35] px-3 py-2 transition hover:border-[#A855F7]/50">
+                        <li key={`${pick.characterId}-${pick.roleIndex}`} className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#446048] px-3 py-2 transition hover:border-[#f2a0bc]/50">
                           <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg">
                             {c.image ? <Image src={c.image} alt={c.name} fill className="object-cover object-top" sizes="80px" /> : <span className="absolute inset-0 flex items-center justify-center text-caption font-black text-white" style={{ background: universeColor(c.universe) }}>{c.name.slice(0, 2).toUpperCase()}</span>}
                           </span>

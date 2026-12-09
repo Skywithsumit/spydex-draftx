@@ -2,11 +2,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Dices, Eclipse, Flower2, LogOut, Moon, Palette, Settings as SettingsIcon, Shield, Sparkles, UserRound } from "lucide-react";
+import { Check, Dices, LogOut, Palette, Settings as SettingsIcon, Shield, UserRound } from "lucide-react";
 import { getSession, getUsers, saveUsers, setSession, isAdmin, setAdmin, AVATAR_COLORS, useBrowserValue, type User } from "@/lib/store";
 import { isSupabaseConfigured, getSupabase, updateProfile } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
-import { THEMES, usePreferences, setTheme, setPetals, setReduceEffects, setSound, setAnimQuality, setSfxVolume, setMusicVolume, setMusic, type ThemeId, type AnimQuality } from "@/lib/preferences";
+import { THEMES, usePreferences, setPetals, setReduceEffects, setSound, setAnimQuality, setSfxVolume, setMusicVolume, setMusic, type AnimQuality } from "@/lib/preferences";
 import { applySoundVolumes } from "@/lib/sound";
 import UserAvatar from "@/components/UserAvatar";
 import AvatarUploader from "@/components/AvatarUploader";
@@ -35,7 +35,7 @@ function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: 
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className={`relative h-7 w-12 shrink-0 rounded-full transition ${checked ? "bg-[#EC4899]" : "bg-white/15"}`}
+      className={`relative h-7 w-12 shrink-0 rounded-full transition ${checked ? "bg-[#f2a0bc]" : "bg-white/15"}`}
     >
       <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${checked ? "left-[22px]" : "left-0.5"}`} />
     </button>
@@ -91,27 +91,21 @@ export default function SettingsPage() {
   const lookSection = (
     <>
       <SectionLabel>LOOK</SectionLabel>
-      <div className="grid sm:grid-cols-3 gap-3">
-        {THEMES.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setTheme(t.id as ThemeId)}
-            aria-pressed={prefs.theme === t.id}
-            className={`glass rounded-2xl p-4 text-left transition hover:-translate-y-0.5 ${prefs.theme === t.id ? "ring-2 ring-[#EC4899]" : ""}`}
-          >
-            <span className="flex gap-1.5">
-              {t.dots.map((d) => <span key={d} className="w-6 h-6 rounded-full ring-1 ring-white/20" style={{ background: d }} />)}
-            </span>
-            <span className="mt-3 flex items-center gap-2 font-bold">
-              {t.id === "sakura" ? <Sparkles size={16} className="text-pink" /> : t.id === "matcha" ? <Flower2 size={16} className="text-success" /> : t.id === "eclipse" ? <Eclipse size={16} className="text-blush" /> : <Moon size={16} className="text-accent" />}
-              {t.name}
-              {prefs.theme === t.id && <Check size={16} className="text-pink-deep ml-auto" />}
-            </span>
-            <span className="block text-xs text-muted mt-1">{t.desc}</span>
-          </button>
-        ))}
+      {/* Single site theme (draftparty.me tokens): no picker — the look is
+          fixed site-wide. Dots + name come from the one entry in THEMES. */}
+      <div className="glass rounded-2xl p-4 flex items-center gap-3">
+        <span className="flex gap-1.5">
+          {THEMES[0].dots.map((d) => <span key={d} className="w-6 h-6 rounded-full ring-1 ring-white/20" style={{ background: d }} />)}
+        </span>
+        <div>
+          <p className="font-bold flex items-center gap-2">
+            {THEMES[0].name}
+            <Check size={16} className="text-pink-deep" />
+          </p>
+          <p className="text-xs text-muted mt-1">{THEMES[0].desc}</p>
+        </div>
       </div>
-      <p className="text-xs text-muted mt-2">The look changes the whole site at once and is remembered on this device.</p>
+      <p className="text-xs text-muted mt-2">The look is the same across the whole site.</p>
     </>
   );
 
@@ -132,7 +126,7 @@ export default function SettingsPage() {
             <p className="text-sm text-muted">How loud the sound effects play. Applies immediately.</p>
           </div>
           <input id="settings-sfx-vol" aria-label="Effects volume" type="range" min={0} max={100} value={prefs.sfxVol}
-            onChange={(e) => { setSfxVolume(Number(e.target.value)); applySoundVolumes(); }} className="w-32 accent-[#EC4899]" />
+            onChange={(e) => { setSfxVolume(Number(e.target.value)); applySoundVolumes(); }} className="w-32 accent-[#f2a0bc]" />
         </div>
         <div className="flex items-center gap-4 p-5">
           <div className="flex-1">
@@ -147,7 +141,7 @@ export default function SettingsPage() {
             <p className="text-sm text-muted">How loud the battle music pad plays. Applies immediately.</p>
           </div>
           <input id="settings-music-vol" aria-label="Music volume" type="range" min={0} max={100} value={prefs.musicVol}
-            onChange={(e) => { setMusicVolume(Number(e.target.value)); applySoundVolumes(); }} className="w-32 accent-[#8B5CF6]" />
+            onChange={(e) => { setMusicVolume(Number(e.target.value)); applySoundVolumes(); }} className="w-32 accent-[#f2a0bc]" />
         </div>
         <div className="flex items-center gap-4 p-5">
           <div className="flex-1">
@@ -223,7 +217,7 @@ export default function SettingsPage() {
           <Link href="/dashboard" className="glass rounded-lg px-4 py-2 text-sm font-bold">Go to dashboard</Link>
           <button onClick={async () => { await signOut(); router.push("/"); }} className="glass rounded-lg px-4 py-2 text-sm font-bold flex items-center gap-2"><LogOut size={15} /> Log out</button>
         </div>
-        {mode === "supabase" && user.isAdmin && <p className="text-sm text-green-400 mt-3">Admin — your role comes from profiles.is_admin in the database.</p>}
+        {mode === "supabase" && user.isAdmin && <p className="text-sm text-[#86efac] mt-3">Admin — your role comes from profiles.is_admin in the database.</p>}
       </div>
 
       <SectionLabel>YOUR NAME</SectionLabel>
@@ -254,11 +248,11 @@ export default function SettingsPage() {
         ) : (
           <>
             <div><label className="text-sm font-bold">Favourite anime</label><input value={(sessionUser as User | null)?.favouriteAnime || ""} onChange={(e) => { const u = { ...(sessionUser as User), favouriteAnime: e.target.value }; setSession(u); }} className="w-full mt-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2.5" placeholder="e.g. Naruto" /></div>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={admin} onChange={(e) => setAdminFlag(e.target.checked)} className="accent-[#8B5CF6]" /> Enable local admin (demo only — real admin roles need Supabase RLS)</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={admin} onChange={(e) => setAdminFlag(e.target.checked)} className="accent-[#f2a0bc]" /> Enable local admin (demo only — real admin roles need Supabase RLS)</label>
           </>
         )}
-        {err && <p className="text-sm text-red-400" role="alert">{err}</p>}
-        {msg && <p className="text-sm text-green-400">{msg}</p>}
+        {err && <p className="text-sm text-[#fecaca]" role="alert">{err}</p>}
+        {msg && <p className="text-sm text-[#86efac]">{msg}</p>}
         <div className="flex gap-3">
           <button onClick={save} className="gradient-bg rounded-lg px-6 py-2.5 font-bold">Save settings</button>
           <button onClick={async () => { await signOut(); router.push("/"); }} className="glass rounded-lg px-6 py-2.5 font-bold">Log out</button>
@@ -267,7 +261,7 @@ export default function SettingsPage() {
 
       <div className="glass rounded-2xl p-6 mt-4 text-sm">
         <h2 className="font-black">Connection status</h2>
-        <p className="text-muted mt-2">Mode: <b className={mode === "supabase" ? "text-green-400" : "text-amber-300"}>{mode === "supabase" ? "Supabase — real accounts, realtime multiplayer" : "Local demo mode"}</b>. Supabase: <b className={isSupabaseConfigured() ? "text-green-400" : "text-amber-300"}>{isSupabaseConfigured() ? "Configured (env vars present)" : "Not configured — running in local mode"}</b>. {isSupabaseConfigured() ? "" : "Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in .env.local after running the migrations in supabase/migrations/ (see README). Password reset and cross-device realtime multiplayer need Supabase."}</p>
+        <p className="text-muted mt-2">Mode: <b className={mode === "supabase" ? "text-[#86efac]" : "text-amber-300"}>{mode === "supabase" ? "Supabase — real accounts, realtime multiplayer" : "Local demo mode"}</b>. Supabase: <b className={isSupabaseConfigured() ? "text-[#86efac]" : "text-amber-300"}>{isSupabaseConfigured() ? "Configured (env vars present)" : "Not configured — running in local mode"}</b>. {isSupabaseConfigured() ? "" : "Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in .env.local after running the migrations in supabase/migrations/ (see README). Password reset and cross-device realtime multiplayer need Supabase."}</p>
       </div>
     </div>
   );

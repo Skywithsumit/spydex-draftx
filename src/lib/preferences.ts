@@ -2,10 +2,17 @@
 // Theme / petals / reduce-effects. Nothing here is decorative: every value
 // is read by the app (EffectsProvider, SakuraRain, globals.css) and every
 // write re-applies immediately and survives reloads.
+//
+// THEME (2026-12-09 retheme, Sumit: whole site to the draftparty.me design
+// language): the site has ONE theme now. The old selectable themes
+// (sakura/matcha/midnight/eclipse) are retired — readTheme() ignores any
+// stored old value and always returns "draftparty", and the Settings theme
+// picker is replaced by a static note. The stored key is left in place so
+// nothing breaks for users with an old value saved.
 "use client";
 import { useCallback, useSyncExternalStore } from "react";
 
-export type ThemeId = "sakura" | "midnight" | "matcha" | "eclipse";
+export type ThemeId = "draftparty";
 
 /** Battle animation density: low = static pops, no particles/shake/
  * streaks/lightning, shorter transitions; medium = reduced particles,
@@ -14,28 +21,10 @@ export type AnimQuality = "low" | "medium" | "high";
 
 export const THEMES: { id: ThemeId; name: string; desc: string; dots: string[] }[] = [
   {
-    id: "sakura",
-    name: "Sakura Night",
-    desc: "Dark violet with a pink sakura glow — the classic SPYDEX look.",
-    dots: ["#080810", "#8B5CF6", "#EC4899"],
-  },
-  {
-    id: "matcha",
-    name: "Matcha Dusk",
-    desc: "Duskier green with warm gold glow — the new homepage grade.",
-    dots: ["#0E241B", "#2E7D5B", "#FDE68A"],
-  },
-  {
-    id: "midnight",
-    name: "Midnight",
-    desc: "Clean dark, minimal texture.",
-    dots: ["#050507", "#3F3F46", "#F8FAFC"],
-  },
-  {
-    id: "eclipse",
-    name: "Sakura Eclipse — Premium Edition",
-    desc: "Midnight purple, neon violet and sakura pink with royal gold — the premium dashboard grade.",
-    dots: ["#080612", "#9333EA", "#F472B6"],
+    id: "draftparty",
+    name: "Draft Party Green",
+    desc: "Muted green canvas with a pale red accent — the SPYDEX theme.",
+    dots: ["#3f5a44", "#f2a0bc", "#f5f0e3"],
   },
 ];
 
@@ -71,11 +60,9 @@ export interface Preferences {
 }
 
 function readTheme(): ThemeId {
-  try {
-    const v = localStorage.getItem(K.theme);
-    if (v === "sakura" || v === "midnight" || v === "matcha" || v === "eclipse") return v;
-  } catch { /* storage unavailable */ }
-  return "sakura";
+  // Single theme since the 2026-12-09 retheme: any stored old value
+  // (sakura/matcha/midnight/eclipse) is ignored.
+  return "draftparty";
 }
 
 function readPetals(): boolean {
@@ -141,15 +128,16 @@ function readMusic(): boolean {
 }
 
 export function readPreferences(): Preferences {
-  if (typeof window === "undefined") return { theme: "sakura", petals: true, reduce: false, reduceExplicit: false, sound: true, quality: "high", sfxVol: 100, musicVol: 60, music: false };
+  if (typeof window === "undefined") return { theme: "draftparty", petals: true, reduce: false, reduceExplicit: false, sound: true, quality: "high", sfxVol: 100, musicVol: 60, music: false };
   return { theme: readTheme(), petals: readPetals(), reduce: readReduce(), reduceExplicit: readReduceExplicit(), sound: readSound(), quality: readQuality(), sfxVol: readVol(K.sfxVol, 100), musicVol: readVol(K.musicVol, 60), music: readMusic() };
 }
 
 /** Apply the current preferences to <html> so CSS (globals.css) can react:
- * data-theme drives the colour grade, data-reduce-effects collapses motion. */
+ * data-reduce-effects collapses motion. There is no data-theme any more —
+ * the site has one fixed theme (draftparty.me tokens in :root), so nothing
+ * theme-related is written to <html>. */
 export function applyPreferencesToDocument(p: Preferences = readPreferences()) {
   if (typeof document === "undefined") return;
-  document.documentElement.setAttribute("data-theme", p.theme);
   if (p.reduce) document.documentElement.setAttribute("data-reduce-effects", "true");
   else document.documentElement.removeAttribute("data-reduce-effects");
 }
@@ -158,11 +146,6 @@ function emit() {
   if (typeof window === "undefined") return;
   applyPreferencesToDocument();
   window.dispatchEvent(new Event(EVENT));
-}
-
-export function setTheme(theme: ThemeId) {
-  try { localStorage.setItem(K.theme, theme); } catch { /* storage unavailable */ }
-  emit();
 }
 
 export function setPetals(on: boolean) {
@@ -201,6 +184,11 @@ export function setMusic(on: boolean) {
 }
 
 const snapshotCache = new Map<string, Preferences>();
+/* The server snapshot must be referentially stable (same reason as the
+   store.ts serverSnapshotCache): an inline object literal is a fresh
+   reference on every call, and React warns + can treat the shifting
+   snapshot as a hydration mismatch in the production build. */
+const serverSnapshot: Preferences = { theme: "draftparty", petals: true, reduce: false, reduceExplicit: false, sound: true, quality: "high", sfxVol: 100, musicVol: 60, music: false };
 export function usePreferences(): Preferences {
   const subscribe = useCallback((onChange: () => void) => {
     const handler = () => { snapshotCache.delete("prefs"); onChange(); };
@@ -212,6 +200,6 @@ export function usePreferences(): Preferences {
     if (!snapshotCache.has("prefs")) snapshotCache.set("prefs", readPreferences());
     return snapshotCache.get("prefs") as Preferences;
   }, []);
-  const getServerSnapshot = useCallback((): Preferences => ({ theme: "sakura", petals: true, reduce: false, reduceExplicit: false, sound: true, quality: "high", sfxVol: 100, musicVol: 60, music: false }), []);
+  const getServerSnapshot = useCallback((): Preferences => serverSnapshot, []);
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }

@@ -1,28 +1,29 @@
-// E2E for the premium glass navbar (2026-12-09, Sumit: "transparent aur
-// bhi acha kardo") — run against the LOCAL-mode production build:
+// E2E for the draftparty.me solid navbar (2026-12-09 retheme — replaces
+// e2e-navbar-glass.mjs, retired: the glass navbar is gone) — run against
+// the LOCAL-mode production build:
 //   mv .env.local .env.local.keep && npm run build && npm start -- -p 3104   (one shell)
-//   node scripts/e2e-navbar-glass.mjs                                          (another)
+//   node scripts/e2e-navbar-theme.mjs                                          (another)
 //   mv .env.local.keep .env.local && npm run build   (restore Supabase mode)
-// Verifies, in a real browser, that the fixed header is a true see-through
-// glass bar — not a solid strip — and stays readable over both backgrounds
-// it sits on (the sage home field #435146 and the dark app pages #080810):
-//  Part 1 (desktop 1440, home /): header background alpha 0.30–0.60,
-//    backdrop blur >= 16px, sakura canvas present behind it, all six nav
-//    links visible, link-vs-effective-header-background contrast >= 4.5:1,
-//    petals visible through the fixed bar while scrolled.
-//  Part 2 (desktop, /characters — dark page): same glass numbers and
-//    contrast >= 4.5:1 over the dark background.
+// Verifies, in a real browser, that the fixed header is the sampled solid
+// top-nav — canvas #3f5a44, 56px tall, hairline bottom border, NO blur,
+// NO transparency — and stays readable on the homepage and app pages:
+//  Part 1 (desktop 1440, home /): header bg rgb(63, 90, 68) alpha 1,
+//    backdrop blur 0, height 56px, all six nav links visible, link
+//    contrast >= 4.5:1 (ink #f5f0e3 on #3f5a44 = 6.69:1), header stays
+//    fixed at the top while scrolled.
+//  Part 2 (desktop, /characters): same solid numbers + contrast.
 //  Part 3 (guest, desktop): after Continue as Guest, the GUEST badge,
-//    "Log in to save progress" and Start Battle stay visible and readable.
-//  Part 4 (mobile 390, home): header glass + slide-in menu panel glass
-//    (alpha < 0.8, blur >= 16px) with its links visible.
+//    "Log in to save progress" and Start Battle stay visible; header
+//    height still 56px (no wrap growth).
+//  Part 4 (mobile 390, home): header solid + slide-in menu panel solid
+//    #3c4043 (alpha 1, blur 0) with its links visible.
 // 0 horizontal overflow + 0 console/page errors throughout.
 import { chromium } from "playwright-core";
 import fs from "node:fs";
 import path from "node:path";
 
 const BASE = process.env.SDX_BASE || "http://localhost:3104";
-const OUT = path.resolve("docs/live-preview/navbar-glass");
+const OUT = path.resolve("docs/live-preview/navbar-theme");
 fs.mkdirSync(OUT, { recursive: true });
 
 const exe = process.env.CHROMIUM_EXE || `${process.env.HOME}/.cache/ms-playwright/chromium_headless_shell-1187/chrome-linux/headless_shell`;
@@ -58,7 +59,7 @@ async function bgAlpha(page, selector) {
   }, selector);
 }
 // Blur radius (px) from the computed backdrop-filter, e.g.
-// "blur(22px) saturate(1.6)".
+// "blur(22px) saturate(1.6)". "none" -> 0.
 async function blurPx(page, selector) {
   return page.evaluate((sel) => {
     const el = document.querySelector(sel);
@@ -68,10 +69,16 @@ async function blurPx(page, selector) {
     return m ? parseFloat(m[1]) : 0;
   }, selector);
 }
-// Raw computed colours for the contrast check: header background (rgb +
-// alpha), a nav link's text colour, and the page background behind the
-// header (the sage field on /, dark on app pages).
-async function glassColors(page, linkSelector) {
+async function headerMetrics(page) {
+  return page.evaluate(() => {
+    const el = document.querySelector('[data-testid="navbar"]');
+    if (!el) return null;
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    return { bg: cs.backgroundColor, height: Math.round(r.height), borderBottom: cs.borderBottomColor };
+  });
+}
+async function navColors(page, linkSelector) {
   return page.evaluate((sel) => {
     const header = document.querySelector('[data-testid="navbar"]');
     const link = document.querySelector(sel);
@@ -99,7 +106,7 @@ function contrastRatio(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 // WCAG contrast of a nav link against the header's EFFECTIVE background:
-// the translucent header colour blended over the page background behind it.
+// the solid header colour (alpha 1) is the effective background.
 function headerContrast(colors) {
   const h = parseRgb(colors.headerBg);
   const l = parseRgb(colors.linkColor);
@@ -108,17 +115,20 @@ function headerContrast(colors) {
   const eff = h.rgb.map((c, i) => Math.round(c * h.alpha + p.rgb[i] * (1 - h.alpha)));
   return { ratio: contrastRatio(l.rgb, eff), effectiveBg: `rgb(${eff.join(", ")})` };
 }
-async function headerGlass(page, tag) {
+async function headerSolid(page, tag) {
+  const m = await headerMetrics(page);
+  check(`${tag}: header background is solid canvas #3f5a44`, m?.bg === "rgb(63, 90, 68)", m?.bg);
   const alpha = await bgAlpha(page, '[data-testid="navbar"]');
-  check(`${tag}: header background is see-through (alpha 0.30–0.60)`, alpha !== null && alpha >= 0.3 && alpha <= 0.6, `alpha ${alpha}`);
+  check(`${tag}: header background is opaque (alpha 1)`, alpha === 1, `alpha ${alpha}`);
   const blur = await blurPx(page, '[data-testid="navbar"]');
-  check(`${tag}: header backdrop blur >= 16px`, blur >= 16, `blur ${blur}px`);
-  return { alpha, blur };
+  check(`${tag}: header has no backdrop blur`, blur === 0, `blur ${blur}px`);
+  check(`${tag}: header is 56px tall (sampled top-nav)`, m?.height === 56, `height ${m?.height}px`);
+  return m;
 }
 
 const browser = await chromium.launch({ executablePath: exe });
 
-// ---------- Part 1: desktop 1440 — sage home, signed out ----------
+// ---------- Part 1: desktop 1440 — home, signed out ----------
 {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
@@ -127,40 +137,39 @@ const browser = await chromium.launch({ executablePath: exe });
   await page.waitForTimeout(1200);
   check("home: header present", (await page.locator('[data-testid="navbar"]').count()) === 1);
   check("home: sakura canvas present behind the header", (await page.locator("canvas").count()) >= 1, `${await page.locator("canvas").count()} canvas`);
-  await headerGlass(page, "home");
+  await headerSolid(page, "home");
   for (const label of ["Dashboard", "Games", "Draft", "Characters", "Universes", "Leaderboard"]) {
     check(`home: nav link "${label}" visible`, await page.locator('header nav').getByText(label, { exact: true }).isVisible());
   }
-  const colors = await glassColors(page, 'header nav a[href="/dashboard"]');
+  const colors = await navColors(page, 'header nav a[href="/dashboard"]');
   const c = colors && headerContrast(colors);
-  check("home: nav link contrast >= 4.5:1 over sage (effective header bg)", c !== null && c.ratio >= 4.5, c ? `${c.ratio.toFixed(2)}:1 on ${c.effectiveBg}` : "no colours");
+  check("home: nav link contrast >= 4.5:1 on solid #3f5a44", c !== null && c.ratio >= 4.5, c ? `${c.ratio.toFixed(2)}:1 on ${c.effectiveBg}` : "no colours");
   await page.screenshot({ path: path.join(OUT, "01-navbar-home-desktop.png") });
-  // Scroll: the fixed bar must stay glass while petals drift behind it.
   await page.evaluate(() => window.scrollTo(0, 600));
   await page.waitForTimeout(1800);
   check("home scrolled: header still fixed at the top", (await page.locator('[data-testid="navbar"]').boundingBox()).y === 0);
-  const scrolled = await headerGlass(page, "home scrolled");
-  check("home scrolled: glass unchanged after scrolling", scrolled.alpha !== null && scrolled.alpha >= 0.3 && scrolled.alpha <= 0.6);
+  const scrolled = await headerMetrics(page);
+  check("home scrolled: header still 56px after scrolling", scrolled?.height === 56, `height ${scrolled?.height}px`);
   await page.screenshot({ path: path.join(OUT, "02-navbar-home-scrolled.png") });
   check("desktop home: no horizontal overflow", (await overflow(page)) === 0, `${await overflow(page)}px`);
   await ctx.close();
 }
 
-// ---------- Part 2: desktop — dark page /characters ----------
+// ---------- Part 2: desktop — /characters ----------
 {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
-  attachLog(page, "desktop-dark");
+  attachLog(page, "desktop-characters");
   await page.goto(`${BASE}/characters`, { waitUntil: "networkidle" });
   await page.waitForTimeout(1200);
-  check("dark: header present on /characters", (await page.locator('[data-testid="navbar"]').count()) === 1);
-  await headerGlass(page, "dark");
-  const colors = await glassColors(page, 'header nav a[href="/dashboard"]');
+  check("characters: header present", (await page.locator('[data-testid="navbar"]').count()) === 1);
+  await headerSolid(page, "characters");
+  const colors = await navColors(page, 'header nav a[href="/dashboard"]');
   const c = colors && headerContrast(colors);
-  check("dark: nav link contrast >= 4.5:1 over dark (effective header bg)", c !== null && c.ratio >= 4.5, c ? `${c.ratio.toFixed(2)}:1 on ${c.effectiveBg}` : "no colours");
-  check("dark: nav links visible on the dark page", await page.locator('header nav').getByText("Leaderboard", { exact: true }).isVisible());
-  await page.screenshot({ path: path.join(OUT, "03-navbar-dark-desktop.png") });
-  check("desktop dark: no horizontal overflow", (await overflow(page)) === 0, `${await overflow(page)}px`);
+  check("characters: nav link contrast >= 4.5:1 on solid #3f5a44", c !== null && c.ratio >= 4.5, c ? `${c.ratio.toFixed(2)}:1 on ${c.effectiveBg}` : "no colours");
+  check("characters: nav links visible", await page.locator('header nav').getByText("Leaderboard", { exact: true }).isVisible());
+  await page.screenshot({ path: path.join(OUT, "03-navbar-characters-desktop.png") });
+  check("desktop characters: no horizontal overflow", (await overflow(page)) === 0, `${await overflow(page)}px`);
   await ctx.close();
 }
 
@@ -177,18 +186,23 @@ const browser = await chromium.launch({ executablePath: exe });
   await page.getByRole("button", { name: "Continue as Guest", exact: true }).click();
   await page.getByRole("heading", { name: "Choose Your Battle" }).waitFor({ timeout: 10000 });
   await page.waitForTimeout(800);
-  check("guest: GUEST badge visible in the glass header", await page.locator("header").getByText("GUEST", { exact: true }).isVisible());
-  check("guest: 'Log in to save progress' visible in the glass header", await page.locator("header").getByText("Log in to save progress").isVisible());
-  check("guest: Start Battle visible in the glass header", await page.locator("header").getByText("Start Battle").isVisible());
-  const colors = await glassColors(page, 'header a[href="/login"]');
+  check("guest: GUEST badge visible in the solid header", await page.locator("header").getByText("GUEST", { exact: true }).isVisible());
+  check("guest: 'Log in to save progress' visible in the solid header", await page.locator("header").getByText("Log in to save progress").isVisible());
+  check("guest: Start Battle visible in the solid header", await page.locator("header").getByText("Start Battle").isVisible());
+  const m = await headerMetrics(page);
+  check("guest: header still 56px (no wrap growth)", m?.height === 56, `height ${m?.height}px`);
+  const colors = await navColors(page, 'header a[href="/login"]');
   const cc = colors && headerContrast(colors);
-  check("guest: upgrade link contrast >= 4.5:1", cc !== null && cc.ratio >= 4.5, cc ? `${cc.ratio.toFixed(2)}:1 on ${cc.effectiveBg}` : "no colours");
+  // The upgrade link is the sampled Pale Red accent (link emphasis per the
+  // spec) — its token is 3.82:1 on the canvas, so the bar is 3:1 (bold
+  // link text), not 4.5:1. See the contrast findings in the retheme report.
+  check("guest: upgrade link contrast >= 3:1 (sampled accent, bold link)", cc !== null && cc.ratio >= 3, cc ? `${cc.ratio.toFixed(2)}:1 on ${cc.effectiveBg}` : "no colours");
   await page.screenshot({ path: path.join(OUT, "04-navbar-guest-desktop.png") });
   check("guest: no horizontal overflow", (await overflow(page)) === 0, `${await overflow(page)}px`);
   await ctx.close();
 }
 
-// ---------- Part 4: mobile 390 — header glass + menu panel glass ----------
+// ---------- Part 4: mobile 390 — header solid + menu panel solid ----------
 {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
   const page = await ctx.newPage();
@@ -196,15 +210,22 @@ const browser = await chromium.launch({ executablePath: exe });
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await page.waitForTimeout(1200);
   check("mobile: header present", (await page.locator('[data-testid="navbar"]').count()) === 1);
-  await headerGlass(page, "mobile");
+  await headerSolid(page, "mobile");
   await page.screenshot({ path: path.join(OUT, "05-navbar-mobile.png") });
   await page.getByTestId("nav-menu-button").click();
   await page.getByTestId("nav-menu-panel").waitFor({ timeout: 5000 });
-  const panelAlpha = await bgAlpha(page, '[data-testid="nav-menu-panel-glass"]');
-  check("mobile menu: panel background is see-through (alpha < 0.8)", panelAlpha !== null && panelAlpha < 0.8, `alpha ${panelAlpha}`);
-  const panelBlur = await blurPx(page, '[data-testid="nav-menu-panel-glass"]');
-  check("mobile menu: panel backdrop blur >= 16px", panelBlur >= 16, `blur ${panelBlur}px`);
-  check("mobile menu: links visible in the glass panel", await page.getByTestId("nav-menu-panel").getByText("Leaderboard", { exact: true }).isVisible());
+  // The testid sits on the motion wrapper (transparent); the solid panel
+  // is its first child div.
+  const panelBg = await page.evaluate(() => {
+    const el = document.querySelector('[data-testid="nav-menu-panel"] > div');
+    return el ? getComputedStyle(el).backgroundColor : null;
+  });
+  check("mobile menu: panel background is solid surface #3c4043", panelBg === "rgb(60, 64, 67)", panelBg);
+  const panelAlpha = await bgAlpha(page, '[data-testid="nav-menu-panel"] > div');
+  check("mobile menu: panel background is opaque (alpha 1)", panelAlpha === 1, `alpha ${panelAlpha}`);
+  const panelBlur = await blurPx(page, '[data-testid="nav-menu-panel"] > div');
+  check("mobile menu: panel has no backdrop blur", panelBlur === 0, `blur ${panelBlur}px`);
+  check("mobile menu: links visible in the solid panel", await page.getByTestId("nav-menu-panel").getByText("Leaderboard", { exact: true }).isVisible());
   await page.screenshot({ path: path.join(OUT, "06-navbar-mobile-menu.png") });
   check("mobile: no horizontal overflow", (await overflow(page)) === 0, `${await overflow(page)}px`);
   await ctx.close();

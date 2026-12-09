@@ -188,5 +188,5 @@ export function matchesCharacterSearch(c: Character, query: string): boolean {
   if (!q) return true;
   return c.name.toLowerCase().includes(q) || c.form.toLowerCase().includes(q) || universeName(c.universe).toLowerCase().includes(q);
 }
-export function universeColor(id: string): string { return UNIVERSES.find((u) => u.id === id)?.color || "#8B5CF6"; }
+export function universeColor(id: string): string { return UNIVERSES.find((u) => u.id === id)?.color || "#f2a0bc"; }
 export function topCharacters(n = 8): Character[] { return [...CHARACTERS].sort((a, b) => ratingOf(b) - ratingOf(a)).slice(0, n); }

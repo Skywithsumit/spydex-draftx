@@ -66,7 +66,7 @@ export default function BattleIntro({ teamAName, teamBName, teamA, teamB, qualit
       className={`fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-[#05050c]/97 ${density.shake && !reduce ? "battle-shake" : ""}`}
     >
       {/* Cinematic dark backdrop: radial glows from each side. */}
-      <div aria-hidden className="absolute inset-0" style={{ background: "radial-gradient(700px 420px at 12% 50%, rgba(255,69,103,.22), transparent 65%), radial-gradient(700px 420px at 88% 50%, rgba(56,189,248,.22), transparent 65%), radial-gradient(500px 300px at 50% 50%, rgba(139,92,246,.18), transparent 70%)" }} />
+      <div aria-hidden className="absolute inset-0" style={{ background: "radial-gradient(700px 420px at 12% 50%, rgba(255,69,103,.22), transparent 65%), radial-gradient(700px 420px at 88% 50%, rgba(237,240,243,.22), transparent 65%), radial-gradient(500px 300px at 50% 50%, rgba(242,168,188,.18), transparent 70%)" }} />
       {density.lightning && !reduce && <div aria-hidden className="battle-lightning absolute inset-0" />}
       {/* Floating particles (high: 14, medium: 6, low: 0). */}
       {showFx && PARTICLE_SEED.slice(0, density.particles).map((s, i) => (
@@ -77,7 +77,7 @@ export default function BattleIntro({ teamAName, teamBName, teamA, teamB, qualit
           style={{
             left: `${(s * 7) % 96}%`, top: `${(s * 13) % 80 + 6}%`,
             width: 5 + (s % 4), height: 5 + (s % 4),
-            background: i % 3 === 0 ? "#F59E0B" : i % 3 === 1 ? "#EC4899" : "#38BDF8",
+            background: i % 3 === 0 ? "#F59E0B" : i % 3 === 1 ? "#f2a0bc" : "#edf0f3",
             boxShadow: "0 0 10px currentColor",
           }}
         />
@@ -104,7 +104,7 @@ export default function BattleIntro({ teamAName, teamBName, teamA, teamB, qualit
             transition={reduce || quality === "low" ? { duration: 0.01 } : { times: [0, 0.7, 1], duration: 0.55, delay: 0.35 }}
             className="shrink-0 text-center"
           >
-            <span className="gaming-title gradient-text text-6xl md:text-8xl drop-shadow-[0_0_28px_rgba(139,92,246,.7)]">VS</span>
+            <span className="gaming-title gradient-text text-6xl md:text-8xl">VS</span>
           </motion.div>
 
           <motion.div

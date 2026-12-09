@@ -1,7 +1,9 @@
-// E2E for the Sakura Eclipse Premium dashboard (2026-12-09) — run against
+// E2E for the dashboard (2026-12-09; renamed from e2e-sakura-eclipse-
+// dashboard after the 2026-12-09 draftparty.me retheme retired the
+// Sakura Eclipse theme) — run against
 // the LOCAL-mode production build:
 //   mv .env.local .env.local.keep && npm run build && npm start -- -p 3110   (one shell)
-//   node scripts/e2e-sakura-eclipse-dashboard.mjs                           (another)
+//   node scripts/e2e-dashboard.mjs                                            (another)
 //   mv .env.local.keep .env.local && npm run build   (restore Supabase mode)
 // Verifies, in a real browser:
 //  Part 1 (desktop 1440, registered demo user, 3 seeded battles): navbar
@@ -21,11 +23,12 @@
 //  Part 2 (desktop 1440, guest, empty storage): guest banner, all-zero
 //    stats, Unranked, missions 0/4, achievements 0/7, "No battles yet"
 //    empty state, "No live activity yet" empty state.
-//  Part 3 (settings): Sakura Eclipse theme selectable, persists, applies
-//    data-theme="eclipse"; dashboard still renders under it.
+//  Part 3 (settings): the look is a single fixed theme — Settings LOOK
+//    shows "Draft Party Green" with no picker and no data-theme
+//    attribute; dashboard still renders.
 //  Part 4 (tablet 820 + mobile 390): 0 overflow, stacked panels, menu
 //    drawer with all 5 links.
-//  Part 5 (video): desktop dashboard tour -> sakura-eclipse-dashboard.webm
+//  Part 5 (video): desktop dashboard tour -> dashboard.webm
 //    (+ .mp4 when ffmpeg exists).
 import { chromium } from "playwright-core";
 import fs from "node:fs";
@@ -33,7 +36,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 
 const BASE = process.env.SDX_BASE || "http://localhost:3110";
-const OUT = path.resolve("docs/live-preview/sakura-eclipse-dashboard");
+const OUT = path.resolve("docs/live-preview/dashboard");
 fs.mkdirSync(OUT, { recursive: true });
 
 const exe = process.env.CHROMIUM_EXE || `${process.env.HOME}/.cache/ms-playwright/chromium_headless_shell-1187/chrome-linux/headless_shell`;
@@ -221,7 +224,7 @@ const browser = await chromium.launch({ executablePath: exe });
   await ctx.close();
 }
 
-// ---------- Part 3: Sakura Eclipse theme in Settings ----------
+// ---------- Part 3: single fixed theme in Settings ----------
 {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await ctx.addInitScript(seedRegisteredSrc);
@@ -229,17 +232,14 @@ const browser = await chromium.launch({ executablePath: exe });
   attachLog(page, "theme");
   await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
   await page.waitForTimeout(800);
-  check("theme: Sakura Eclipse option listed", (await page.getByText("Sakura Eclipse — Premium Edition").count()) === 1);
-  await page.getByText("Sakura Eclipse — Premium Edition").click();
-  await page.waitForTimeout(500);
-  check("theme: data-theme=eclipse applied", (await page.evaluate(() => document.documentElement.getAttribute("data-theme"))) === "eclipse");
-  await page.reload({ waitUntil: "networkidle" });
-  await page.waitForTimeout(500);
-  check("theme: persists after reload", (await page.evaluate(() => document.documentElement.getAttribute("data-theme"))) === "eclipse");
+  check("theme: single fixed theme shown (Draft Party Green)", (await page.getByText("Draft Party Green").count()) === 1);
+  check("theme: no theme picker buttons", (await page.locator("button[aria-pressed]").filter({ hasText: /Sakura|Matcha|Midnight|Eclipse/ }).count()) === 0);
+  check("theme: no data-theme attribute on <html>", (await page.evaluate(() => document.documentElement.getAttribute("data-theme"))) === null);
+  check("theme: no old theme names anywhere on Settings", (await page.getByText(/Sakura Eclipse|Matcha|Midnight/).count()) === 0);
   await page.goto(`${BASE}/dashboard`, { waitUntil: "networkidle" });
   await page.waitForTimeout(1000);
-  check("theme: dashboard renders under eclipse theme", (await page.getByRole("heading", { name: /Welcome back, EclipseTester/ }).count()) === 1);
-  check("theme: 0 overflow under eclipse", (await overflow(page)) === 0);
+  check("theme: dashboard renders under the fixed theme", (await page.getByRole("heading", { name: /Welcome back, EclipseTester/ }).count()) === 1);
+  check("theme: 0 overflow under the fixed theme", (await overflow(page)) === 0);
   await ctx.close();
 }
 
@@ -290,13 +290,13 @@ const browser = await chromium.launch({ executablePath: exe });
   await page.waitForTimeout(600);
   const videoPath = await page.video().path();
   await ctx.close();
-  const target = path.join(OUT, "sakura-eclipse-dashboard.webm");
+  const target = path.join(OUT, "dashboard.webm");
   if (videoPath && fs.existsSync(videoPath)) {
     fs.renameSync(videoPath, target);
     check("video: recording saved", fs.existsSync(target) && fs.statSync(target).size > 10000, `${target} (${fs.statSync(target).size} bytes)`);
     try {
-      execFileSync("ffmpeg", ["-y", "-v", "error", "-i", target, "-c:v", "libx264", "-pix_fmt", "yuv420p", path.join(OUT, "sakura-eclipse-dashboard.mp4")]);
-      check("video: mp4 transcode done", fs.existsSync(path.join(OUT, "sakura-eclipse-dashboard.mp4")));
+      execFileSync("ffmpeg", ["-y", "-v", "error", "-i", target, "-c:v", "libx264", "-pix_fmt", "yuv420p", path.join(OUT, "dashboard.mp4")]);
+      check("video: mp4 transcode done", fs.existsSync(path.join(OUT, "dashboard.mp4")));
     } catch { console.log("video: ffmpeg not available, webm only"); }
   } else {
     check("video: recording saved", false, "no video file");

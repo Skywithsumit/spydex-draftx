@@ -211,7 +211,7 @@ export default function QrScanner({ onScan, onClose, onError }: QrScannerProps) 
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-label="Scan QR to join">
-      <div className="w-full max-w-md rounded-2xl border border-[#A855F7]/50 bg-[#151528] p-5 shadow-[0_0_32px_rgba(168,85,247,0.35)]">
+      <div className="w-full max-w-md rounded-2xl border border-[#f2a0bc]/50 bg-[#3c4043] p-5">
         <div className="flex items-start justify-between gap-4">
           <h2 className="flex items-center gap-2 text-lg font-extrabold uppercase tracking-wide text-white">
             <ScanLine className="text-violet" size={22} />
@@ -227,7 +227,7 @@ export default function QrScanner({ onScan, onClose, onError }: QrScannerProps) 
             getUserMedia resolves; conditional rendering used to unmount
             it during "requesting", which meant srcObject was never set
             and the preview stayed black even when the camera opened. */}
-        <div className="relative mt-4 overflow-hidden rounded-xl border border-[#A855F7]/40 bg-black">
+        <div className="relative mt-4 overflow-hidden rounded-xl border border-[#f2a0bc]/40 bg-black">
           <video
             ref={videoRef}
             playsInline
@@ -239,10 +239,10 @@ export default function QrScanner({ onScan, onClose, onError }: QrScannerProps) 
             <>
               {/* Corner brackets */}
               <div aria-hidden="true" className="pointer-events-none absolute inset-3">
-                <span className="absolute left-0 top-0 h-8 w-8 rounded-tl-lg border-l-4 border-t-4 border-[#A855F7]" />
-                <span className="absolute right-0 top-0 h-8 w-8 rounded-tr-lg border-r-4 border-t-4 border-[#A855F7]" />
-                <span className="absolute bottom-0 left-0 h-8 w-8 rounded-bl-lg border-b-4 border-l-4 border-[#A855F7]" />
-                <span className="absolute bottom-0 right-0 h-8 w-8 rounded-br-lg border-b-4 border-r-4 border-[#A855F7]" />
+                <span className="absolute left-0 top-0 h-8 w-8 rounded-tl-lg border-l-4 border-t-4 border-[#f2a0bc]" />
+                <span className="absolute right-0 top-0 h-8 w-8 rounded-tr-lg border-r-4 border-t-4 border-[#f2a0bc]" />
+                <span className="absolute bottom-0 left-0 h-8 w-8 rounded-bl-lg border-b-4 border-l-4 border-[#f2a0bc]" />
+                <span className="absolute bottom-0 right-0 h-8 w-8 rounded-br-lg border-b-4 border-r-4 border-[#f2a0bc]" />
               </div>
               <p className="absolute bottom-3 left-0 right-0 text-center text-sm font-bold text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
                 Scanning…
@@ -264,7 +264,7 @@ export default function QrScanner({ onScan, onClose, onError }: QrScannerProps) 
               <button
                 type="button"
                 onClick={retryCamera}
-                className="mt-1 inline-flex items-center gap-2 rounded-lg bg-[#A855F7]/20 px-4 py-2 text-sm font-bold text-white transition hover:bg-[#A855F7]/30"
+                className="mt-1 inline-flex items-center gap-2 rounded-lg bg-[#f2a0bc]/20 px-4 py-2 text-sm font-bold text-white transition hover:bg-[#f2a0bc]/30"
               >
                 <RotateCcw size={16} />
                 Try camera again

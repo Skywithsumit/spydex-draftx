@@ -1,5 +1,7 @@
 -- SPYDEX DRAFTX — 0031: Fix auction result recording (team_score CTE scope)
 -- Run AFTER 0001–0030 in the Supabase SQL editor. Idempotent: safe to re-run.
+-- RAN LIVE 2026-12-10 08:33–08:36 IST: "Success. No rows returned"
+-- (query 23dcbf77-5f82-4150-95c4-f0bc2f30c095, 315 lines verified intact, 7 paste chunks).
 --
 -- BUG (found by the live two-session smoke test 2026-12-10, room S5T6NX):
 -- complete_auction_result and complete_auction_result_alternate read the

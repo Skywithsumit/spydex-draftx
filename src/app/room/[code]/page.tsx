@@ -12,10 +12,10 @@ import { fetchRoomByCode, dbRoomToRoom, updateRoomInDb, getSupabase, rpcMakeDraf
 import { subscribeToRoom, trackRoomPresence } from "@/lib/realtime";
 import { buildDraftStateFromDb } from "@/lib/mode";
 import { startDraft, activePlayer, applyPick, roundOrder, validatePick, affordablePicks, spentFor, remainingBudgetFor } from "@/lib/draft";
-import { startAuction, placeBid, passLot, closeLot, minBid, balanceOf, winsOf, botNextBid, auctionTeams, auctionSecondsLeft as calcAuctionSecondsLeft, serverClockOffsetMs, normalizeAuctionState, lotSecondsOf, AUCTION_STARTING_BID, AUCTION_FIRST_BID, AUCTION_INSUFFICIENT_CASH_WARNING, type AuctionState } from "@/lib/auction";
+import { startAuction, placeBid, passLot, closeLot, minBid, balanceOf, winsOf, botNextBid, auctionTeams, teamOfSeatIndex, auctionSecondsLeft as calcAuctionSecondsLeft, serverClockOffsetMs, normalizeAuctionState, lotSecondsOf, AUCTION_STARTING_BID, AUCTION_FIRST_BID, AUCTION_INSUFFICIENT_CASH_WARNING, type AuctionState } from "@/lib/auction";
 import { LOT_TRANSITION_MS, isLotTransitionActive, guardLotAction, shouldClearTransientForLot, auctionTurnBanner, lotRevealText, type LotActionSnapshot } from "@/lib/auction-ux";
 import { computeAuctionResult, auctionTeamSynergy, applyPersistedAuctionResult } from "@/lib/auction-result";
-import { CLASSIC_AUCTION_CONFIG, resolveAuctionConfig, selectAuctionPool, type AuctionModeConfig } from "@/lib/auction-modes";
+import { CLASSIC_AUCTION_CONFIG, resolveAuctionConfig, selectAuctionPool, withPlayerCount, type AuctionModeConfig } from "@/lib/auction-modes";
 import { applySteal, applyPlus5, applyInteraction, activeInteractionEffects, type InteractionId } from "@/lib/auction-abilities-engine";
 import type { AuctionAbilityDef } from "@/lib/auction-abilities";
 import { resolvePlayerVoting, castPlayerVote, validateHostJudgement, hostJudgementExplanation } from "@/lib/auction-result-methods";
@@ -438,14 +438,32 @@ export default function RoomPage() {
   // Resolved mode config for this match: the live auction state's config
   // wins (Supabase mode), else the room's mode + host settings, else
   // Classic. A bad stored config can never break the page (Classic fallback).
+  // Lots follow the player count (9/12/18 — see effectiveAuctionLots):
+  // the live state's config already carries the effective lots from start
+  // time, so only the pre-start resolved config is adjusted, using the
+  // room's configured player_limit (the start gate requires exactly that
+  // many players, so the count at start is this number).
+  // The room/auction fields this config depends on are hoisted into plain
+  // locals first: reading `room?.auctionConfig?.singleUniverse` (nested
+  // optional chains) inside the useMemo made the React Compiler infer the
+  // whole `room` object as a dependency, which did not match the manual
+  // dep list and tripped react-hooks/preserve-manual-memoization. With
+  // plain locals the inferred deps match the manual deps exactly, and the
+  // recompute points are unchanged (same values, same identities).
+  const liveAuctionConfig = auction?.config;
+  const roomAuctionMode = room?.auctionMode;
+  const roomAuctionConfig = room?.auctionConfig;
+  const roomPlayerLimit = room?.playerLimit;
+  const roomPlayerCount = room?.players.length;
   const auctionConfig: AuctionModeConfig = useMemo(() => {
-    if (auction?.config) return auction.config;
+    if (liveAuctionConfig) return liveAuctionConfig;
     try {
-      return resolveAuctionConfig(room?.auctionMode ?? "classic", room?.auctionConfig ?? null, room?.auctionConfig?.singleUniverse ?? null);
+      const base = resolveAuctionConfig(roomAuctionMode ?? "classic", roomAuctionConfig ?? null, roomAuctionConfig?.singleUniverse ?? null);
+      return withPlayerCount(base, roomPlayerLimit ?? roomPlayerCount ?? 2);
     } catch {
       return CLASSIC_AUCTION_CONFIG;
     }
-  }, [auction?.config, room?.auctionMode, room?.auctionConfig]);
+  }, [liveAuctionConfig, roomAuctionMode, roomAuctionConfig, roomPlayerLimit, roomPlayerCount]);
   const auctionStartBalance = auctionConfig.budget;
   /** Defect 8 (live-test 2026-12-10): the lobby showed "60s turns" but the
    * auction lot timer is 20 s per turn. `room.timerSec` is the DRAFT turn
@@ -454,6 +472,16 @@ export default function RoomPage() {
    * Classic / Ranked / Chaos / Mega / Legendary / Practice, 5 s Speed, the
    * host's custom value for Custom). Draft rooms keep `room.timerSec`. */
   const auctionLotSeconds = auctionConfig.lotSeconds;
+  /** Auction start gate (Phase 2): an auction starts ONLY when the room
+   * holds EXACTLY its configured player_limit (2, 4 or 6) — a 4-player
+   * room with 3 players cannot start, and a full room cannot overfill
+   * (join_room already enforces the cap server-side). Draft/1v1/team
+   * modes keep their own ≥2 rule in start(). */
+  const auctionPlayersFull = room?.mode === "auction" ? room.players.length === room.playerLimit : true;
+  const auctionWaitingCount = room?.mode === "auction" ? Math.max(0, room.playerLimit - room.players.length) : 0;
+  const auctionStartWaitText = room?.mode === "auction" && auctionWaitingCount > 0
+    ? `Waiting for ${auctionWaitingCount} more player${auctionWaitingCount === 1 ? "" : "s"} — Team A vs Team B needs ${room.playerLimit}.`
+    : "";
   /** Practice match: the opponent is a bot, clearly labelled, and the
    * match awards no XP and creates no battle record (auction-practice.ts). */
   const isPracticeAuction = isPracticeMatch(room?.isPractice || auction?.isPractice);
@@ -472,12 +500,22 @@ export default function RoomPage() {
   // all 9 lots) — and the empty team simply scores 0 under §20 Power
   // Scaling. An auction is battle-ready the moment it is done.
   const battlePicksMap = room?.mode === "auction" ? auction?.wins : draft?.picks;
-  const battleHalf = room ? Math.ceil(room.players.length / 2) : 0;
+  /** Split the room's players into the two battle teams. Auction rooms
+   * use INTERLEAVED seats (Phase 2: odd seats Team A, even seats Team B);
+   * draft / 1v1 / team / budget rooms keep their first-half/second-half
+   * split — that is how draft teams are formed, and changing it would
+   * break every non-auction battle. Every team split on this page goes
+   * through this helper so the two rules can never drift apart. */
+  const splitIntoTeams = (ps: NonNullable<typeof room>["players"]): [NonNullable<typeof room>["players"], NonNullable<typeof room>["players"]] =>
+    room?.mode === "auction"
+      ? [ps.filter((_, i) => i % 2 === 0), ps.filter((_, i) => i % 2 === 1)]
+      : [ps.slice(0, Math.ceil(ps.length / 2)), ps.slice(Math.ceil(ps.length / 2))];
+  const battleTeams = room ? splitIntoTeams(room.players) : [[], []];
   const battleReady = room?.mode === "auction"
     ? !!auction && auction.status === "done"
     : !!room && !!battlePicksMap &&
-      room.players.slice(0, battleHalf).some((p) => (battlePicksMap[p.id] || []).length > 0) &&
-      room.players.slice(battleHalf).some((p) => (battlePicksMap[p.id] || []).length > 0);
+      battleTeams[0].some((p) => (battlePicksMap[p.id] || []).length > 0) &&
+      battleTeams[1].some((p) => (battlePicksMap[p.id] || []).length > 0);
 
   // Auction countdown clock: ticks while a lot is open. The close is
   // server-validated (the RPC rejects 'lot-open'), so the countdown is
@@ -622,22 +660,27 @@ export default function RoomPage() {
     return () => clearTimeout(timer);
   }, [draftKey, code, refresh, mode, room?.mode]);
 
-  // Bot bidding (local-mode auction rooms only). The bot acts ONLY on its
-  // own turn: when the lot or the turn changes, it re-evaluates — if the
-  // lot is still below what it's worth to it, it bids the minimum after a
-  // human-like 1.5–4s pause; if it doesn't want the lot (or can't afford
-  // the minimum) it PASSES, settling the lot (with no bids the human takes
-  // the character for $0 — the correct Classic behaviour).
+  // Bot bidding (local-mode auction rooms only, Phase 2: ALL bot players).
+  // The bot acts ONLY on its own turn: when the lot or the turn changes,
+  // the bot WHOSE turn it is re-evaluates — if the lot is still below what
+  // it's worth to it, it bids the minimum after a human-like 1.5–4s pause;
+  // if it doesn't want the lot (or can't afford the minimum) it PASSES,
+  // settling the lot (with no bids the next opposing-team player takes the
+  // character for $0 — the correct Classic behaviour). A human's turn is
+  // never acted on: the acting bot is found by turnPlayerId, not by
+  // "the first bot in the room". The in-timeout re-check (turn still this
+  // bot's, same lot) plus the effect key (lot + turn + high bid) means one
+  // turn can never double-act, even with several bots in a row.
   const auctionBotKey = auction ? `${auction.index}-${auction.turnPlayerId || ""}-${auction.highBid?.amount || 0}-${auction.status}` : "";
   useEffect(() => {
     if (mode !== "local" || !auction || auction.status !== "running" || !auction.current) return;
     const r0 = getRoom(code);
-    const bot = r0?.players.find((p) => p.isBot && auction.players.includes(p.id));
+    // Whose turn is it — and is that player a bot? (With 4/6 players
+    // there are up to 5 bots; exactly one of them holds any given turn.)
+    const bot = r0?.players.find((p) => p.isBot && r0.auction?.turnPlayerId === p.id);
     if (!bot || !r0?.auction) return;
     const currentId = r0.auction.current;
     if (!currentId) return;
-    // Turns: the bot only acts when the turn is its own.
-    if (r0.auction.turnPlayerId !== bot.id) return;
     const char = getCharacter(currentId);
     if (!char) return;
     const amount = botNextBid(r0.auction, bot.id, char.price, Math.random);
@@ -814,11 +857,32 @@ export default function RoomPage() {
 
   const myAuctionBalance = user && auction ? balanceOf(auction, user.id) : 0;
   const auctionMin = auction ? minBid(auction) : 0;
-  const auctionOpponent = room?.players.find((p) => p.id !== user?.id);
-  // My / the opponent's latest bid on THIS lot (the live feed, reversed) —
-  // the side panels' CURRENT BID / LEADING figures.
+  // My latest bid on THIS lot (the live feed, reversed) — the YOU panel's
+  // CURRENT BID figure. Other players' latest bids are computed per player
+  // in their own panel block (there is no single "opponent" with 4/6).
   const myLatestBid = user && auction ? [...auction.bids].reverse().find((b) => b.playerId === user.id)?.amount ?? null : null;
-  const oppLatestBid = auctionOpponent && auction ? [...auction.bids].reverse().find((b) => b.playerId === auctionOpponent.id)?.amount ?? null : null;
+  /** Steal target (Chaos only): the FIRST other player in seat order.
+   * Used ONLY for the right-panel "OPPONENT" heading in a 2-player room
+   * — the steal picker itself (below) offers every opposing-team player,
+   * not just this one. */
+  const auctionOpponent = room?.players.find((p) => p.id !== user?.id);
+  /** Steal targets (Phase 2, migration 0032): EVERY opposing-team player
+   * in seat order — odd seats Team A, even seats Team B. The picker
+   * offers each opponent's drafted characters grouped under their name,
+   * and never a teammate's. With 2 players this is exactly the one
+   * opponent, so the picker is unchanged there. */
+  const myAuctionTeam = user && room ? teamOfSeatIndex(room.players.findIndex((p) => p.id === user.id)) : null;
+  const stealOpponents = (room?.players || [])
+    .map((p, i) => ({ player: p, team: teamOfSeatIndex(i) }))
+    .filter(({ player, team }) => player.id !== user?.id && myAuctionTeam !== null && team !== myAuctionTeam);
+  /** The player whose decision it is right now, and their team — the
+   * turn indicator names both (Phase 2: "the opponent" is ambiguous
+   * with 4/6 players). Seat order is join order, so the team is the
+   * seat's parity (even seats Team A, odd seats Team B). */
+  const activeAuctionPlayer = auction?.turnPlayerId ? room?.players.find((p) => p.id === auction.turnPlayerId) : undefined;
+  const activeAuctionTeam = activeAuctionPlayer && room ? teamOfSeatIndex(room.players.findIndex((p) => p.id === activeAuctionPlayer.id)) : null;
+  const activeAuctionLabel = activeAuctionPlayer ? `${activeAuctionPlayer.name}${activeAuctionTeam ? ` (Team ${activeAuctionTeam})` : ""}` : "Opponent";
+  const auctionLeader = auction?.highBid ? room?.players.find((p) => p.id === auction.highBid!.playerId) : undefined;
   // Turns (Classic): only the active player may act. No team cap — a
   // player may win any number of the 9 lots.
   const isMyAuctionTurn = Boolean(user && auction && auction.status === "running" && auction.turnPlayerId === user.id);
@@ -839,14 +903,14 @@ export default function RoomPage() {
   const canPass = Boolean(isMyAuctionTurn && auctionSecondsLeft > 0 && !bidBusy && !lotTransitioning);
   // Defect 3: the unmissable turn banner (null during the transition —
   // the LOT N reveal owns the screen then — and when no lot is running).
-  const turnBanner = auctionTurnBanner({ running: auction?.status === "running", isMyTurn: isMyAuctionTurn, transitionActive: lotTransitioning, opponentName: auctionOpponent?.name || "Opponent" });
+  // The waiting text names the ACTIVE player (Phase 2), not "the opponent".
+  const turnBanner = auctionTurnBanner({ running: auction?.status === "running", isMyTurn: isMyAuctionTurn, transitionActive: lotTransitioning, activePlayerName: activeAuctionPlayer?.name || "Opponent" });
 
   // Lot status line — the video-verified texts, now turn-aware. "Your
-  // call" means it is YOUR turn; otherwise the named player is deciding.
-  // The insufficient-cash warning is the same red verbatim text from the
-  // video; the +$1 button is grey/disabled with it (canBid) while PASS
-  // stays open (canPass).
-  const oppName = auctionOpponent?.name || "Opponent";
+  // call" means it is YOUR turn; otherwise the named active player (with
+  // their team) is deciding. The insufficient-cash warning is the same
+  // red verbatim text from the video; the +$1 button is grey/disabled
+  // with it (canBid) while PASS stays open (canPass).
   const lotStatus: { text: string; warn: boolean } = lotTransitioning && auction
     ? { text: `${lotRevealText(auction.index, auction.poolSize)} — starting…`, warn: false }
     : bidBusy
@@ -856,12 +920,12 @@ export default function RoomPage() {
       : !auction?.highBid
         ? isMyAuctionTurn
           ? { text: "NO BIDS — Opening bid, your call", warn: false }
-          : { text: `${oppName} is deciding...`, warn: false }
+          : { text: `${activeAuctionLabel} is deciding...`, warn: false }
         : auction.highBid.playerId === user?.id
-          ? { text: `${oppName} is deciding...`, warn: false }
+          ? { text: `${activeAuctionLabel} is deciding...`, warn: false }
           : isMyAuctionTurn
             ? { text: `Price is $${auctionMin} — your call`, warn: false }
-            : { text: `${oppName} leads $${auction.highBid.amount}`, warn: false };
+            : { text: `${auctionLeader?.name || "Opponent"} leads $${auction.highBid.amount}`, warn: false };
 
   // §20 Power Scaling result for a finished auction (auction-only path —
   // never the simulator). Computed from the real drafted teams + the
@@ -1041,6 +1105,10 @@ export default function RoomPage() {
   };
   const start = async () => {
     if (room.players.length < 2) { setError("Need at least 2 players — add an AI opponent or invite a friend."); return; }
+    // Auction rooms start only at the exact configured count (2/4/6) —
+    // the button is disabled until full, and this guard is the backstop
+    // for a stale render or a race at the moment the last player joins.
+    if (room.mode === "auction" && room.players.length !== room.playerLimit) { setError(auctionStartWaitText || `Waiting for more players — Team A vs Team B needs ${room.playerLimit}.`); return; }
     // Defect 12: the START button used to sit disabled with a static
     // "START AUCTION" label while the start RPC + refetches ran — on a
     // slow connection that looked dead for seconds, which is the "lag at
@@ -1057,9 +1125,10 @@ export default function RoomPage() {
     await new Promise((r) => setTimeout(r, 0));
     try {
       if (room.mode === "auction") {
-        // Supabase mode: the SERVER picks the 9-character sequence
-        // (migration 0029) — the client never supplies or sees the pool.
-        // Local mode: shuffle here (single-browser demo, no secrecy need).
+        // Supabase mode: the SERVER picks the character sequence
+        // (migration 0032 — 9/12/18 lots by player count) — the client
+        // never supplies or sees the pool. Local mode: shuffle here
+        // (single-browser demo, no secrecy need).
         if (mode === "supabase") {
           const res = await rpcStartAuction(room.code);
           if (!res.ok) { setError(`Could not start the auction: ${res.error || "unknown error"}`); return; }
@@ -1367,8 +1436,7 @@ export default function RoomPage() {
     if (!picksMap) return;
     if (room.mode === "auction" ? auction?.status !== "done" : room.draft?.status !== "complete") return;
     const players = room.players;
-    const half = Math.ceil(players.length / 2);
-    const teamAPlayers = players.slice(0, half), teamBPlayers = players.slice(half);
+    const [teamAPlayers, teamBPlayers] = splitIntoTeams(players);
     const toFighters = (ps: typeof players): SimFighter[] => ps.flatMap((p) => (picksMap[p.id] || []).map((id) => { const c = getCharacter(id) || allCharacters().find((x) => x.id === id)!; return { id: c.id, name: c.name, universe: c.universe, stats: c.stats, abilities: c.abilities }; }));
     const teamA = toFighters(teamAPlayers), teamB = toFighters(teamBPlayers);
     // Level-up detection: the current user's XP before the battle, so the
@@ -1485,8 +1553,7 @@ export default function RoomPage() {
       if (err) { setError(err === "not-host" ? "Only the host can judge this match." : "Invalid judgement."); return; }
     }
     const players = room.players;
-    const half = Math.ceil(players.length / 2);
-    const teamAPlayers = players.slice(0, half), teamBPlayers = players.slice(half);
+    const [teamAPlayers, teamBPlayers] = splitIntoTeams(players);
     const picksMap = auction.wins;
     const toFighters = (ps: typeof players): SimFighter[] => ps.flatMap((p) => (picksMap[p.id] || []).map((id) => { const c = getCharacter(id) || allCharacters().find((x) => x.id === id)!; return { id: c.id, name: c.name, universe: c.universe, stats: c.stats, abilities: c.abilities }; }));
     const teamA = toFighters(teamAPlayers), teamB = toFighters(teamBPlayers);
@@ -1544,8 +1611,7 @@ export default function RoomPage() {
       // The battle must exist before votes can be recorded: create it
       // (idempotent — a second caller reuses the first battle).
       const players = room.players;
-      const half = Math.ceil(players.length / 2);
-      const teamAPlayers = players.slice(0, half), teamBPlayers = players.slice(half);
+      const [teamAPlayers, teamBPlayers] = splitIntoTeams(players);
       const toF = (ps: typeof players): SimFighter[] => ps.flatMap((p) => (auction.wins[p.id] || []).map((id) => { const c = getCharacter(id) || allCharacters().find((x) => x.id === id)!; return { id: c.id, name: c.name, universe: c.universe, stats: c.stats, abilities: c.abilities }; }));
       const teamA = toF(teamAPlayers), teamB = toF(teamBPlayers);
       const seed = `sdx-auction-vote-${teamA.map((f) => f.id).join("-")}-vs-${teamB.map((f) => f.id).join("-")}`;
@@ -1581,8 +1647,7 @@ export default function RoomPage() {
       // from their own browser since this page last polled.
       setBusy(true);
       const players = room.players;
-      const half = Math.ceil(players.length / 2);
-      const teamAPlayers = players.slice(0, half), teamBPlayers = players.slice(half);
+      const [teamAPlayers, teamBPlayers] = splitIntoTeams(players);
       const toF = (ps: typeof players): SimFighter[] => ps.flatMap((p) => (auction.wins[p.id] || []).map((id) => { const c = getCharacter(id) || allCharacters().find((x) => x.id === id)!; return { id: c.id, name: c.name, universe: c.universe, stats: c.stats, abilities: c.abilities }; }));
       const seed = `sdx-auction-vote-${toF(teamAPlayers).map((f) => f.id).join("-")}-vs-${toF(teamBPlayers).map((f) => f.id).join("-")}`;
       const created = await rpcCreateBattle(room.code, room.mode, seed, teamAPlayers.map((p) => p.id), teamBPlayers.map((p) => p.id), toF(teamAPlayers).map((f) => f.id), toF(teamBPlayers).map((f) => f.id));
@@ -1762,7 +1827,7 @@ export default function RoomPage() {
               <div className="sd-line" />
               <div className="sd-players">
                 <AnimatePresence>
-                  {room.players.map((p) => {
+                  {room.players.map((p, seatIdx) => {
                     const isHostCard = p.id === room.hostId;
                     const isOnline = onlineUsers.some((o) => o.userId === p.id);
                     const avUrl = p.id === user?.id ? user.avatarUrl ?? null : null;
@@ -1774,6 +1839,10 @@ export default function RoomPage() {
                             {isHostCard && <Crown className="sd-mini-crown" />}
                             {p.name}
                             {isHostCard && <span>(Host)</span>}
+                            {/* Auction seats are interleaved (Phase 2): odd
+                                seats Team A, even seats Team B. */}
+                            {room.mode === "auction" && <span> · Team {teamOfSeatIndex(seatIdx)}</span>}
+                            {p.isBot && <span> · 🤖 BOT</span>}
                           </strong>
                           <div className={`sd-status ${isOnline ? "" : "sd-off-status"}`}>
                             <i className={`sd-dot ${isOnline ? "" : "sd-off"}`} />
@@ -1788,7 +1857,7 @@ export default function RoomPage() {
                 {Array.from({ length: Math.max(0, room.playerLimit - room.players.length) }, (_, i) => (
                   <motion.button key={`invite-seat-${i}`} type="button" onClick={openInvite} onMouseEnter={hoverTick} initial={reduce ? false : { opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.4, delay: i * 0.08 }} whileHover={reduce ? undefined : { y: -2 }} className="sd-invite-slot">
                     <span className="sd-plus"><Plus /></span>
-                    <span><strong>Invite a Player</strong><small>Share the room code to join</small></span>
+                    <span><strong>Invite a Player</strong><small>Share the room code to join{room.mode === "auction" ? ` · Team ${teamOfSeatIndex(room.players.length + i)} seat` : ""}</small></span>
                   </motion.button>
                 ))}
               </div>
@@ -1800,8 +1869,11 @@ export default function RoomPage() {
               </div>
               {authLoading ? <p className="sd-notice" style={{ justifyContent: "center", marginTop: 17 }}>Loading…</p> : isHost ? (
                 /* START is host-only; the ≥2-player rule lives in start()
-                   (clicking with 1 player shows the error below). */
-                <motion.button onClick={() => { playCue("start-draft"); void start(); }} disabled={busy} onMouseEnter={hoverTick} whileHover={reduce ? undefined : { y: -2 }} whileTap={{ scale: 0.97 }} className="sd-start" title={room.players.length < 2 ? "Need at least 2 players — add an AI opponent or invite a friend." : undefined}>
+                   (clicking with 1 player shows the error below). Auction
+                   rooms start only at the exact configured count (2/4/6):
+                   the button is disabled until the room is full, with the
+                   wait explained in its title and the line below. */
+                <motion.button onClick={() => { playCue("start-draft"); void start(); }} disabled={busy || (room.mode === "auction" && !auctionPlayersFull)} onMouseEnter={hoverTick} whileHover={reduce ? undefined : { y: -2 }} whileTap={{ scale: 0.97 }} className="sd-start" title={room.mode === "auction" && !auctionPlayersFull ? auctionStartWaitText : room.players.length < 2 ? "Need at least 2 players — add an AI opponent or invite a friend." : undefined}>
                   <Play /> <span>{busy ? "STARTING…" : room.mode === "auction" ? "START AUCTION" : "START DRAFT"}</span> <span aria-hidden>»</span>
                 </motion.button>
               ) : !isMember ? (
@@ -1813,7 +1885,8 @@ export default function RoomPage() {
                     <button type="button" className="button" onClick={() => { playCue("click"); void joinAsGuest(); }} disabled={guestJoining} onMouseEnter={hoverTick} style={{ padding: "10px 14px", fontSize: 14 }}><Users /> {guestJoining ? "JOINING AS GUEST…" : "Play as Guest"}</button>
                   </div>
                 )
-              ) : <p className="sd-notice" style={{ justifyContent: "center", marginTop: 17 }}>Waiting for the host to start the {room.mode === "auction" ? "auction" : "draft"}…</p>}
+              ) : <p className="sd-notice" style={{ justifyContent: "center", marginTop: 17 }}>Waiting for the host to start the {room.mode === "auction" ? "auction" : "draft"}{room.mode === "auction" && !auctionPlayersFull ? ` — ${auctionStartWaitText}` : ""}…</p>}
+              {room.mode === "auction" && !auctionPlayersFull && <p className="sd-notice" style={{ justifyContent: "center", marginTop: 12 }}>{auctionStartWaitText}</p>}
               {error && <p className="text-sm text-[#fecaca] w-full" style={{ marginTop: 12 }}>{error}</p>}
             </motion.div>
           </motion.div>
@@ -1888,7 +1961,7 @@ export default function RoomPage() {
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-4">
           <AnimatePresence>
-            {room.players.map((p) => {
+            {room.players.map((p, seatIdx) => {
               const isHostCard = p.id === room.hostId;
               const isOnline = onlineUsers.some((o) => o.userId === p.id);
               return (
@@ -1900,6 +1973,8 @@ export default function RoomPage() {
                       {isHostCard && <Crown size={15} className="text-gold shrink-0" />}
                       <span className="truncate">{p.name}</span>
                       {isHostCard && <span className="text-accent shrink-0">(Host)</span>}
+                      {room.mode === "auction" && <span className="shrink-0 text-xs font-bold text-muted">Team {teamOfSeatIndex(seatIdx)}</span>}
+                      {p.isBot && <span className="shrink-0 text-xs font-bold text-muted">🤖 BOT</span>}
                     </div>
                     <div className="text-sm mt-0.5">
                       {isOnline ? <span className="text-[#86efac] font-bold">● Online</span> : !p.isBot ? <span className="text-muted font-bold">○ Offline</span> : null}
@@ -1919,7 +1994,7 @@ export default function RoomPage() {
               <span className="relative flex items-center justify-center w-14 h-14 shrink-0 rounded-full border-2 border-[#f4afc7]/70 bg-[#f2a0bc]/15 text-[#edf0f3]"><Plus size={26} /></span>
               <span className="relative min-w-0">
                 <span className="block font-black text-base">Invite a Player</span>
-                <span className="block text-sm text-muted mt-0.5">Share the room code to join</span>
+                <span className="block text-sm text-muted mt-0.5">Share the room code to join{room.mode === "auction" ? ` · Team ${teamOfSeatIndex(room.players.length + i)} seat` : ""}</span>
               </span>
             </motion.button>
           ))}
@@ -1937,7 +2012,7 @@ export default function RoomPage() {
             </div>
             <div className="flex flex-wrap gap-3 items-center w-full sm:w-auto sm:ms-auto">
               {authLoading ? <p className="text-sm text-muted">Loading…</p> : isHost ? (
-                <motion.button onClick={() => { playCue("start-draft"); void start(); }} disabled={busy} onMouseEnter={hoverTick} whileHover={reduce ? undefined : { y: -2 }} whileTap={{ scale: 0.97 }} className="relative gradient-bg rounded-xl px-6 sm:px-8 py-3.5 font-black flex items-center gap-2 disabled:opacity-50 w-full sm:w-auto justify-center text-base">
+                <motion.button onClick={() => { playCue("start-draft"); void start(); }} disabled={busy || (room.mode === "auction" && !auctionPlayersFull)} title={room.mode === "auction" && !auctionPlayersFull ? auctionStartWaitText : undefined} onMouseEnter={hoverTick} whileHover={reduce ? undefined : { y: -2 }} whileTap={{ scale: 0.97 }} className="relative gradient-bg rounded-xl px-6 sm:px-8 py-3.5 font-black flex items-center gap-2 disabled:opacity-50 w-full sm:w-auto justify-center text-base">
                   <Play size={18} className="relative" /> <span className="relative">{busy ? "STARTING…" : room.mode === "auction" ? "START AUCTION" : "START DRAFT"}</span> <span aria-hidden className="relative">»</span>
                 </motion.button>
               ) : !isMember ? (
@@ -1949,8 +2024,9 @@ export default function RoomPage() {
                     </>
                   )}
                 </div>
-              ) : <p className="text-sm text-muted">Waiting for the host to start the {room.mode === "auction" ? "auction" : "draft"}…</p>}
+              ) : <p className="text-sm text-muted">Waiting for the host to start the {room.mode === "auction" ? "auction" : "draft"}{room.mode === "auction" && !auctionPlayersFull ? ` — ${auctionStartWaitText}` : ""}…</p>}
             </div>
+            {room.mode === "auction" && !auctionPlayersFull && <p className="text-sm text-muted mt-3">{auctionStartWaitText}</p>}
             {error && <p className="text-sm text-[#fecaca] w-full">{error}</p>}
           </div>
         )}
@@ -2149,7 +2225,7 @@ export default function RoomPage() {
               </div>
               <div className="sdx-auc-bidpill">
                 {auction.highBid ? (
-                  auction.highBid.playerId === user?.id ? <>YOUR BID <strong>${auction.highBid.amount}</strong></> : <>OPPONENT LEADS <strong>${auction.highBid.amount}</strong></>
+                  auction.highBid.playerId === user?.id ? <>YOUR BID <strong>${auction.highBid.amount}</strong></> : <>{(auctionLeader?.name || "Opponent").toUpperCase()} LEADS <strong>${auction.highBid.amount}</strong></>
                 ) : <>UP FOR AUCTION <strong>${AUCTION_STARTING_BID}</strong></>}
               </div>
               {/* Lot status line — always exactly one video-verified status
@@ -2200,22 +2276,34 @@ export default function RoomPage() {
                   effects via applyAuctionAbility; DISABLED in Classic and
                   Ranked with the reason shown. The bot never uses them. */}
               <AuctionAbilities mode={auctionConfig.mode} usesLeft={abilityUsesLeft} onUse={(id) => void applyAuctionAbility(id)} />
-              {stealPicking && auctionOpponent && (
+              {stealPicking && (
                 <div className="sdx-auc-steal" data-testid="steal-picker" role="dialog" aria-label="Choose a character to steal">
-                  <p className="font-bold">Steal one character from {auctionOpponent.name}&apos;s team (1 per match):</p>
-                  {winsOf(auction, auctionOpponent.id).length === 0 ? (
-                    <p className="text-sm text-muted mt-1">{auctionOpponent.name} hasn&apos;t drafted anyone yet — nothing to steal.</p>
+                  <p className="font-bold">Steal one character from an opposing team (1 per match):</p>
+                  {stealOpponents.length === 0 ? (
+                    <p className="text-sm text-muted mt-1">No opposing player in the room yet — nothing to steal.</p>
                   ) : (
-                    <div className="flex flex-wrap gap-2 mt-2">
-                      {winsOf(auction, auctionOpponent.id).map((id) => {
-                        const c = allCharacters().find((x) => x.id === id);
-                        return (
-                          <button key={id} type="button" onClick={() => setStealConfirm(id)} className={`rounded-lg border px-3 py-2 text-sm font-bold ${stealConfirm === id ? "border-[#f2a0bc] bg-[#f2a0bc]/20" : "border-white/20 bg-white/5"}`}>
-                            {c?.name || id}
-                          </button>
-                        );
-                      })}
-                    </div>
+                    stealOpponents.map(({ player: op, team: opTeam }) => {
+                      const opWins = winsOf(auction, op.id);
+                      return (
+                        <div key={op.id} className="mt-2">
+                          <p className="text-sm font-bold">Steal one character from {op.name}&apos;s team (Team {opTeam}):</p>
+                          {opWins.length === 0 ? (
+                            <p className="text-sm text-muted mt-1">{op.name} hasn&apos;t drafted anyone yet — nothing to steal.</p>
+                          ) : (
+                            <div className="flex flex-wrap gap-2 mt-2">
+                              {opWins.map((id) => {
+                                const c = allCharacters().find((x) => x.id === id);
+                                return (
+                                  <button key={id} type="button" onClick={() => setStealConfirm(id)} className={`rounded-lg border px-3 py-2 text-sm font-bold ${stealConfirm === id ? "border-[#f2a0bc] bg-[#f2a0bc]/20" : "border-white/20 bg-white/5"}`}>
+                                    {c?.name || id}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
                   )}
                   {stealConfirm && (
                     <p className="text-sm mt-2" role="status">
@@ -2242,7 +2330,10 @@ export default function RoomPage() {
                 ))}
               </div>
             </div>
-            {/* RIGHT — OPPONENT: their balance, leading bid, drafted list. */}
+            {/* RIGHT — OTHER PLAYERS (Phase 2): one block per other player,
+                each with their team badge, balance, latest bid and drafted
+                list with prices paid. With 2 players this is exactly the
+                old single-opponent panel (same figures, same order). */}
             <div className="glass sdx-auc-panel">
               {/* "HA" taunt — big red laugh near the opponent panel while the
                   opponent-win (SOLD) celebration is up; it auto-dismisses
@@ -2250,15 +2341,30 @@ export default function RoomPage() {
               {celebration?.kind === "sold" && celebration.lotIndex === auction?.index && (
                 <div className="sdx-auc-ha" aria-hidden>HA</div>
               )}
-              <h3 className="sdx-auc-panel-head"><Users size={20} /> OPPONENT{auctionOpponent ? <small>· {auctionOpponent.name}</small> : null}{auctionOpponent?.isBot ? <small> · 🤖 BOT</small> : null}</h3>
-              <p className="sdx-auc-balance-label">OPPONENT BALANCE</p>
-              <div className="sdx-auc-stats">
-                <div className="sdx-auc-stat"><small>BUDGET</small><b>{auctionOpponent ? `$${balanceOf(auction, auctionOpponent.id)}` : "—"}</b></div>
-                <div className="sdx-auc-stat"><small>LEADING</small><b>{oppLatestBid !== null ? `$${oppLatestBid}` : "—"}</b></div>
-              </div>
-              <p className="sdx-auc-minbid">{auctionOpponent ? <>Spent <b>${auctionStartBalance - balanceOf(auction, auctionOpponent.id)}</b> of ${auctionStartBalance}</> : "No opponent in the room yet"}</p>
-              <div className="sdx-auc-drafted">DRAFTED ({auctionOpponent ? winsOf(auction, auctionOpponent.id).length : 0})</div>
-              <AuctionDraftedList ids={auctionOpponent ? winsOf(auction, auctionOpponent.id) : []} amounts={auctionAmountFor} />
+              <h3 className="sdx-auc-panel-head"><Users size={20} /> {room.players.filter((p) => p.id !== user?.id).length === 1 ? <>OPPONENT{auctionOpponent ? <small>· {auctionOpponent.name}</small> : null}{auctionOpponent?.isBot ? <small> · 🤖 BOT</small> : null}</> : "OTHER PLAYERS"}</h3>
+              {room.players.filter((p) => p.id !== user?.id).map((op) => {
+                const opSeat = room.players.findIndex((p) => p.id === op.id);
+                const opLatestBid = auction ? [...auction.bids].reverse().find((b) => b.playerId === op.id)?.amount ?? null : null;
+                const opWins = winsOf(auction, op.id);
+                return (
+                  <div key={op.id} className="mt-3 first:mt-0">
+                    {room.players.filter((p) => p.id !== user?.id).length > 1 && (
+                      <p className="font-black text-sm">{op.name} · Team {teamOfSeatIndex(opSeat)}{op.isBot ? " · 🤖 BOT" : ""}</p>
+                    )}
+                    <p className="sdx-auc-balance-label">{room.players.filter((p) => p.id !== user?.id).length > 1 ? "BALANCE" : "OPPONENT BALANCE"}</p>
+                    <div className="sdx-auc-stats">
+                      <div className="sdx-auc-stat"><small>BUDGET</small><b>${balanceOf(auction, op.id)}</b></div>
+                      <div className="sdx-auc-stat"><small>LEADING</small><b>{opLatestBid !== null ? `$${opLatestBid}` : "—"}</b></div>
+                    </div>
+                    <p className="sdx-auc-minbid">Spent <b>${auctionStartBalance - balanceOf(auction, op.id)}</b> of ${auctionStartBalance}</p>
+                    <div className="sdx-auc-drafted">DRAFTED ({opWins.length})</div>
+                    <AuctionDraftedList ids={opWins} amounts={auctionAmountFor} />
+                  </div>
+                );
+              })}
+              {room.players.filter((p) => p.id !== user?.id).length === 0 && (
+                <p className="text-sm text-muted mt-2">No opponent in the room yet</p>
+              )}
             </div>
           </motion.div>
           {/* Mobile sticky bidding bar (§34): a direct child of
@@ -2313,7 +2419,7 @@ export default function RoomPage() {
             <p className="text-sm font-bold mt-2">A rematch room was created: <Link href={`/room/${room.rematchCode}`} className="text-accent font-bold">Join room {room.rematchCode}</Link> — a fresh match with new characters.</p>
           )}
           <div className="grid md:grid-cols-2 gap-4 mt-4">
-            {[room.players.slice(0, Math.ceil(room.players.length / 2)), room.players.slice(Math.ceil(room.players.length / 2))].map((group, gi) => {
+            {splitIntoTeams(room.players).map((group, gi) => {
               const base = teamStats(group.map((p) => p.id), auction.wins);
               // Defect 2 (synergy mismatch): teamStats uses the
               // keyword-boosted teamSynergy (rating.ts), which adds up to
@@ -2334,7 +2440,9 @@ export default function RoomPage() {
                     <StatBar label="Durability" value={Math.round(s.chars.reduce((a, c) => a + c.stats.durability, 0) / Math.max(1, s.chars.length))} color="#00E89D" />
                     <StatBar label="Abilities" value={Math.round(s.chars.reduce((a, c) => a + c.stats.abilities, 0) / Math.max(1, s.chars.length))} />
                   </div>
-                  <div className="flex flex-wrap gap-2 mt-4">{s.chars.map((c) => <span key={c.id} className="bg-white/10 rounded-full px-3 py-1 text-xs font-bold">{c.name} · {overallRating(c.stats)}</span>)}</div>
+                  {/* Drafted list, grouped by team: who won each character
+                      and what they paid for it (from the closed-lot history). */}
+                  <div className="flex flex-wrap gap-2 mt-4">{s.chars.map((c) => { const h = auction.history.find((x) => x.characterId === c.id); const winnerName = h?.winnerId ? room.players.find((p) => p.id === h.winnerId)?.name : null; return <span key={c.id} className="bg-white/10 rounded-full px-3 py-1 text-xs font-bold">{c.name} · {winnerName || "—"}{h?.amount !== null && h?.amount !== undefined ? ` · $${h.amount}` : ""} · {overallRating(c.stats)}</span>; })}</div>
                 </div>
               );
             })}
@@ -2397,7 +2505,7 @@ export default function RoomPage() {
         <div className="mt-6">
           <h2 className="text-2xl font-black">Draft Complete — Team Power Analysis</h2>
           <div className="grid md:grid-cols-2 gap-4 mt-4">
-            {[room.players.slice(0, Math.ceil(room.players.length / 2)), room.players.slice(Math.ceil(room.players.length / 2))].map((group, gi) => {
+            {splitIntoTeams(room.players).map((group, gi) => {
               const s = teamStats(group.map((p) => p.id));
               return (
                 <div key={gi} className="glass rounded-2xl p-5">

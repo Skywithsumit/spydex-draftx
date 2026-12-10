@@ -15,7 +15,7 @@
 //  - Speed: a bid resets the lot timer to 5s (not 20s).
 //  - Mega: $50 balance, Lot 1/15.
 //  - Legendary (create flow): the generated pool is all overall >= 90.
-//  - Single Anime (create flow, Dragon Ball): Lot 1/7, pool = the 7 DB chars.
+//  - Single Anime (create flow, Dragon Ball): Lot 1/8, pool = the 8 DB chars.
 //  - Custom (create flow): $50 / 15 lots / 10s / Host Judging + abilities on.
 //  - Practice: bot labelled BOT everywhere (header banner, opponent panel),
 //    RUN BATTLE shows the practice result panel, no battle record, no XP.
@@ -41,7 +41,7 @@ const seedUser = `(() => {
 const POOL = ["beerus", "goku-ui", "gojo", "saitama", "sukuna", "naruto-kcm", "luffy-gear5", "ichigo-bankai", "goku-base"];
 // Overall >= 90 (computed from src/lib/data.ts ratingOf — independent list).
 const LEGENDARY_IDS = new Set(["naruto-kcm", "sasuke-rinnegan", "madara", "jiraiya", "goku-ui", "vegeta-ue", "frieza", "luffy-gear5", "shanks", "kaido", "ichigo-final", "aizen", "gojo", "sukuna", "muzan", "saitama", "garou", "all-might", "shigaraki", "hisoka", "netero", "jinwoo", "makima", "mewtwo", "koro-sensei", "guts", "griffith", "jotaro-kujo", "dio-brando", "itachi", "beerus", "sinbad", "featherine", "artoria", "chrollo", "ichibe", "ainz", "mob"]);
-const DB_IDS = new Set(["goku-base", "goku-ui", "vegeta-base", "vegeta-ue", "frieza", "broly", "beerus"]);
+const DB_IDS = new Set(["goku-base", "goku-ui", "vegeta-base", "vegeta-ue", "frieza", "broly", "beerus", "krillin"]);
 
 const exe = process.env.CHROMIUM_EXE || `${process.env.HOME}/.cache/ms-playwright/chromium_headless_shell-1187/chrome-linux/headless_shell`;
 const results = [];
@@ -109,7 +109,7 @@ const browser = await chromium.launch({ executablePath: exe });
   check("create: Legendary summary $20 · 9 lots · 20s + 90+ pool text", (await summary() || "").includes("$20 · 9 lots · 20s per lot") && (await page.textContent("body") || "").includes("overall rating 90+"));
   await variant.selectOption("single");
   await page.locator("#single-universe").selectOption("dragon-ball");
-  check("create: Single Anime Dragon Ball shows 7 lots", (await summary() || "").includes("7 lots"), await summary() || "");
+  check("create: Single Anime Dragon Ball shows 8 lots", (await summary() || "").includes("8 lots"), await summary() || "");
   await variant.selectOption("custom");
   check("create: Custom defaults to Classic ($20 · 9 lots · 20s)", (await summary() || "").includes("$20 · 9 lots · 20s per lot"), await summary() || "");
   await page.locator("#custom-budget").selectOption("50");
@@ -272,7 +272,7 @@ for (const [code, mode, cfg] of [["CLAS01", "classic", classicCfg], ["RANK01", "
   await ctx.close();
 }
 
-// ---------- Part 7: Single Anime via create flow — Dragon Ball, 7 lots ----------
+// ---------- Part 7: Single Anime via create flow — Dragon Ball, 8 lots ----------
 {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   await ctx.addInitScript(seedUser);
@@ -286,11 +286,11 @@ for (const [code, mode, cfg] of [["CLAS01", "classic", classicCfg], ["RANK01", "
   await page.getByRole("button", { name: "CREATE ROOM" }).click();
   await page.getByRole("button", { name: /Add AI opponent/ }).first().click();
   await page.getByRole("button", { name: "START AUCTION" }).click();
-  await page.getByText(/Lot 1\/7/).waitFor({ timeout: 15000 });
+  await page.getByText(/Lot 1\/8/).waitFor({ timeout: 15000 });
   const room = await readRoom(page);
   const pool = room.auction?.pool || [];
-  check("single: Dragon Ball auctions all 7 series characters (Lot 1/7)", pool.length === 7, `${pool.length}: ${pool.join(",")}`);
-  check("single: pool is exactly the Dragon Ball roster", pool.length === 7 && pool.every((id) => DB_IDS.has(id)) && new Set(pool).size === 7, pool.join(","));
+  check("single: Dragon Ball auctions all 8 series characters (Lot 1/8)", pool.length === 8, `${pool.length}: ${pool.join(",")}`);
+  check("single: pool is exactly the Dragon Ball roster", pool.length === 8 && pool.every((id) => DB_IDS.has(id)) && new Set(pool).size === 8, pool.join(","));
   await page.screenshot({ path: `${OUT}/06-single-anime.png` });
   await ctx.close();
 }

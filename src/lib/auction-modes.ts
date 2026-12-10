@@ -4,7 +4,11 @@
 // budget / lots / decision timer / character pool / abilities / interactions
 // / result method. There are no fake modes — a mode id that is not in
 // AUCTION_MODE_CONFIGS cannot be started (resolveAuctionConfig throws).
-// Default stays Classic: $20 / 9 lots / 20 s / Power Scaling (spec §28).
+// Default stays Classic: $20 / 9 lots / 20 s / Power Scaling (spec §28)
+// — 9 lots is the 2-player count. Lots scale with the player count
+// (Sumit decision 2026-12-10 13:04 IST: "4-player 12 lots, 6-player
+// 18 lots"): see AUCTION_LOTS_BY_PLAYERS / effectiveAuctionLots below.
+// Mega keeps 15 lots at any count and Custom keeps the host's choice.
 //
 // Pool kinds:
 //   all       — the whole roster (Classic, Chaos, Speed, Mega, Ranked, Practice)
@@ -160,6 +164,41 @@ export const CLASSIC_AUCTION_CONFIG: AuctionModeConfig = {
   singleUniverse: null,
 };
 
+/**
+ * Lots by player count (Sumit decision 2026-12-10 13:04 IST: "4-player
+ * 12 lots, 6-player 18 lots"). The table applies to every fixed mode
+ * whose base is 9 lots (classic / ranked / chaos / speed / legendary /
+ * single / practice), multiplayer AND solo alike — solo follows the same
+ * rule (solo 2p = 9, solo 4p = 12, solo 6p = 18). $20 per player and all
+ * other rules are unchanged. Unknown counts fall back to 9 (the old
+ * default — e.g. 1-player seeded fixtures that never start a real match).
+ */
+export const AUCTION_LOTS_BY_PLAYERS: Record<number, number> = { 2: 9, 4: 12, 6: 18 };
+
+/**
+ * The lot count a match with this config actually runs at the given
+ * player count. Mega KEEPS its 15 lots at any count (15 lots is Mega's
+ * identity — making it 9 at 2p would destroy the mode); Custom KEEPS the
+ * host-chosen lots (1–20). Every other fixed mode follows the 9/12/18
+ * table. The server mirror is migration 0032's start_auction, which
+ * applies the same rule from the real room player count.
+ */
+export function effectiveAuctionLots(config: AuctionModeConfig, playerCount: number): number {
+  if (config.mode === "mega") return 15;
+  if (config.mode === "custom") return config.lots;
+  return AUCTION_LOTS_BY_PLAYERS[playerCount] ?? 9;
+}
+
+/** A copy of `config` with `lots` set to the effective count for
+ * `playerCount` (same object when nothing changes). Callers that know
+ * the room size — the room page at start/rematch, the create page for
+ * its display — resolve through here so the pool, the lot counter and
+ * the result all agree on one number. */
+export function withPlayerCount(config: AuctionModeConfig, playerCount: number): AuctionModeConfig {
+  const lots = effectiveAuctionLots(config, playerCount);
+  return lots === config.lots ? config : { ...config, lots };
+}
+
 export const AUCTION_LEGENDARY_MIN_OVERALL = 90;
 
 /**
@@ -288,7 +327,7 @@ export function selectAuctionPool(
 
   if (config.poolKind === "single") {
     const inUniverse = characters.filter((c) => c.universe === config.singleUniverse);
-    // Most series hold fewer than 9 characters (Dragon Ball: 7, Bleach:
+    // Most series hold fewer than 9 characters (Dragon Ball: 8, Bleach:
     // 6, Pokémon: 3) — a Single Anime match auctions EVERY character in
     // the series instead of failing or padding with other series (which
     // would break the "one series only" promise). At least 2 are needed
@@ -315,8 +354,8 @@ export function selectAuctionPool(
     const mid = characters.filter((c) => c.overall >= 78 && c.overall < 90);
     const low = characters.filter((c) => c.overall < 78);
     // Split the lots as evenly as possible across the three tiers
-    // (9 lots → 3/3/3; 15 lots → 5/5/5; 5 lots → 2/2/1), then top up
-    // from anywhere when a tier is short.
+    // (9 lots → 3/3/3; 12 lots → 4/4/4; 15 lots → 5/5/5; 18 lots →
+    // 6/6/6; 5 lots → 2/2/1), then top up from anywhere when a tier is short.
     const per = Math.floor(lots / 3);
     const extra = lots % 3;
     const want = [per + (extra > 0 ? 1 : 0), per + (extra > 1 ? 1 : 0), per];

@@ -106,10 +106,10 @@ check("config: roleCount 3 and 8 are accepted", validateRoomConfig(cfg({ roleCou
 check("config: a valid config has no errors", validateRoomConfig(cfg()).length === 0);
 
 // ---------- 5. Pools ----------
-check("pool: Naruto pool has 9 characters (real roster)", poolForRoomAnime("naruto").length === 9, String(poolForRoomAnime("naruto").length));
-check("pool: One Piece pool has 7 characters", poolForRoomAnime("one-piece").length === 7);
-check("pool: JJK pool has 4 characters", poolForRoomAnime("jujutsu-kaisen").length === 4);
-check("pool: All Anime pool is the full 92-character roster (§18 expansion)", poolForRoomAnime("all").length === CHARACTERS.length && CHARACTERS.length === 92);
+check("pool: Naruto pool has 11 characters (real roster)", poolForRoomAnime("naruto").length === 11, String(poolForRoomAnime("naruto").length));
+check("pool: One Piece pool has 9 characters", poolForRoomAnime("one-piece").length === 9);
+check("pool: JJK pool has 5 characters", poolForRoomAnime("jujutsu-kaisen").length === 5);
+check("pool: All Anime pool is the full 102-character roster (§18 expansion + low-tier expansion)", poolForRoomAnime("all").length === CHARACTERS.length && CHARACTERS.length === 102);
 
 // ---------- 6. Fair vs Chaos tiering ----------
 {

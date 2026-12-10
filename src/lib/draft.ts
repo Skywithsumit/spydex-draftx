@@ -39,10 +39,14 @@ export function remainingBudgetFor(d: DraftState, playerId: string): number {
  * drafting stars and the cheap pool is untouched. The trade-off is
  * documented: in 3–5 player rooms, opponents deliberately drafting the
  * cheapest characters can strand a heavy early spender. Budget rooms are
- * capped at 5 players because 6+ star-first drafts stall in round 5 —
- * the $2 pool (16 deep) cannot serve 6+ players needing cheap finishers.
- * It is a playability limit, not an arithmetic one: the cheapest 30
- * characters cost $74, well under a 6-player combined budget of $120.)
+ * capped at 5 players (playability limit, unchanged by the low-tier
+ * expansion — lifting it is a product decision): the OLD justification,
+ * "6+ star-first drafts stall in round 5 — the $2 pool (16 deep) cannot
+ * serve 6+ players needing cheap finishers", no longer holds — the $2
+ * pool is now 26 deep, the cheapest 30 characters cost $64 (was $74),
+ * and a 6-player rating-first drive completes (see test-logic.ts).
+ * It was never an arithmetic limit: the cheapest 30 characters cost $64,
+ * well under a 6-player combined budget of $120.)
  */
 export function minCompletionCost(d: DraftState, playerId: string, candidateId: string): number {
   if (!d.budget || !d.prices) return 0;

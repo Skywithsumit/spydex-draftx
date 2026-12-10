@@ -72,6 +72,27 @@ const liveRoom = (code) => ({
   createdAt: "2026-12-08T10:00:00.000Z",
 });
 
+// Phase 2: the mobile sticky check (Part 2) seeds a REALISTIC 2-player
+// room instead of the 1-player liveRoom. A real auction always has an
+// opponent, and the 1-player seed's short "No opponent in the room yet"
+// panel shortened .sdx-auction on mobile, so the sticky bar (a child of
+// .sdx-auction) could not reach the viewport bottom — it missed the
+// suite's 40 px threshold by 0.22 px (barBottom 803.78 vs >= 804). With
+// the full opponent panel the section is tall enough and the bar pins
+// exactly. Loosening the threshold would have hidden a real layout
+// difference; Part 1 keeps the 1-player seed (its flow assumes the
+// human holds every turn).
+const liveRoom2p = (code) => ({
+  ...liveRoom(code),
+  players: [{ id: "demo-user", name: "DemoDrafter" }, bot1],
+  auction: {
+    ...liveRoom(code).auction,
+    players: ["demo-user", "bot-1"],
+    balances: { "demo-user": 20, "bot-1": 20 },
+    wins: { "demo-user": [], "bot-1": [] },
+  },
+});
+
 const doneRoom = (code, winsA, winsB, balA, balB) => ({
   code, name: "Auction Game Done Room", hostId: "demo-user", hostName: "DemoDrafter",
   mode: "auction", universe: "all", teamSize: 5, rounds: 5, timerSec: 60, playerLimit: 2,
@@ -194,7 +215,7 @@ const browser = await chromium.launch({ executablePath: exe });
 // ---------- Part 2: sticky bidding controls — mobile 390 ----------
 {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
-  await ctx.addInitScript(seedRoom(liveRoom("AG01"), withEndsAt(25000)));
+  await ctx.addInitScript(seedRoom(liveRoom2p("AG01"), withEndsAt(25000)));
   const page = await ctx.newPage();
   trackErrors(page, "gameplay-mobile");
   await page.goto(`${BASE}/room/AG01`, { waitUntil: "networkidle" });

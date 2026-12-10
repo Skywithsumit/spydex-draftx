@@ -1,0 +1,22 @@
+/* Scoped styles: no global website overrides. */
+.spydex-room-cards { display:grid; gap:16px; width:100%; max-width:850px; margin-inline:auto; font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; }
+.spydex-room-card { --accent:#ff77b5; --edge:#ff5fa8; --glow:255,65,145; --base:#20131f; position:relative; isolation:isolate; overflow:hidden; box-sizing:border-box; min-height:240px; border:1.5px solid var(--edge); border-radius:21px; background:var(--base); color:#fff; box-shadow:0 0 14px rgba(var(--glow),.32),inset 0 0 12px rgba(var(--glow),.13); display:flex; align-items:stretch; }
+.spydex-room-card--join { --accent:#70ffa9; --edge:#47c887; --glow:53,238,137; --base:#0d2b24; min-height:216px; box-shadow:0 0 12px rgba(var(--glow),.13),inset 0 0 10px rgba(var(--glow),.10); }
+.spydex-room-card::before { content:''; position:absolute; inset:0; z-index:-2; background-image:var(--art); background-position:right center; background-repeat:no-repeat; background-size:auto 100%; }
+.spydex-room-card--play { --art:url('./assets/play-online.webp'); }
+.spydex-room-card--join { --art:url('./assets/join-room.webp'); }
+.spydex-room-card::after { content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg,var(--base) 0%,var(--base) 22%,color-mix(in srgb,var(--base) 92%,transparent) 35%,color-mix(in srgb,var(--base) 38%,transparent) 59%,transparent 83%); pointer-events:none; }
+.spydex-room-content { padding:18px 22px 17px; position:relative; display:flex; flex-direction:column; align-items:flex-start; width:100%; box-sizing:border-box; }
+.spydex-room-icon { width:35px; height:35px; display:grid; place-items:center; color:#fff; background:linear-gradient(145deg,rgba(var(--glow),.24),rgba(var(--glow),.03)); border:1px solid rgba(var(--glow),.8); border-radius:10px; box-shadow:inset 0 0 10px rgba(var(--glow),.2); margin-bottom:10px; }
+.spydex-room-icon svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; }
+.spydex-room-title { font-size:clamp(29px,7.8vw,43px); line-height:.93; letter-spacing:-.045em; font-weight:900; font-style:italic; margin:0; color:#fff; }
+.spydex-room-title span { display:block; color:var(--accent); }
+.spydex-room-title::after { content:''; display:block; width:44px; height:3px; margin-top:7px; background:var(--accent); transform:skewX(-24deg); }
+.spydex-room-description { font-size:clamp(12px,3.25vw,15px); line-height:1.2; margin:10px 0 15px; max-width:64%; color:#f3f0f3; font-weight:500; }
+.spydex-room-button { font:inherit; font-size:clamp(12px,3.4vw,15px); font-weight:800; color:white; border:1.5px solid #fff; border-radius:999px; background:linear-gradient(115deg,rgba(var(--glow),.82),rgba(var(--glow),.28)); box-shadow:0 0 11px rgba(var(--glow),.9),inset 0 0 8px rgba(var(--glow),.7); min-height:39px; padding:7px 15px; display:inline-flex; align-items:center; justify-content:space-between; gap:16px; cursor:pointer; margin-top:auto; white-space:nowrap; transition:transform .18s ease,filter .18s ease; }
+.spydex-room-button::after { content:'→'; font-size:1.45em; line-height:1; font-weight:500; }
+.spydex-room-button:focus-visible { outline:3px solid white; outline-offset:4px; }
+@media (hover:hover) { .spydex-room-button:hover { filter:brightness(1.2); transform:translateY(-2px); } }
+.spydex-room-button:active { transform:scale(.97); }
+@media(min-width:760px) { .spydex-room-cards { grid-template-columns:repeat(2,minmax(0,1fr)); } .spydex-room-card { min-height:252px; } }
+@media(prefers-reduced-motion:reduce) { .spydex-room-button { transition:none; } }

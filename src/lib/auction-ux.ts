@@ -84,17 +84,20 @@ export type AuctionTurnBanner =
 /** Defect 3: the turn banner. Null whenever there is nothing to act on
  * (no running lot) or while the lot-transition reveal is up (the reveal
  * owns the screen then). Otherwise exactly one of two unmistakable
- * states — never just "the buttons look enabled". */
+ * states — never just "the buttons look enabled". The waiting text names
+ * the ACTIVE player (Phase 2: with 4/6 players "the opponent" is
+ * ambiguous — there are several), never a generic opponent. */
 export function auctionTurnBanner(args: {
   running: boolean;
   isMyTurn: boolean;
   transitionActive: boolean;
-  opponentName: string;
+  /** Name of the player whose decision it is right now. */
+  activePlayerName: string;
 }): AuctionTurnBanner | null {
   if (!args.running || args.transitionActive) return null;
   return args.isMyTurn
     ? { kind: "your-turn", text: "YOUR TURN — decide now! +$1 or PASS" }
-    : { kind: "waiting", text: `${args.opponentName} is deciding…` };
+    : { kind: "waiting", text: `${args.activePlayerName} is deciding…` };
 }
 
 /** Defect 6: the lot-change reveal headline ("LOT 2 OF 9"). 1-based for

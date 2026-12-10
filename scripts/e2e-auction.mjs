@@ -128,11 +128,16 @@ const browser = await chromium.launch({ executablePath: exe });
   check("create: team size locks to 5 in auction mode", await page.getByText("Team size (draft rounds): 5").count() > 0);
   const universeSelect = page.locator('select:has(option[value="naruto"])');
   check("create: universe locks to Multiverse in auction mode", await universeSelect.isDisabled());
-  check("create: player limit shows 2 in auction mode", await page.getByText("Player limit: 2 (2 players only in auction mode)").count() > 0);
+  // Phase 2: auction no longer hardcodes 2 players — the create page now
+  // offers a 2/4/6 selector (1v1 / 2v2 / 3v3, Team A vs Team B), default 2.
+  check("create: player limit offers 2/4/6 in auction mode (Team A vs Team B)", await page.getByText("Player limit: 2 (2, 4 or 6 players in auction mode — Team A vs Team B)").count() > 0 && await page.getByRole("button", { name: "2 players (1v1)", exact: true }).count() === 1 && await page.getByRole("button", { name: "4 players (2v2)", exact: true }).count() === 1 && await page.getByRole("button", { name: "6 players (3v3)", exact: true }).count() === 1);
   // Modes worker (2026-12-10): the balance line now shows the selected
   // variant's config — Classic is $20 · 9 lots · 20s per lot.
   check("create: balance is fixed $20 — no picker, no presets", await page.getByText("Starting balance per player: $20 · 9 lots · 20s per lot").count() > 0 && (await page.getByRole("button", { name: "$30", exact: true }).count()) === 0 && (await page.getByLabel("Custom starting balance").count()) === 0);
-  check("create: auction explainer says $20 each, $0 starting price, +$1 bids, no team cap", await page.getByText("Character Auction — 2 players, $20 each").count() > 0 && (await page.textContent("body") || "").includes("starting price $0") && (await page.textContent("body") || "").includes("no team cap"));
+  // Phase 2: the explainer now names the format (1v1 / 2v2 / 3v3, Team A vs
+  // Team B, odd vs even seats) — $20 each, $0 starting price, +$1 bids and
+  // no team cap are unchanged.
+  check("create: auction explainer says 1v1, $20 each, $0 starting price, +$1 bids, no team cap", await page.getByText("Character Auction — 2 players (1v1 — Team A vs Team B").count() > 0 && (await page.textContent("body") || "").includes("starting price $0") && (await page.textContent("body") || "").includes("no team cap"));
   await page.getByRole("button", { name: "CREATE ROOM" }).click();
   await page.waitForURL(/\/room\/[A-Z0-9]{6}/, { timeout: 10000 });
   const roomUrl = page.url();

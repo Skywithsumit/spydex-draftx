@@ -37,7 +37,7 @@
 // this is enforcement.
 
 import type { AuctionState } from "./auction";
-import { normalizeAuctionState } from "./auction";
+import { auctionTeamOf, normalizeAuctionState } from "./auction";
 import { CLASSIC_AUCTION_CONFIG } from "./auction-modes";
 import type {
   AbilityId,
@@ -97,9 +97,16 @@ export function validateSteal(state: AuctionState, playerId: string, characterId
   const config = s.config ?? CLASSIC_AUCTION_CONFIG;
   if (!config.abilitiesEnabled) return "abilities-disabled";
   if (usesLeftFor(s, playerId, "steal") <= 0) return "already-used";
-  const opponentId = s.players.find((p) => p !== playerId);
-  if (!opponentId) return "invalid-target";
-  if (!(s.wins[opponentId] || []).includes(characterId)) return "invalid-target";
+  // Phase 2: the target must be owned by a player on the OPPOSING team
+  // (seat parity differs — odd seats Team A, even seats Team B), exactly
+  // as migration 0032's use_auction_ability does server-side: look up the
+  // real owner, then require the owner's team to differ from the caller's.
+  // A teammate's character — or a character nobody drafted — is
+  // 'invalid-target'. For 2 players the only other player IS the
+  // opponent, so behaviour is identical to the old single-opponent check.
+  const ownerId = s.players.find((p) => p !== playerId && (s.wins[p] || []).includes(characterId));
+  if (!ownerId) return "invalid-target";
+  if (auctionTeamOf(s, ownerId) === auctionTeamOf(s, playerId)) return "invalid-target";
   if ((s.wins[playerId] || []).includes(characterId)) return "duplicate-ownership";
   return null;
 }
@@ -116,10 +123,12 @@ export function applySteal(state: AuctionState, playerId: string, characterId: s
   const err = validateSteal(state, playerId, characterId);
   if (err) return { error: err };
   const s = pruneInteractionEffects(normalizeAuctionState(state), now);
-  const opponentId = s.players.find((p) => p !== playerId)!;
+  // The owner is whoever actually holds the character (validated above
+  // to be an opposing-team player) — NOT just the first other player.
+  const ownerId = s.players.find((p) => p !== playerId && (s.wins[p] || []).includes(characterId))!;
   const original = s.history.find((h) => h.characterId === characterId);
   const record: StealRecord = {
-    fromPlayerId: opponentId,
+    fromPlayerId: ownerId,
     toPlayerId: playerId,
     characterId,
     originalPrice: original?.amount ?? null,
@@ -128,7 +137,7 @@ export function applySteal(state: AuctionState, playerId: string, characterId: s
   const wins: Record<string, string[]> = Object.fromEntries(
     Object.entries(s.wins).map(([p, w]) => [p, [...w]]),
   );
-  wins[opponentId] = (wins[opponentId] || []).filter((c) => c !== characterId);
+  wins[ownerId] = (wins[ownerId] || []).filter((c) => c !== characterId);
   wins[playerId] = [...(wins[playerId] || []), characterId];
   const abilities: AuctionAbilitiesState = {
     usesLeft: Object.fromEntries(

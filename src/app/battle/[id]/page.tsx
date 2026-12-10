@@ -313,8 +313,9 @@ export default function BattlePage() {
     ? (battle.mode === "auction" && isDraw ? AUCTION_DRAW_XP : viewedTeam === battle.winner ? (battle.mode === "auction" ? AUCTION_WIN_XP : 100) : (battle.mode === "auction" ? AUCTION_LOSS_XP : 25))
     : null;
   // Match Completed: real lots closed / pool size — auction battles only.
-  // poolSize is the match total (9); pool itself is only the revealed
-  // prefix in Supabase mode, so it must not be used as the denominator.
+  // poolSize is the match total (9 at 2 players, 12 at 4, 18 at 6);
+  // pool itself is only the revealed prefix in Supabase mode, so it
+  // must not be used as the denominator.
   const matchCompleted = battle.mode === "auction" && auction ? `${auction.history.length}/${auction.poolSize}` : null;
   const viewerWon = viewedTeam !== null && viewedTeam === battle.winner;
   const resultTitle = isDraw ? "DRAW" : viewedTeam === null ? "VICTORY" : viewerWon ? "VICTORY" : "DEFEAT";
@@ -541,7 +542,7 @@ export default function BattlePage() {
             {matchCompleted && <span><Check size={16} /> Match Completed <b>{matchCompleted}</b></span>}
           </div>
           <p className="sdx-vic-facts">{battle.mode === "auction" && auctionScoreA !== null && auctionScoreB !== null
-            ? <>Power Scaling score {auctionScoreA} – {auctionScoreB} · Synergy {auctionSynA}/10 – {auctionSynB}/10 · Match Completed {matchCompleted ?? "9/9"}</>
+            ? <>Power Scaling score {auctionScoreA} – {auctionScoreB} · Synergy {auctionSynA}/10 – {auctionSynB}/10{matchCompleted ? <> · Match Completed {matchCompleted}</> : null}</>
             : <>Final score {battle.aPoints}–{battle.bPoints} · Team power {aPower} – {bPower} · Synergy {aSyn}/10 – {bSyn}/10 · Rounds {battle.aPoints}–{battle.bPoints}</>}</p>
           <p className="sdx-vic-explain">{battle.explanation}</p>
           <p className="sdx-vic-disclaimer">Fictional simulation for fun — cross-universe battles are not objective canonical outcomes.</p>

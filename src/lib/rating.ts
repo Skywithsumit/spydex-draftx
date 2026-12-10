@@ -54,7 +54,7 @@ export function rarityOf(rating: number): CollectionRarity {
 // Every character costs $2–$9 from their overall rating. The tiers are
 // tuned so a 5-pick team always fits the $20 budget (cheapest 5 picks sum
 // to $10) while stacking stars is impossible (priciest 5 sum to $45) —
-// AND so multiplayer drafts cannot stall: the $2 pool is 16 deep, so even
+// AND so multiplayer drafts cannot stall: the $2 pool is 26 deep, so even
 // when all 5 players draft stars-first, enough affordable characters
 // remain for everyone to complete their team. (With only 2 characters at
 // $2, star-first drafts deadlocked in round 4 — both players needed the

@@ -91,7 +91,10 @@ const browser = await chromium.launch({ executablePath: exe });
   // wait for the turn text before asserting it.
   await page.getByText("NO BIDS — Opening bid, your call").first().waitFor({ timeout: 5000 });
   check("live: status is NO BIDS — Opening bid, your call", await page.getByText("NO BIDS — Opening bid, your call").count() > 0);
-  check("live: both panels show the drafted empty state", (await page.getByText("No fighters drafted yet. Start winning bids!").count()) === 2);
+  // Phase 2: RD01 seeds a 1-player room, so the right panel renders only
+  // "No opponent in the room yet" instead of the full opponent skeleton —
+  // only the YOU panel shows the drafted empty state now.
+  check("live: YOU panel shows the drafted empty state; right panel says no opponent yet", (await page.getByText("No fighters drafted yet. Start winning bids!").count()) === 1 && (await page.getByText("No opponent in the room yet").count()) === 1);
     await page.locator(".sdx-auction").scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);
 await page.screenshot({ path: path.join(OUT, "01-gameplay-desktop.png") });
@@ -99,7 +102,11 @@ await page.screenshot({ path: path.join(OUT, "01-gameplay-desktop.png") });
   await page.getByRole("button", { name: "+$1", exact: true }).click();
   await page.getByText("You are winning this lot at $1.").waitFor({ timeout: 5000 });
   check("live: +$1 places the $1 minimum bid", true);
-  check("live: status becomes Opponent is deciding... while I lead", await page.getByText("Opponent is deciding...").count() > 0);
+  // Phase 2: the status line names the deciding player (activeAuctionLabel:
+  // name + team), not the generic "Opponent". RD01 seeds a 1-player room,
+  // so after my bid the turn wraps back to me — "DemoDrafter (Team A)".
+  // (In a 2-player room with KiraBot it reads "KiraBot (Team B)".)
+  check("live: status becomes DemoDrafter (Team A) is deciding... while I lead", await page.getByText("DemoDrafter (Team A) is deciding...").count() > 0);
   check("live: bid pill shows YOUR BID $1", await page.getByText("YOUR BID").count() > 0);
   // Settlement-only: leading a bid must NOT move the budget ($20 still).
   const balanceWhileLeading = await page.locator("div.glass", { hasText: "YOUR AUCTION BALANCE" }).textContent();
@@ -157,7 +164,9 @@ await page.screenshot({ path: path.join(OUT, "02-gameplay-passed-desktop.png") }
   await page.getByRole("button", { name: "+$1", exact: true }).click();
   await page.getByText("You are winning this lot at $1.").waitFor({ timeout: 5000 });
   await page.locator("div.glass", { hasText: "LIVE BIDS" }).getByText("KiraBot", { exact: true }).waitFor({ timeout: 10000 });
-  check("opp: bot counters at $2 on its turn, pill shows OPPONENT LEADS $2", await page.getByText("OPPONENT LEADS").count() > 0);
+  // Phase 2: the bid pill names the leading player (upper-cased), not the
+  // generic "OPPONENT" — KiraBot leads here.
+  check("opp: bot counters at $2 on its turn, pill shows KIRABOT LEADS $2", await page.getByText("KIRABOT LEADS").count() > 0);
   check("opp: status is Price is $3 — your call", await page.getByText("Price is $3 — your call").count() > 0);
   check("opp: lot card has the red opponent-leads border", await page.locator(".sdx-auc-char-opp").count() === 1);
     await page.locator(".sdx-auction").scrollIntoViewIfNeeded();

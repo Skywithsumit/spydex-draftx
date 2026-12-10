@@ -258,26 +258,30 @@ check("budget: DB draft enforces the cap after a $9 pick", (() => {
   return validatePick(s3, "u1", "goku-ui") === "budget-incomplete";
 })());
 // Player-count arithmetic: 2–5 player drafts are arithmetically possible.
-// A 6-player draft is arithmetically possible too (cheapest 30 picks $74
-// vs $120), but the $2 pool (16 deep) cannot serve 6+ star-first players
-// needing cheap finishers — a 6-player rating drive stalls in round 5.
-// So the 5-player cap is a playability limit, not an arithmetic one.
+// A 6-player draft is arithmetically possible too (cheapest 30 picks $64
+// vs $120). The OLD playability limit — a 6-player rating drive stalling
+// in round 5 because the $2 pool (16 deep) could not serve 6+ star-first
+// players needing cheap finishers — is GONE with the low-tier expansion
+// (Worker 1, 2026-12-10): the $2 pool is now 26 deep and the 6-player
+// rating drive completes (see the check below). The 5-player cap itself
+// is UNCHANGED — lifting it is a product decision, not part of this fix;
+// the deliberate-cheapest stranding trade-off in draft.ts still applies.
 const sortedPrices = [...CHARACTERS].map((c) => c.price).sort((a, b) => a - b);
 for (let p = 2; p <= 5; p++) check(`budget: ${p}-player draft is arithmetically possible`, sortedPrices.slice(0, 5 * p).reduce((s, x) => s + x, 0) <= 20 * p, `$${sortedPrices.slice(0, 5 * p).reduce((s, x) => s + x, 0)} vs $${20 * p}`);
-check("budget: cheapest 30 picks cost $74, so 6P is arithmetically possible", sortedPrices.slice(0, 30).reduce((s, x) => s + x, 0) === 74, `$${sortedPrices.slice(0, 30).reduce((s, x) => s + x, 0)}`);
-check("budget: 6-player rating drive stalls in round 5 (hence the 5-player cap)", (() => {
+check("budget: cheapest 30 picks cost $64, so 6P is arithmetically possible", sortedPrices.slice(0, 30).reduce((s, x) => s + x, 0) === 64, `$${sortedPrices.slice(0, 30).reduce((s, x) => s + x, 0)}`);
+check("budget: 6-player rating drive now COMPLETES (low-tier expansion: $2 pool 26 deep, old round-5 stall gone)", (() => {
   let dd = startDraft(["a", "b", "c", "d", "e", "f"], 5, "FULL", { budget: BUDGET_AMOUNT, prices });
   let guard = 0;
   while (dd.status === "drafting" && guard++ < 300) {
     const ap = activePlayer(dd)!;
     const legal = affordablePicks(dd, ap, CHARACTERS.map((c) => c.id));
-    if (!legal.length) return dd.round === 5;
+    if (!legal.length) return false;
     legal.sort((x, y) => ratingOf(CHARACTERS.find((c) => c.id === y)!) - ratingOf(CHARACTERS.find((c) => c.id === x)!));
     const res = applyPick(dd, ap, legal[0]);
     if ("error" in res) return false;
     dd = res;
   }
-  return false;
+  return dd.status === "complete";
 })());
 // Full drafts must complete: every player takes their highest-rated
 // affordable pick (2-player), or best value pick (5-player), and nobody
@@ -313,7 +317,8 @@ check("budget: all 5-player stars-first teams within $20", ["a", "b", "c", "d", 
 // bid (no anti-snipe), PASS settles the lot at once, $0 rule (every lot
 // awards a character — no unsold lots), no team cap, §20 Power Scaling
 // result with a real DRAW, XP exactly once.
-import { startAuction, placeBid, passLot, closeLot, minBid, startingPrice, validateBid, validatePass, balanceOf, winsOf, auctionTeams, botNextBid, botMaxWilling, botShouldPass, dbAuctionToState, normalizeAuctionState, rematchAuction, opponentOf, isTurnOf, parsePersistedAuctionResult, AUCTION_BALANCE, AUCTION_STARTING_BID, AUCTION_FIRST_BID, AUCTION_POOL_SIZE, AUCTION_LOT_SECONDS, AUCTION_MIN_INCREMENT, AUCTION_INSUFFICIENT_CASH_WARNING } from "../src/lib/auction";
+import { startAuction, placeBid, passLot, closeLot, minBid, startingPrice, validateBid, validatePass, balanceOf, winsOf, auctionTeams, nextPlayerInSeatOrder, nextOpposingTeamPlayer, auctionTeamOf, teamOfSeatIndex, botNextBid, botMaxWilling, botShouldPass, dbAuctionToState, normalizeAuctionState, rematchAuction, opponentOf, isTurnOf, parsePersistedAuctionResult, AUCTION_BALANCE, AUCTION_STARTING_BID, AUCTION_FIRST_BID, AUCTION_POOL_SIZE, AUCTION_LOT_SECONDS, AUCTION_MIN_INCREMENT, AUCTION_INSUFFICIENT_CASH_WARNING } from "../src/lib/auction";
+import { buildPracticePlayers, PRACTICE_BOT_NAMES } from "../src/lib/auction-practice";
 import { computeAuctionResult, auctionCharacterScore, auctionTeamScore, auctionTeamSynergy, applyPersistedAuctionResult, AUCTION_WIN_XP, AUCTION_LOSS_XP, AUCTION_DRAW_XP } from "../src/lib/auction-result";
 import { validateAuctionBidArgs, validateCompleteAuctionResultArgs } from "../src/lib/mode";
 import { DRAW_XP } from "../src/lib/store";
@@ -607,7 +612,7 @@ const sakura = CHARACTERS.find((c) => c.id === "sakura-haruno")!;
 const jiraiya = CHARACTERS.find((c) => c.id === "jiraiya")!;
 check("daily: Sakura Haruno exists, $3, portrait wired", sakura.price === 3 && sakura.image === "/characters/sakura-haruno.jpg", `${sakura.price} ${sakura.image}`);
 check("daily: Jiraiya exists, $5, portrait wired", jiraiya.price === 5 && jiraiya.image === "/characters/jiraiya.jpg", `${jiraiya.price} ${jiraiya.image}`);
-check("daily: Naruto now has 9 characters (92 total)", CHARACTERS.filter((c) => c.universe === "naruto").length === 9 && CHARACTERS.length === 92, `${CHARACTERS.filter((c) => c.universe === "naruto").length}/${CHARACTERS.length}`);
+check("daily: Naruto now has 11 characters (102 total)", CHARACTERS.filter((c) => c.universe === "naruto").length === 11 && CHARACTERS.length === 102, `${CHARACTERS.filter((c) => c.universe === "naruto").length}/${CHARACTERS.length}`);
 // One-try key + season strip.
 check("daily: attempt key is per-date", dailyAttemptKey("2026-12-08") === "sdx_daily_2026-12-08");
 const strip = dailySeasonStrip(dec8);
@@ -652,13 +657,14 @@ check("collection: same character on two teams counts once (Set size 5)", coll.s
 check("collection: no battles => empty set", collectedCharacterIds([], "demo-user").size === 0);
 check("collection: no user id => empty set", collectedCharacterIds(collBattles, "").size === 0);
 
-// Per-universe counts use the real roster (92 total, 29 universes —
-// §18 expansion added 7 universes + 9 characters, 2026-12-10).
+// Per-universe counts use the real roster (102 total, 29 universes —
+// §18 expansion added 7 universes + 9 characters, low-tier expansion
+// added 10 characters, 2026-12-10).
 const allCounts = perUniverseCounts(new Set(CHARACTERS.map((c) => c.id)));
-check("collection: 29 universe pills, totals sum to 92", allCounts.length === 29 && allCounts.reduce((a, u) => a + u.total, 0) === 92, `${allCounts.length} / ${allCounts.reduce((a, u) => a + u.total, 0)}`);
-check("collection: Naruto is 9/9 when all collected", allCounts.find((u) => u.universe.id === "naruto")?.collected === 9 && allCounts.find((u) => u.universe.id === "naruto")?.total === 9);
+check("collection: 29 universe pills, totals sum to 102", allCounts.length === 29 && allCounts.reduce((a, u) => a + u.total, 0) === 102, `${allCounts.length} / ${allCounts.reduce((a, u) => a + u.total, 0)}`);
+check("collection: Naruto is 11/11 when all collected", allCounts.find((u) => u.universe.id === "naruto")?.collected === 11 && allCounts.find((u) => u.universe.id === "naruto")?.total === 11);
 const partialCounts = perUniverseCounts(coll);
-check("collection: Dragon Ball is 1/7 for the demo battles (Goku UI only)", partialCounts.find((u) => u.universe.id === "dragon-ball")?.collected === 1 && partialCounts.find((u) => u.universe.id === "dragon-ball")?.total === 7, `${partialCounts.find((u) => u.universe.id === "dragon-ball")?.collected}/${partialCounts.find((u) => u.universe.id === "dragon-ball")?.total}`);
+check("collection: Dragon Ball is 1/8 for the demo battles (Goku UI only)", partialCounts.find((u) => u.universe.id === "dragon-ball")?.collected === 1 && partialCounts.find((u) => u.universe.id === "dragon-ball")?.total === 8, `${partialCounts.find((u) => u.universe.id === "dragon-ball")?.collected}/${partialCounts.find((u) => u.universe.id === "dragon-ball")?.total}`);
 check("collection: empty collection => every universe 0/N", perUniverseCounts(new Set()).every((u) => u.collected === 0));
 
 // Marquee rows: 29 universes split 15/14, order preserved.
@@ -676,7 +682,7 @@ check("collection: wider track => longer duration, same speed", marqueeDurationS
 check("collection: px/s is identical for both widths", 800 / marqueeDurationSec(800, MARQUEE_SPEED_PX_PER_SEC) === 400 / marqueeDurationSec(400, MARQUEE_SPEED_PX_PER_SEC));
 check("collection: nonsense input => 0 (caller falls back)", marqueeDurationSec(0) === 0 && marqueeDurationSec(-5) === 0 && marqueeDurationSec(400, 0) === 0);
 // Roster sanity the page header depends on.
-check("collection: every character has a portrait (92/92)", CHARACTERS.length === 92 && CHARACTERS.every((c) => c.image === `/characters/${c.id}.jpg`), `${CHARACTERS.filter((c) => c.image).length}/${CHARACTERS.length}`);
+check("collection: every character has a portrait (102/102)", CHARACTERS.length === 102 && CHARACTERS.every((c) => c.image === `/characters/${c.id}.jpg`), `${CHARACTERS.filter((c) => c.image).length}/${CHARACTERS.length}`);
 
 // 14. Solo Role Draft — themes, tiers, pools, boss rule, offers, scoring.
 // Themes: exact titles/subtitles, 10 themes, 6 roles each, all ids real
@@ -1064,7 +1070,7 @@ import { execFileSync } from "node:child_process";
 // abilities / result method. Default stays Classic ($20 / 9 / 20 s).
 import {
   DEFAULT_CUSTOM_CONFIG,
-  resolveAuctionConfig, selectAuctionPool, validateCustomConfig,
+  effectiveAuctionLots, resolveAuctionConfig, selectAuctionPool, validateCustomConfig, withPlayerCount,
   type AuctionCustomConfig,
 } from "../src/lib/auction-modes";
 import { abilitiesForMode } from "../src/lib/auction-abilities";
@@ -1142,10 +1148,56 @@ check("defect-7: root layout keeps the explicit viewport export", readFileSync("
 const poolChars = CHARACTERS.map((c) => ({ id: c.id, universe: c.universe, overall: ratingOf(c) }));
 const detRandom = () => 0.5;
 check("modes: legendary pool is all overall >= 90, 9 unique", (() => { const p = selectAuctionPool(poolChars, resolveAuctionConfig("legendary"), detRandom); return p.length === 9 && new Set(p).size === 9 && p.every((id) => ratingOf(getCharacter(id)!) >= 90); })());
-check("modes: single-anime pool is all Dragon Ball (7 characters — the whole series)", (() => { const p = selectAuctionPool(poolChars, resolveAuctionConfig("single", null, "dragon-ball"), detRandom); return p.length === 7 && new Set(p).size === 7 && p.every((id) => getCharacter(id)!.universe === "dragon-ball"); })());
+check("modes: single-anime pool is all Dragon Ball (8 characters — the whole series)", (() => { const p = selectAuctionPool(poolChars, resolveAuctionConfig("single", null, "dragon-ball"), detRandom); return p.length === 8 && new Set(p).size === 8 && p.every((id) => getCharacter(id)!.universe === "dragon-ball"); })());
 check("modes: single-anime pool with a 3-character series auctions all 3 (no padding)", (() => { const p = selectAuctionPool(poolChars, resolveAuctionConfig("single", null, "pokemon"), detRandom); return p.length === 3 && p.every((id) => getCharacter(id)!.universe === "pokemon"); })());
 check("modes: balanced pool is 9 unique characters", (() => { const p = selectAuctionPool(poolChars, resolveAuctionConfig("classic"), detRandom); return p.length === 9 && new Set(p).size === 9; })());
 check("modes: mega pool is 15 unique characters", (() => { const p = selectAuctionPool(poolChars, resolveAuctionConfig("mega"), detRandom); return p.length === 15 && new Set(p).size === 15; })());
+
+// Lots by player count (Sumit decision 2026-12-10 13:04 IST: "4-player
+// 12 lots, 6-player 18 lots"). 2p stays 9; Mega keeps 15 at any count;
+// Custom keeps the host's choice; every other fixed mode scales 9/12/18.
+check("lots: classic/chaos/ranked/speed/legendary/practice scale 9/12/18 by player count", ["classic", "chaos", "ranked", "speed", "legendary", "practice"].every((m) => effectiveAuctionLots(resolveAuctionConfig(m), 2) === 9 && effectiveAuctionLots(resolveAuctionConfig(m), 4) === 12 && effectiveAuctionLots(resolveAuctionConfig(m), 6) === 18) && effectiveAuctionLots(resolveAuctionConfig("single", null, "dragon-ball"), 4) === 12);
+check("lots: mega keeps 15 lots at 2/4/6 players", [2, 4, 6].every((n) => effectiveAuctionLots(resolveAuctionConfig("mega"), n) === 15));
+check("lots: custom keeps the host-chosen lots at any count", effectiveAuctionLots(resolveAuctionConfig("custom", { ...DEFAULT_CUSTOM_CONFIG, lots: 5 }), 4) === 5 && effectiveAuctionLots(resolveAuctionConfig("custom", { ...DEFAULT_CUSTOM_CONFIG, lots: 20 }), 6) === 20);
+check("lots: unknown player count falls back to 9 (old default)", effectiveAuctionLots(resolveAuctionConfig("classic"), 1) === 9 && effectiveAuctionLots(resolveAuctionConfig("classic"), 3) === 9);
+check("lots: withPlayerCount returns the same object when nothing changes (2p classic)", (() => { const c = resolveAuctionConfig("classic"); return withPlayerCount(c, 2) === c; })());
+check("lots: withPlayerCount copies the config with 12 lots at 4p (base untouched)", (() => { const c = resolveAuctionConfig("classic"); const w = withPlayerCount(c, 4); return w !== c && w.lots === 12 && c.lots === 9 && w.budget === 20 && w.mode === "classic"; })());
+// Balanced tiers: the roster holds 38 high (>= 90) / 52 mid (78–89.9) /
+// 12 low (< 78) characters (low-tier expansion, Worker 1, 2026-12-10 —
+// before it there were only 2 low-tier characters, so 12/18-lot pools
+// topped up from high/mid). Balanced pools now split exactly: 9 lots
+// 3/3/3, 12 lots 4/4/4, 15 lots 5/5/5, 18 lots 6/6/6 — verified below
+// for the deterministic shuffle AND across 20 seeded shuffles.
+{
+  const tierCounts = (pool: string[]) => {
+    const t = { high: 0, mid: 0, low: 0 };
+    for (const id of pool) { const o = ratingOf(getCharacter(id)!); if (o >= 90) t.high++; else if (o >= 78) t.mid++; else t.low++; }
+    return t;
+  };
+  check("lots: balanced 12-lot pool splits exactly 4 high / 4 mid / 4 low (12 unique)", (() => { const p = selectAuctionPool(poolChars, withPlayerCount(resolveAuctionConfig("classic"), 4), detRandom); const t = tierCounts(p); return p.length === 12 && new Set(p).size === 12 && t.high === 4 && t.mid === 4 && t.low === 4; })());
+  check("lots: balanced 18-lot pool splits exactly 6 high / 6 mid / 6 low (18 unique)", (() => { const p = selectAuctionPool(poolChars, withPlayerCount(resolveAuctionConfig("classic"), 6), detRandom); const t = tierCounts(p); return p.length === 18 && new Set(p).size === 18 && t.high === 6 && t.mid === 6 && t.low === 6; })());
+  // Multi-seed: the exact split must hold for every shuffle, not just
+  // the deterministic one — 20 seeds × 4 lot counts (9/12/15/18).
+  {
+    const mulberry32 = (a: number) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const exact = (lots: number, want: [number, number, number], seed: number) => {
+      const cfg = lots === 15 ? resolveAuctionConfig("mega") : withPlayerCount(resolveAuctionConfig("classic"), lots === 12 ? 4 : lots === 18 ? 6 : 2);
+      const p = selectAuctionPool(poolChars, cfg, mulberry32(seed));
+      const t = tierCounts(p);
+      return p.length === lots && new Set(p).size === lots && t.high === want[0] && t.mid === want[1] && t.low === want[2];
+    };
+    let ok = true;
+    for (let seed = 1; seed <= 20 && ok; seed++) {
+      ok = exact(9, [3, 3, 3], seed) && exact(12, [4, 4, 4], seed) && exact(15, [5, 5, 5], seed) && exact(18, [6, 6, 6], seed);
+    }
+    check("lots: balanced pools split exactly 3/3/3, 4/4/4, 5/5/5, 6/6/6 across 20 seeds", ok);
+  }
+  check("lots: 4-player auction starts with poolSize 12 (Lot 1/12)", (() => { const cfg = withPlayerCount(resolveAuctionConfig("classic"), 4); const pool = selectAuctionPool(poolChars, cfg, detRandom); const s = startAuction(["a", "b", "c", "d"], pool, 1000, cfg); return s.poolSize === 12 && s.pool.length === 12 && s.config?.lots === 12 && s.balances.a === 20; })());
+  check("lots: 6-player auction starts with poolSize 18 (Lot 1/18)", (() => { const cfg = withPlayerCount(resolveAuctionConfig("classic"), 6); const pool = selectAuctionPool(poolChars, cfg, detRandom); const s = startAuction(["a", "b", "c", "d", "e", "f"], pool, 1000, cfg); return s.poolSize === 18 && s.pool.length === 18 && s.config?.lots === 18; })());
+  check("lots: 2-player auction still starts with poolSize 9 (no regression)", (() => { const cfg = withPlayerCount(resolveAuctionConfig("classic"), 2); const pool = selectAuctionPool(poolChars, cfg, detRandom); const s = startAuction(["a", "b"], pool, 1000, cfg); return s.poolSize === 9 && s.pool.length === 9 && s.config?.lots === 9; })());
+  check("lots: solo practice 6p (1 human + 5 bots) starts with poolSize 18", (() => { const players = buildPracticePlayers("human-1", "Solo", 6, 1000); const cfg = withPlayerCount(resolveAuctionConfig("practice"), players.length); const pool = selectAuctionPool(poolChars, cfg, detRandom); const s = startAuction(players.map((p) => p.id), pool, 1000, cfg); return players.length === 6 && s.poolSize === 18 && s.isPractice === true; })());
+  check("lots: solo practice 4p starts with poolSize 12", (() => { const players = buildPracticePlayers("human-1", "Solo", 4, 1000); const cfg = withPlayerCount(resolveAuctionConfig("practice"), players.length); const pool = selectAuctionPool(poolChars, cfg, detRandom); const s = startAuction(players.map((p) => p.id), pool, 1000, cfg); return players.length === 4 && s.poolSize === 12 && s.isPractice === true; })());
+}
 check("modes: abilitiesForMode enables chaos, disables classic + ranked", (() => { const ch = abilitiesForMode("chaos", { steal: 1, plus5: 1, flashbang: 3, tomato: 3, "fat-seal": 3, filter: 3 }); const cl = abilitiesForMode("classic"); const rk = abilitiesForMode("ranked"); return ch.every((a) => a.enabled) && cl.every((a) => !a.enabled) && rk.every((a) => !a.enabled); })());
 check("modes: abilitiesForMode disables a used-up ability in chaos", abilitiesForMode("chaos", { steal: 0 }).find((a) => a.def.id === "steal")?.enabled === false);
 
@@ -1237,10 +1289,19 @@ check("practice: result text says no XP for a win and for a draw", practiceResul
 
 // 15. Character DB expansion (§18): 7 missing universes + 9 characters,
 // real defense/hax/tier/rarity/synergy, wired into §20 scoring.
-check("chardb: roster is now 92 characters across 29 universes", CHARACTERS.length === 92 && UNIVERSES.length === 29, `${CHARACTERS.length} chars / ${UNIVERSES.length} universes`);
+check("chardb: roster is now 102 characters across 29 universes", CHARACTERS.length === 102 && UNIVERSES.length === 29, `${CHARACTERS.length} chars / ${UNIVERSES.length} universes`);
 check("chardb: all 7 missing spec universes now exist", ["boruto", "fate", "magi", "umineko", "re-zero", "overlord", "mob-psycho-100"].every((id) => UNIVERSES.some((u) => u.id === id)));
 check("chardb: the 5 reference-video characters exist with portraits", ["sinbad", "featherine", "artoria", "chrollo", "ichibe"].every((id) => { const c = getCharacter(id); return !!c && !!c.image && c.image === `/characters/${id}.jpg`; }));
 check("chardb: one anchor character per remaining missing universe", ["boruto", "emilia", "ainz", "mob"].every((id) => !!getCharacter(id)));
+
+// 15b. Low-tier roster expansion (Worker 1, 2026-12-10): 10 genuinely
+// weaker characters so balanced pools split 4/4/4 and 6/6/6. All ten
+// rate < 78, price $2, carry a Common tier/rarity and an original
+// portrait; the roster tier split is now 38 high / 52 mid / 12 low.
+check("chardb: the 10 low-tier characters exist with portraits", ["konohamaru", "tenten", "krillin", "usopp", "chopper", "orihime", "nobara", "zenitsu", "inosuke", "armin"].every((id) => { const c = getCharacter(id); return !!c && !!c.image && c.image === `/characters/${id}.jpg`; }));
+check("chardb: all 10 low-tier characters rate below 78 and cost $2", ["konohamaru", "tenten", "krillin", "usopp", "chopper", "orihime", "nobara", "zenitsu", "inosuke", "armin"].every((id) => { const c = getCharacter(id)!; return ratingOf(c) < 78 && c.price === 2; }), ["konohamaru", "tenten", "krillin", "usopp", "chopper", "orihime", "nobara", "zenitsu", "inosuke", "armin"].map((id) => `${id}:${ratingOf(getCharacter(id)!)}`).join(" "));
+check("chardb: roster tier split is 38 high / 52 mid / 12 low", (() => { const t = { high: 0, mid: 0, low: 0 }; for (const c of CHARACTERS) { const r = ratingOf(c); if (r >= 90) t.high++; else if (r >= 78) t.mid++; else t.low++; } return t.high === 38 && t.mid === 52 && t.low === 12; })());
+check("chardb: all 10 low-tier characters are Common tier/rarity", ["konohamaru", "tenten", "krillin", "usopp", "chopper", "orihime", "nobara", "zenitsu", "inosuke", "armin"].every((id) => { const c = getCharacter(id)!; return c.powerTier === "Common" && c.rarity === "Common"; }));
 check("chardb: new characters have §18 defense + hax ratings", getCharacter("sinbad")!.defense === 88 && getCharacter("sinbad")!.hax === 90 && getCharacter("featherine")!.hax === 100 && getCharacter("ainz")!.defense === 94);
 check("chardb: new characters have power tier + rarity + synergy + thumbnail", getCharacter("featherine")!.powerTier === "Mythic" && getCharacter("featherine")!.rarity === "Mythic" && getCharacter("sinbad")!.synergy!.includes("Wind Magic") && getCharacter("artoria")!.thumbnail === "/characters/artoria.jpg");
 check("chardb: draft prices still follow rating tiers ($2–$9, no auction prices)", ["sinbad", "featherine", "artoria", "chrollo", "ichibe", "boruto", "emilia", "ainz", "mob"].every((id) => { const c = getCharacter(id)!; return c.price >= 2 && c.price <= 9; }) && getCharacter("featherine")!.price === 9 && getCharacter("boruto")!.price === 3 && getCharacter("mob")!.price === 5);
@@ -1325,13 +1386,173 @@ check("ux: guard checks the fresh state, not the displayed one — stale display
 check("ux: banner from lot 8 clears on lot 9 (defect 5)", shouldClearTransientForLot(8, 9) === true);
 check("ux: banner from the current lot survives on that lot", shouldClearTransientForLot(8, 8) === false);
 check("ux: untagged banner clears (every transient must be lot-tagged)", shouldClearTransientForLot(null, 8) === true);
-check("ux: turn banner is YOUR TURN on my turn", (() => { const b = auctionTurnBanner({ running: true, isMyTurn: true, transitionActive: false, opponentName: "Bob" }); return b?.kind === "your-turn" && b.text.includes("YOUR TURN") && b.text.includes("+$1") && b.text.includes("PASS"); })());
-check("ux: turn banner names the opponent while waiting", (() => { const b = auctionTurnBanner({ running: true, isMyTurn: false, transitionActive: false, opponentName: "Bob" }); return b?.kind === "waiting" && b.text.includes("Bob") && b.text.includes("deciding"); })());
-check("ux: turn banner hides during the lot-transition reveal", auctionTurnBanner({ running: true, isMyTurn: true, transitionActive: true, opponentName: "Bob" }) === null);
-check("ux: turn banner hides when no lot is running", auctionTurnBanner({ running: false, isMyTurn: true, transitionActive: false, opponentName: "Bob" }) === null);
+check("ux: turn banner is YOUR TURN on my turn", (() => { const b = auctionTurnBanner({ running: true, isMyTurn: true, transitionActive: false, activePlayerName: "Bob" }); return b?.kind === "your-turn" && b.text.includes("YOUR TURN") && b.text.includes("+$1") && b.text.includes("PASS"); })());
+check("ux: turn banner names the active player while waiting", (() => { const b = auctionTurnBanner({ running: true, isMyTurn: false, transitionActive: false, activePlayerName: "Bob" }); return b?.kind === "waiting" && b.text.includes("Bob") && b.text.includes("deciding"); })());
+check("ux: turn banner hides during the lot-transition reveal", auctionTurnBanner({ running: true, isMyTurn: true, transitionActive: true, activePlayerName: "Bob" }) === null);
+check("ux: turn banner hides when no lot is running", auctionTurnBanner({ running: false, isMyTurn: true, transitionActive: false, activePlayerName: "Bob" }) === null);
 check("ux: lot reveal text is 1-based (lot index 1 = LOT 2 OF 9)", lotRevealText(1, 9) === "LOT 2 OF 9");
 check("ux: lot reveal text for the first lot", lotRevealText(0, 9) === "LOT 1 OF 9");
 check("ux: lot reveal text for the last lot", lotRevealText(8, 9) === "LOT 9 OF 9");
+
+// Phase 2 — N-player auction (2 / 4 / 6, interleaved seats).
+// Seat order is join order: Team A = seats 1, 3, 5 (indices 0, 2, 4),
+// Team B = seats 2, 4, 6 (indices 1, 3, 5). Turns rotate in seat order;
+// the opener rotates in seat order per lot; the $0 rule gives the lot to
+// the next OPPOSING-team player after the passer (with interleaved seats
+// that is always the other team, including the wrap from the last seat).
+const p4 = ["p1", "p2", "p3", "p4"];
+const p6 = ["p1", "p2", "p3", "p4", "p5", "p6"];
+const a4 = startAuction(p4, aPool, 1000);
+const a6 = startAuction(p6, aPool, 1000);
+check("phase2: startAuction accepts 2, 4 and 6 players", a4.players.length === 4 && a6.players.length === 6 && a4.turnPlayerId === "p1" && a6.turnPlayerId === "p1" && a4.balances.p4 === 20 && a6.balances.p6 === 20);
+check("phase2: startAuction rejects 1 player (same message as before)", (() => { try { startAuction(["p1"], aPool, 1000); return false; } catch (e) { return (e as Error).message === "auction needs 2 players"; } })());
+check("phase2: startAuction rejects 3 players", (() => { try { startAuction(["p1", "p2", "p3"], aPool, 1000); return false; } catch (e) { return /2, 4 or 6/.test((e as Error).message); } })());
+check("phase2: startAuction rejects 5 and 7 players", (() => {
+  const bad = (n: number) => { try { startAuction(Array.from({ length: n }, (_, i) => `p${i + 1}`), aPool, 1000); return false; } catch { return true; } };
+  return bad(5) && bad(7);
+})());
+check("phase2: teamOfSeatIndex — even seats A, odd seats B", teamOfSeatIndex(0) === "A" && teamOfSeatIndex(1) === "B" && teamOfSeatIndex(2) === "A" && teamOfSeatIndex(3) === "B" && teamOfSeatIndex(4) === "A" && teamOfSeatIndex(5) === "B");
+check("phase2: auctionTeamOf — 4p interleaved (p1/p3 Team A, p2/p4 Team B)", auctionTeamOf(a4, "p1") === "A" && auctionTeamOf(a4, "p2") === "B" && auctionTeamOf(a4, "p3") === "A" && auctionTeamOf(a4, "p4") === "B" && auctionTeamOf(a4, "nope") === null);
+check("phase2: auctionTeamOf — 6p interleaved (p1/p3/p5 Team A, p2/p4/p6 Team B)", auctionTeamOf(a6, "p5") === "A" && auctionTeamOf(a6, "p6") === "B");
+check("phase2: nextPlayerInSeatOrder walks all seats and wraps", nextPlayerInSeatOrder(a4, "p1") === "p2" && nextPlayerInSeatOrder(a4, "p2") === "p3" && nextPlayerInSeatOrder(a4, "p3") === "p4" && nextPlayerInSeatOrder(a4, "p4") === "p1" && nextPlayerInSeatOrder(a6, "p6") === "p1" && nextPlayerInSeatOrder(a4, "nope") === undefined);
+check("phase2: nextOpposingTeamPlayer is always the other team", nextOpposingTeamPlayer(a4, "p1") === "p2" && nextOpposingTeamPlayer(a4, "p2") === "p3" && nextOpposingTeamPlayer(a4, "p3") === "p4" && nextOpposingTeamPlayer(a4, "p4") === "p1" && nextOpposingTeamPlayer(a6, "p5") === "p6" && nextOpposingTeamPlayer(a6, "p6") === "p1");
+check("phase2: opponentOf is nextOpposingTeamPlayer (2p behaviour identical)", opponentOf(a0, "p1") === "p2" && opponentOf(a0, "p2") === "p1" && opponentOf(a4, "p1") === "p2");
+// 4p turn rotation across all seats: bids walk p1 -> p2 -> p3 -> p4 -> p1.
+check("phase2: 4p turn rotation — bids walk every seat in order", (() => {
+  let s: typeof a4 = a4; let t = 1000;
+  const expect = ["p1", "p2", "p3", "p4", "p1"];
+  for (let i = 0; i < 4; i++) {
+    if (s.turnPlayerId !== expect[i]) return false;
+    const r = placeBid(s, expect[i], minBid(s), (t += 1000));
+    if ("error" in r) return false;
+    s = r;
+  }
+  return s.turnPlayerId === "p1";
+})());
+// 6p turn rotation: same walk over six seats.
+check("phase2: 6p turn rotation — bids walk every seat in order", (() => {
+  let s: typeof a6 = a6; let t = 1000;
+  const expect = ["p1", "p2", "p3", "p4", "p5", "p6", "p1"];
+  for (let i = 0; i < 6; i++) {
+    if (s.turnPlayerId !== expect[i]) return false;
+    const r = placeBid(s, expect[i], minBid(s), (t += 1000));
+    if ("error" in r) return false;
+    s = r;
+  }
+  return s.turnPlayerId === "p1";
+})());
+// Opener rotation per lot (4p): lot 0 opens p1, lot 1 p2, lot 2 p3,
+// lot 3 p4, lot 4 wraps back to p1 — driven by a PASS settle each lot.
+check("phase2: 4p opener rotation — p1, p2, p3, p4, then wraps to p1", (() => {
+  let s: typeof a4 = a4; let t = 1000;
+  const openers = ["p1", "p2", "p3", "p4", "p1"];
+  for (let i = 0; i < 5; i++) {
+    if (s.openingPlayerId !== openers[i] || s.turnPlayerId !== openers[i]) return false;
+    const r = passLot(s, openers[i], (t += 1000));
+    if ("error" in r) return false;
+    s = r.state;
+  }
+  return s.index === 5;
+})());
+// $0 rule, 4p: the opener passes with no bids — the NEXT opposing-team
+// player wins for $0 (p1 passes -> p2; p2 passes -> p3; p3 passes -> p4).
+check("phase2: 4p $0 rule — passer never wins, next opposing-team player does", (() => {
+  const r1 = passLot(a4, "p1", 5000);
+  const r2 = passLot({ ...a4, turnPlayerId: "p2", openingPlayerId: "p2" }, "p2", 5000);
+  const r3 = passLot({ ...a4, turnPlayerId: "p3", openingPlayerId: "p3" }, "p3", 5000);
+  return !("error" in r1) && r1.result.winnerId === "p2" && r1.result.amount === 0
+    && !("error" in r2) && r2.result.winnerId === "p3" && r2.result.amount === 0
+    && !("error" in r3) && r3.result.winnerId === "p4" && r3.result.amount === 0;
+})());
+// $0 rule, wrap from the last seat: p4 (Team B, last seat) passes with no
+// bids — the next opposing-team player wraps to p1 (Team A). Same for p6.
+check("phase2: 4p/6p $0 rule wraps from the last seat to the first (other team)", (() => {
+  const r4 = passLot({ ...a4, turnPlayerId: "p4", openingPlayerId: "p4" }, "p4", 5000);
+  const r6 = passLot({ ...a6, turnPlayerId: "p6", openingPlayerId: "p6" }, "p6", 5000);
+  return !("error" in r4) && r4.result.winnerId === "p1" && r4.result.amount === 0
+    && !("error" in r6) && r6.result.winnerId === "p1" && r6.result.amount === 0;
+})());
+// Timeout auto-PASS, 4p: the active player times out with no bids — the
+// next opposing-team player takes the lot for $0 and the opener rotates.
+check("phase2: 4p timeout auto-PASS — next opposing-team player wins $0, opener rotates", (() => {
+  const c = closeLot({ ...a4, turnPlayerId: "p2", openingPlayerId: "p2" }, a4.endsAt);
+  return !("error" in c) && c.result.winnerId === "p3" && c.result.amount === 0 && c.result.via === "timeout" && c.state.openingPlayerId === "p3" && c.state.turnPlayerId === "p3";
+})());
+// Timeout with a high bid, 4p: the highest bidder keeps the lot.
+check("phase2: 4p timeout with a high bid — highest bidder keeps the lot", (() => {
+  const b = placeBid(a4, "p1", 1, 5000);
+  if ("error" in b) return false;
+  const c = closeLot(b, b.endsAt);
+  return !("error" in c) && c.result.winnerId === "p1" && c.result.amount === 1;
+})());
+// Insufficient budget, 4p: a $0-balance player cannot bid the $1 minimum.
+check("phase2: 4p insufficient budget — $0 balance cannot bid", validateBid({ ...a4, balances: { p1: 0, p2: 20, p3: 20, p4: 20 } }, "p1", 1, 5000) === "insufficient-balance" && botNextBid({ ...a4, balances: { p1: 0, p2: 20, p3: 20, p4: 20 } }, "p1", 5, () => 0.5) === null);
+// Interleaved auctionTeams, 4p/6p: wins land on the right team.
+check("phase2: auctionTeams 4p interleaved — p1/p3 wins on A, p2/p4 on B", (() => {
+  const t = auctionTeams({ ...a4, wins: { p1: ["beerus"], p2: ["gojo"], p3: ["goku-ui"], p4: [] } });
+  return t.teamA.playerIds.join(",") === "p1,p3" && t.teamB.playerIds.join(",") === "p2,p4"
+    && t.teamA.characterIds.join(",") === "beerus,goku-ui" && t.teamB.characterIds.join(",") === "gojo";
+})());
+check("phase2: auctionTeams 6p interleaved — p1/p3/p5 on A, p2/p4/p6 on B", (() => {
+  const t = auctionTeams({ ...a6, wins: { p1: ["a"], p2: ["b"], p3: ["c"], p4: ["d"], p5: ["e"], p6: ["f"] } });
+  return t.teamA.playerIds.join(",") === "p1,p3,p5" && t.teamB.playerIds.join(",") === "p2,p4,p6"
+    && t.teamA.characterIds.join(",") === "a,c,e" && t.teamB.characterIds.join(",") === "b,d,f";
+})());
+check("phase2: auctionTeams 2p is identical to the old first-half split", (() => {
+  const t = auctionTeams(aFull);
+  return t.teamA.playerIds.join(",") === "p1" && t.teamB.playerIds.join(",") === "p2"
+    && t.teamA.characterIds.length === winsOf(aFull, "p1").length && t.teamB.characterIds.length === winsOf(aFull, "p2").length;
+})());
+// Full 4p drive: 9 lots complete, every lot awarded, opener rotated.
+check("phase2: full 4p drive completes 9 lots with rotating openers", (() => {
+  let s: typeof a4 = a4; let t = 1000;
+  for (let lot = 0; lot < 9; lot++) {
+    const opener = p4[lot % 4];
+    if (s.openingPlayerId !== opener) return false;
+    const r = passLot(s, opener, (t += 1000));
+    if ("error" in r) return false;
+    s = r.state;
+  }
+  return s.status === "done" && s.history.length === 9 && s.history.every((h) => h.winnerId !== null);
+})());
+// Rematch, 4p: same 4 players, fresh state (needs no engine change).
+check("phase2: rematch keeps all 4 players and resets", (() => {
+  const r = rematchAuction({ ...a4, status: "done" as const }, aPool, 50000);
+  return r.players.length === 4 && r.players.join(",") === "p1,p2,p3,p4" && r.status === "running" && r.balances.p4 === 20 && r.wins.p1.length === 0 && r.turnPlayerId === "p1";
+})());
+// Solo bot setup (Practice): the room fills to 2/4/6 with the human in
+// seat 1 (Team A), bot teammates on seats 3/5, bot opponents on 2/4/6.
+check("phase2: solo practice fills to 2 — human seat 1 + 1 bot (Team B)", (() => {
+  const ps = buildPracticePlayers("me", "Sumit", 2, 1000);
+  return ps.length === 2 && ps[0].id === "me" && !ps[0].isBot && ps[1].isBot === true && ps[1].name === PRACTICE_BOT_NAMES[0]
+    && auctionTeamOf({ ...a4, players: ps.map((p) => p.id) }, "me") === "A"
+    && auctionTeamOf({ ...a4, players: ps.map((p) => p.id) }, ps[1].id) === "B";
+})());
+check("phase2: solo practice fills to 4 — human + 3 bots, seats/teams interleaved", (() => {
+  const ps = buildPracticePlayers("me", "Sumit", 4, 1000);
+  const teams = ps.map((p) => auctionTeamOf({ ...a4, players: ps.map((x) => x.id) }, p.id));
+  return ps.length === 4 && ps[0].id === "me" && ps.slice(1).every((p) => p.isBot === true)
+    && new Set(ps.map((p) => p.name)).size === 4 && new Set(ps.map((p) => p.id)).size === 4
+    && teams.join(",") === "A,B,A,B";
+})());
+check("phase2: solo practice fills to 6 — human + 5 bots, seats/teams interleaved", (() => {
+  const ps = buildPracticePlayers("me", "Sumit", 6, 1000);
+  const teams = ps.map((p) => auctionTeamOf({ ...a6, players: ps.map((x) => x.id) }, p.id));
+  return ps.length === 6 && ps[0].id === "me" && ps.slice(1).every((p) => p.isBot === true)
+    && new Set(ps.map((p) => p.name)).size === 6 && new Set(ps.map((p) => p.id)).size === 6
+    && teams.join(",") === "A,B,A,B,A,B";
+})());
+check("phase2: solo practice rejects 3/5 players", (() => {
+  const bad = (n: number) => { try { buildPracticePlayers("me", "Sumit", n, 1000); return false; } catch { return true; } };
+  return bad(3) && bad(5);
+})());
+// Turn banner (Phase 2): the waiting text names the ACTIVE player — with
+// 4/6 players there is no single "opponent" to name.
+check("phase2: turn banner waiting text names the active player (not 'the opponent')", (() => {
+  const b = auctionTurnBanner({ running: true, isMyTurn: false, transitionActive: false, activePlayerName: "Carol" });
+  return b?.kind === "waiting" && b.text === "Carol is deciding…";
+})());
+check("phase2: turn banner YOUR TURN text is byte-identical", auctionTurnBanner({ running: true, isMyTurn: true, transitionActive: false, activePlayerName: "Carol" })?.text === "YOUR TURN — decide now! +$1 or PASS");
 
 // Defect 12 — optimistic guest join: the Guest- name derived from the
 // user id must match the handle_new_user trigger exactly (migration

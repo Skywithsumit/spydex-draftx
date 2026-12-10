@@ -6,8 +6,10 @@
 //
 // How a game works (Classic, Sumit-approved 2026-12-10 03:42 IST —
 // supersedes the 2026-12-08 design in every conflicting point):
-//   - 2 players, each with a FIXED starting balance of $20. No picker,
-//     no presets, no custom amount.
+//   - 2, 4 or 6 players (Phase 2, 2026-12-10), each with a FIXED
+//     starting balance of $20. No picker, no presets, no custom amount.
+//     Seats are join order; Team A = odd seats (1st, 3rd, 5th), Team B
+//     = even seats (2nd, 4th, 6th). Turns rotate in seat order.
 //   - A server-chosen sequence of 9 unique characters is auctioned one at
 //     a time (a "lot" each). NO team cap: a player may win any number of
 //     the 9 lots (DRAFTED (n), never (n/5)).
@@ -159,9 +161,45 @@ export function lotSecondsOf(a: AuctionState): number {
   return a.lotSeconds ?? a.config?.lotSeconds ?? AUCTION_LOT_SECONDS;
 }
 
-/** The other player in a 2-player auction (undefined for a bad id). */
+/** Team of a seat index (0-based): even seats are Team A, odd seats Team B. */
+export function teamOfSeatIndex(seatIndex: number): "A" | "B" {
+  return seatIndex % 2 === 0 ? "A" : "B";
+}
+
+/** Which team a player is on (interleaved seats — Phase 2). Null for a bad id. */
+export function auctionTeamOf(a: AuctionState, playerId: string): "A" | "B" | null {
+  const i = a.players.indexOf(playerId);
+  return i < 0 ? null : teamOfSeatIndex(i);
+}
+
+/** Next player in seat order after `playerId`, wrapping to players[0]
+ * (undefined for a bad id or an empty roster). */
+export function nextPlayerInSeatOrder(a: AuctionState, playerId: string): string | undefined {
+  const i = a.players.indexOf(playerId);
+  if (i < 0 || a.players.length === 0) return undefined;
+  return a.players[(i + 1) % a.players.length];
+}
+
+/** Next player in seat order whose team differs from `playerId`'s team
+ * (undefined for a bad id). With interleaved seats this is always the
+ * opposing team — including the wrap from the last seat to the first. */
+export function nextOpposingTeamPlayer(a: AuctionState, playerId: string): string | undefined {
+  const team = auctionTeamOf(a, playerId);
+  if (team === null) return undefined;
+  let cur = nextPlayerInSeatOrder(a, playerId);
+  while (cur !== undefined && cur !== playerId) {
+    if (auctionTeamOf(a, cur) !== team) return cur;
+    cur = nextPlayerInSeatOrder(a, cur);
+  }
+  return undefined;
+}
+
+/** The other player in a 2-player auction (undefined for a bad id).
+ * Implemented via nextOpposingTeamPlayer, so for 2 players this is
+ * exactly the old behaviour; with 4/6 players it is the next
+ * opposing-team player in seat order. */
 export function opponentOf(a: AuctionState, playerId: string): string | undefined {
-  return a.players.find((p) => p !== playerId);
+  return nextOpposingTeamPlayer(a, playerId);
 }
 
 /** Fill Classic fields for a state written by the old engine (or seeded
@@ -189,13 +227,16 @@ export function normalizeAuctionState(a: AuctionState): AuctionState {
   };
 }
 
-/** Start an auction: both players get the mode's starting balance; the first
+/** Start an auction: every player gets the mode's starting balance; the first
  * player (join order) opens lot 0. `config` defaults to Classic ($20 / 9
  * lots / 20 s / no abilities) — every pre-modes call site is a Classic
  * match. Ability uses start from the config (Chaos: Steal 1, +5 Cash 1,
- * each interaction 3; Classic/Ranked: all 0). */
+ * each interaction 3; Classic/Ranked: all 0). Player counts are 2, 4 or
+ * 6 only (Phase 2) — an auction starts only when the room holds exactly
+ * its configured count, and the server enforces the same. */
 export function startAuction(playerIds: string[], pool: string[], now: number, config: AuctionModeConfig = CLASSIC_AUCTION_CONFIG): AuctionState {
   if (playerIds.length < 2) throw new Error("auction needs 2 players");
+  if (playerIds.length !== 2 && playerIds.length !== 4 && playerIds.length !== 6) throw new Error(`auction needs 2, 4 or 6 players (got ${playerIds.length})`);
   if (pool.length < 1) throw new Error("auction needs a pool");
   const startBalance = config.budget;
   return {
@@ -273,9 +314,9 @@ export function validateBid(a: AuctionState, playerId: string, amount: number, n
   return null;
 }
 
-/** Record a bid. Turn passes to the opponent and the timer resets to a
- * full lot (the mode's lotSeconds — 20 s Classic, 5 s Speed) — that reset
- * IS the anti-snipe rule now (no +5 s extension). */
+/** Record a bid. Turn passes to the NEXT player in seat order and the
+ * timer resets to a full lot (the mode's lotSeconds — 20 s Classic,
+ * 5 s Speed) — that reset IS the anti-snipe rule now (no +5 s extension). */
 export function placeBid(a: AuctionState, playerId: string, amount: number, now: number): AuctionState | { error: BidError } {
   const err = validateBid(a, playerId, amount, now);
   if (err) return { error: err };
@@ -286,9 +327,9 @@ export function placeBid(a: AuctionState, playerId: string, amount: number, now:
     highBid: bid,
     bids: [...s.bids, bid],
     // Every successful bid resets the timer to a full lot and hands the
-    // turn to the opponent. No anti-snipe extension (removed 2026-12-10).
+    // turn to the next player in seat order. No anti-snipe extension (removed 2026-12-10).
     endsAt: now + lotSecondsOf(s) * 1000,
-    turnPlayerId: opponentOf(s, playerId) ?? null,
+    turnPlayerId: nextPlayerInSeatOrder(s, playerId) ?? null,
     version: s.version + 1,
   };
 }
@@ -312,14 +353,17 @@ export function validatePass(a: AuctionState, playerId: string, now: number): Pa
 }
 
 /** Settle the current lot. The winner is the highest bidder — or, with no
- * bids, the OPPONENT of the player who passed (the $0 rule): the passer
- * never receives the character for passing. Only the winner pays, and
- * only the final amount. The next lot opens with the OTHER player
- * (opening alternates every lot) and a fresh 20 s timer. */
+ * bids, the NEXT OPPOSING-TEAM player after the player who passed (the $0
+ * rule): the passer never receives the character for passing. With
+ * interleaved seats that player is always on the other team, including
+ * the wrap from the last seat to the first. Only the winner pays, and
+ * only the final amount. The next lot opens with the NEXT player in seat
+ * order after the previous opener (opening rotates every lot) and a fresh
+ * lot timer. */
 function settleLot(a: AuctionState, passerId: string, now: number, via: "pass" | "timeout"): AuctionState {
   const s = normalizeAuctionState(a);
   const characterId = s.current!;
-  const winnerId = s.highBid?.playerId ?? opponentOf(s, passerId) ?? s.players[0];
+  const winnerId = s.highBid?.playerId ?? nextOpposingTeamPlayer(s, passerId) ?? s.players[0];
   const amount = s.highBid?.amount ?? 0;
   const balances = { ...s.balances };
   const wins: Record<string, string[]> = Object.fromEntries(Object.entries(s.wins).map(([p, w]) => [p, [...w]]));
@@ -336,7 +380,7 @@ function settleLot(a: AuctionState, passerId: string, now: number, via: "pass" |
       turnPlayerId: null, version: s.version + 1,
     };
   }
-  const nextOpener = opponentOf(s, s.openingPlayerId) ?? s.players[0];
+  const nextOpener = nextPlayerInSeatOrder(s, s.openingPlayerId) ?? s.players[0];
   return {
     ...s,
     index: nextIndex,
@@ -357,7 +401,8 @@ export type PassLotResult = { state: AuctionState; result: AuctionLotResult } | 
 
 /** PASS — only the active player may pass, and only while the lot is
  * open. Passing settles the lot AT ONCE (it does not wait for the
- * timer): highest bidder wins, or the opponent takes it for $0. */
+ * timer): highest bidder wins, or the next opposing-team player takes it
+ * for $0. */
 export function passLot(a: AuctionState, playerId: string, now: number): PassLotResult {
   const err = validatePass(a, playerId, now);
   if (err) return { error: err };
@@ -370,7 +415,8 @@ export type CloseLotResult = { state: AuctionState; result: AuctionLotResult } |
 
 /** Close the current lot (only once its timer has expired). Timer expiry
  * is an automatic PASS by the active player, settled exactly like a
- * manual PASS: the highest bidder wins, or the opponent takes it for $0.
+ * manual PASS: the highest bidder wins, or the next opposing-team player
+ * takes it for $0.
  * The next lot starts immediately; after the last lot the auction is done. */
 export function closeLot(a: AuctionState, now: number): CloseLotResult {
   const s = normalizeAuctionState(a);
@@ -381,24 +427,28 @@ export function closeLot(a: AuctionState, now: number): CloseLotResult {
   return { state, result };
 }
 
-/** Split the auction's two teams the same way the draft battle does:
- * first half of the players vs the second half (2 players => 1v1). */
+/** Split the auction's two teams by INTERLEAVED seats (Phase 2): Team A =
+ * players at even indices (seats 1, 3, 5), Team B = odd indices (seats 2,
+ * 4, 6). For 2 players this is IDENTICAL to the old first-half/second-half
+ * split (seat 1 vs seat 2). Draft/1v1/team modes keep their own
+ * first-half split in the room page — this helper is auction-only. */
 export function auctionTeams(a: AuctionState): { teamA: { playerIds: string[]; characterIds: string[] }; teamB: { playerIds: string[]; characterIds: string[] } } {
-  const half = Math.ceil(a.players.length / 2);
-  const teamAPlayers = a.players.slice(0, half);
-  const teamBPlayers = a.players.slice(half);
+  const teamAPlayers = a.players.filter((_, i) => i % 2 === 0);
+  const teamBPlayers = a.players.filter((_, i) => i % 2 === 1);
   return {
     teamA: { playerIds: teamAPlayers, characterIds: teamAPlayers.flatMap((p) => winsOf(a, p)) },
     teamB: { playerIds: teamBPlayers, characterIds: teamBPlayers.flatMap((p) => winsOf(a, p)) },
   };
 }
 
-/** Rematch: a fresh match session for the same two players — new pool,
- * reset budgets/teams/lots/timers, same players. The finished match's
- * history lives on in its battle record (the room page / battle history
- * keep it); this state object starts clean. The SAME mode config carries
- * over (a Chaos rematch is Chaos again); ability/interaction uses reset
- * with the fresh startAuction call. */
+/** Rematch: a fresh match session for the same players — new pool,
+ * reset budgets/teams/lots/timers, same players. No change needed for
+ * Phase 2: it forwards the same player list (2, 4 or 6) into
+ * startAuction, which validates the count the same way. The finished
+ * match's history lives on in its battle record (the room page / battle
+ * history keep it); this state object starts clean. The SAME mode config
+ * carries over (a Chaos rematch is Chaos again); ability/interaction uses
+ * reset with the fresh startAuction call. */
 export function rematchAuction(a: AuctionState, pool: string[], now: number): AuctionState {
   const s = normalizeAuctionState(a);
   return startAuction(a.players, pool, now, s.config ?? CLASSIC_AUCTION_CONFIG);

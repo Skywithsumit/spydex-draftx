@@ -175,6 +175,24 @@ const ROWS: Row[] = [
   ["emilia", "Emilia", "re-zero", "Base", "The half-elf royal candidate — spirit arts and the ice of the frozen forest.", 86, 84, 84, 93, 82, 76, "Spirit Arts, Ice Magic, Puck Contract", "Vast mana, spirit bond", "Mana drain in long fights"],
   ["ainz", "Ainz Ooal Gown", "overlord", "Base", "The undead king of Nazarick — a supreme being wielding death itself.", 96, 88, 94, 99, 96, 97, "The Goal of All Life is Death, Grasp Heart, Time Stop", "Instant-death magic, vast arsenal", "Overthinks every move"],
   ["mob", "Shigeo Kageyama", "mob-psycho-100", "100% Explosion", "Mob — the quiet psychic whose power erupts at 100%.", 97, 90, 92, 98, 74, 80, "Telekinesis, ???%, Psychic Explosion", "Overwhelming psychic force", "Must never lose control"],
+  // --- Low-tier expansion (Worker 1, 2026-12-10): 10 genuinely weaker
+  // characters so tier-balanced pools can split 4/4/4 (12 lots) and
+  // 6/6/6 (18 lots). Before this the roster held only 2 low-tier
+  // (< 78) characters (Light, L), so 12/18-lot pools topped up from
+  // high/mid. All ten are supporting / side / early-series characters
+  // with honest stats — NOT nerfed versions of top-tier characters.
+  // Every rating below is < 78 (overall = Atk×.25 + Spd×.15 + Dur×.15
+  // + Abl×.20 + Int×.10 + Exp×.15), so all ten price at $2.
+  ["konohamaru", "Konohamaru Sarutobi", "naruto", "Base", "The Third Hokage's grandson — a loud, determined young ninja still learning his signature Rasengan.", 62, 68, 60, 66, 70, 55, "Rasengan, Shadow Clone Jutsu, Fireball Jutsu", "Fearless determination, fast learner", "Still a genin, low chakra reserves"],
+  ["tenten", "Tenten", "naruto", "Base", "The weapons mistress of Team Guy — a hundred tools summoned in a single scroll.", 66, 72, 62, 70, 72, 68, "Summoning Scrolls, Twin Rising Dragons, Weapon Barrage", "Master of every ninja tool", "No elemental ninjutsu of her own"],
+  ["krillin", "Krillin", "dragon-ball", "Base", "Goku's oldest friend — Earth's strongest human, brave enough to stand beside gods.", 70, 74, 66, 72, 76, 82, "Destructo Disc, Kamehameha, Solar Flare", "Clever tactics, unbreakable courage", "Human limits against gods"],
+  ["usopp", "Usopp", "one-piece", "Base", "The Straw Hats' sniper — a coward with perfect aim and a marksman's nerve.", 62, 70, 58, 74, 86, 72, "Pop Greens, Sniper King Aim, Kabuto Slingshot", "Perfect long-range aim, trick shots", "Runs from close combat"],
+  ["chopper", "Tony Tony Chopper", "one-piece", "Base", "The Straw Hats' reindeer doctor — small, kind and able to transform his body.", 64, 68, 66, 76, 84, 66, "Rumble Ball, Monster Point, Medical Knowledge", "Brilliant doctor, versatile transformations", "Small and easily scared"],
+  ["orihime", "Orihime Inoue", "bleach", "Base", "The kind-hearted healer whose Shun Shun Rikka reject any wound.", 55, 66, 60, 78, 74, 62, "Soten Kisshun, Shun Shun Rikka, Santen Kesshun", "Healing that rejects reality", "Hates fighting, fragile in battle"],
+  ["nobara", "Nobara Kugisaki", "jujutsu-kaisen", "Base", "The grade 3 sorcerer who hammers nails through curses — and anyone's patience.", 68, 72, 64, 76, 74, 66, "Straw Doll Technique, Resonance, Hairpin", "Long-range cursed strikes", "Reckless and hot-headed"],
+  ["zenitsu", "Zenitsu Agatsuma", "demon-slayer", "Base", "The cowardly slayer who becomes lightning itself when he falls asleep.", 70, 92, 60, 72, 62, 64, "Thunder Breathing, Thunderclap and Flash, Godspeed", "Lightning-fast first form", "Terrified while awake"],
+  ["inosuke", "Inosuke Hashibira", "demon-slayer", "Base", "The boar-headed wild child who charges first and thinks never.", 76, 80, 70, 68, 58, 70, "Beast Breathing, Dual Swords, Spatial Awareness", "Wild strength, beast instincts", "No strategy, charges blindly"],
+  ["armin", "Armin Arlert", "attack-on-titan", "Base", "The strategist whose mind outwits Titans — the brains behind every victory.", 50, 62, 55, 70, 96, 72, "Tactical Genius, Colossal Titan, ODM Gear", "Brilliant battle plans", "Weakest fighter physically"],
 ];
 
 /** Characters that have a generated portrait in /public/characters/.
@@ -208,11 +226,15 @@ const WITH_IMAGE = new Set([
   // copyrighted art.
   "sinbad", "featherine", "artoria", "chrollo", "ichibe",
   "boruto", "emilia", "ainz", "mob",
+  // Low-tier expansion (Worker 1, 2026-12-10): original portraits for the
+  // 10 new low-tier characters (public/characters/<id>.jpg).
+  "konohamaru", "tenten", "krillin", "usopp", "chopper",
+  "orihime", "nobara", "zenitsu", "inosuke", "armin",
 ]);
 
 // ---------- §18 expansion values (Worker 3) ----------
-// Explicit defense / hax / power tier / rarity / synergy for the 9 new
-// characters. These are configurable game-balancing values (spec §18),
+// Explicit defense / hax / power tier / rarity / synergy for the 9 §18
+// characters + the 10 low-tier characters. These are configurable game-balancing values (spec §18),
 // NOT fixed auction purchase prices — characters never have a price in
 // auction (lots start at $0). The original 83 characters have NO explicit
 // values here: their defense falls back to durability and their hax to
@@ -239,6 +261,20 @@ export const CHARACTER_EXPANSION: Record<string, CharacterExpansion> = {
   emilia: { defense: 84, hax: 88, powerTier: "Epic", rarity: "Epic", synergy: ["Spirit Arts", "Ice Magic", "Royal Candidate"] },
   ainz: { defense: 94, hax: 96, powerTier: "Mythic", rarity: "Mythic", synergy: ["Death Magic", "Undead Army", "Supreme Being"] },
   mob: { defense: 92, hax: 90, powerTier: "Mythic", rarity: "Mythic", synergy: ["Psychic Power", "100% Explosion", "Self-Control"] },
+  // Low-tier expansion (Worker 1, 2026-12-10): defense = durability and
+  // hax = abilities, so the §20 score is identical to the fallback —
+  // the explicit values only make the tier/rarity/synergy visible.
+  // All ten are Common (overall < 78).
+  konohamaru: { defense: 60, hax: 66, powerTier: "Common", rarity: "Common", synergy: ["Rasengan", "Shadow Clones", "Team Konohamaru"] },
+  tenten: { defense: 62, hax: 70, powerTier: "Common", rarity: "Common", synergy: ["Weapon Summoning", "Scroll Mastery", "Team Guy"] },
+  krillin: { defense: 66, hax: 72, powerTier: "Common", rarity: "Common", synergy: ["Destructo Disc", "Earth's Strongest Human", "Turtle School"] },
+  usopp: { defense: 58, hax: 74, powerTier: "Common", rarity: "Common", synergy: ["Sniper", "Pop Greens", "Straw Hat Crew"] },
+  chopper: { defense: 66, hax: 76, powerTier: "Common", rarity: "Common", synergy: ["Medicine", "Rumble Ball", "Straw Hat Crew"] },
+  orihime: { defense: 60, hax: 78, powerTier: "Common", rarity: "Common", synergy: ["Healing", "Shun Shun Rikka", "Rejection"] },
+  nobara: { defense: 64, hax: 76, powerTier: "Common", rarity: "Common", synergy: ["Straw Doll", "Cursed Tools", "Jujutsu High"] },
+  zenitsu: { defense: 60, hax: 72, powerTier: "Common", rarity: "Common", synergy: ["Thunder Breathing", "Godspeed", "Demon Slayer Corps"] },
+  inosuke: { defense: 70, hax: 68, powerTier: "Common", rarity: "Common", synergy: ["Beast Breathing", "Dual Swords", "Demon Slayer Corps"] },
+  armin: { defense: 55, hax: 70, powerTier: "Common", rarity: "Common", synergy: ["Strategy", "Colossal Titan", "Survey Corps"] },
 };
 
 /** Power tier from the overall rating (§18; unified scale — the audit's

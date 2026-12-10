@@ -116,9 +116,12 @@ const runBattleToVictory = async (page) => {
     await page.getByRole("button", { name: "Keep playing" }).click();
     await page.waitForURL(/\/battle\//, { timeout: 10000 });
   }
-  await page.getByText("Battle Rounds").waitFor({ timeout: 10000 });
+  await page.getByRole("heading", { name: "Match Record" }).waitFor({ timeout: 10000 });
   const skip = page.getByRole("button", { name: "Skip to result" });
-  if (await skip.count()) await skip.click();
+  // Guarded: the button unmounts the moment the round finishes, so a
+  // click racing the reveal can detach mid-action — swallow it, the
+  // battle already advanced to victory on its own.
+  if (await skip.count()) { try { await skip.click({ timeout: 3000 }); } catch { /* already at victory */ } }
   await page.getByTestId("battle-victory").waitFor({ timeout: 10000 });
 };
 
@@ -148,6 +151,9 @@ const browser = await chromium.launch({ executablePath: exe });
   trackErrors(page, "gameplay-desktop");
   await page.goto(`${BASE}/room/AG01`, { waitUntil: "networkidle" });
   await page.getByText(/Lot 1\/9/).waitFor({ timeout: 10000 });
+  // Defect-6 fix: the LOT N reveal shows "starting…" for ~1.4s first —
+  // wait for the turn text before asserting it.
+  await page.getByText("NO BIDS — Opening bid, your call").first().waitFor({ timeout: 5000 });
   check("game: NO BIDS status shown on the opening lot", await page.getByText("NO BIDS — Opening bid, your call").count() > 0);
   check("game: no Starting-bid badge anywhere (auction starts at $0)", (await page.getByText("Starting bid").count()) === 0);
   check("game: bid pill shows UP FOR AUCTION $0", (await page.getByText("UP FOR AUCTION").count()) > 0 && ((await page.locator(".sdx-auc-bidpill").textContent()) || "").includes("$0"));

@@ -227,7 +227,7 @@ const browser = await chromium.launch({ executablePath: exe });
   const page = await ctx.newPage();
   trackErrors(page, "reduced-motion");
   await page.goto(`${BASE}/battle/CINE01`, { waitUntil: "networkidle" });
-  await page.getByText("Battle Rounds").waitFor({ timeout: 10000 });
+  await page.getByRole("heading", { name: "Match Record" }).waitFor({ timeout: 10000 });
   check("reduced-motion: intro auto-skipped (no overlay)", (await page.getByTestId("battle-intro").count()) === 0);
   check("reduced-motion: no particles rendered", (await page.locator(".battle-particle").count()) === 0);
   await page.getByTestId("battle-round-1").waitFor({ timeout: 8000 });
@@ -246,7 +246,7 @@ const browser = await chromium.launch({ executablePath: exe });
   const page = await ctx.newPage();
   trackErrors(page, "muted");
   await page.goto(`${BASE}/battle/CINE01`, { waitUntil: "networkidle" });
-  await page.getByText("Battle Rounds").waitFor({ timeout: 10000 });
+  await page.getByRole("heading", { name: "Match Record" }).waitFor({ timeout: 10000 });
   await page.waitForTimeout(3500); // intro auto-advance + a round reveal (sounds would fire here if unmuted)
   const audioCreated = await page.evaluate(() => (window).__sdxAudioCreated);
   check("muted: no AudioContext created while sdx-sound=false", audioCreated !== true, String(audioCreated));

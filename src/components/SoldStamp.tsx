@@ -14,11 +14,14 @@ export default function SoldStamp({ characterName, amount, winnerName, onClose }
   }, [onClose]);
   return (
     <AnimatePresence>
+      {/* Defect 4: top-anchored (not centred) — see YouGotModal: the
+          stamp sits under the navbar, clear of the bid controls, and
+          lives out its own 2.6 s timer (or the player's dismiss click). */}
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="pointer-events-none fixed inset-0 z-[90] flex items-center justify-center p-4"
+        className="pointer-events-none fixed inset-0 z-[90] flex items-start justify-center p-4 pt-20"
         role="status"
         aria-label={`${characterName} sold to ${winnerName} for $${amount}`}
       >

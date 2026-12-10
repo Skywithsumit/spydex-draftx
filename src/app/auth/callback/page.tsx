@@ -35,7 +35,11 @@ function CallbackInner() {
       window.dispatchEvent(new Event("sdx-session"));
       // OAuth sign-in lands on the homepage (FullHome) with all
       // options + PLAY — not the dashboard (Sumit 2026-12-09).
-      router.push("/");
+      // Replace, not push (defect #11): a pushed "/" leaves this
+      // callback page in the stack, so browser Back from home lands
+      // here again and is pushed straight back home — Back appears
+      // to do nothing.
+      router.replace("/");
     };
     // Triggers the automatic code exchange (if a code is in the URL) and
     // returns the session once it is established.

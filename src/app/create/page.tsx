@@ -77,8 +77,13 @@ export default function CreatePage() {
   // still null pre-hydration — do NOT redirect on `!user` alone here, or
   // a logged-in local user would be bounced to /login before hydration).
   useEffect(() => {
-    if (mode === "supabase") { if (!loading && !authUser) router.push("/login"); }
-    else if (typeof window !== "undefined" && !getSession()) router.push("/login");
+    // Guard redirects use replace, not push (defect #11): a pushed
+    // /login entry leaves the guarded page in the stack, so browser
+    // Back from /login lands on it again and is bounced straight back
+    // to /login — Back appears to do nothing. With replace, Back from
+    // /login goes to the page before the guarded one.
+    if (mode === "supabase") { if (!loading && !authUser) router.replace("/login"); }
+    else if (typeof window !== "undefined" && !getSession()) router.replace("/login");
   }, [router, mode, loading, authUser]);
   // While the session is still restoring, show Loading — NOT
   // "Redirecting to login…". A signed-in user whose session is a beat

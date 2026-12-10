@@ -196,8 +196,11 @@ export default function DashboardPage() {
     return () => { cancelled = true; };
   }, [mode, authUser]);
 
-  useEffect(() => { if (mode === "local" && typeof window !== "undefined" && !getSession()) router.push("/login"); }, [router, mode]);
-  useEffect(() => { if (mode === "supabase" && !loading && !authUser) router.push("/login"); }, [router, mode, loading, authUser]);
+  // Guard redirects use replace, not push (defect #11): a pushed /login
+  // entry leaves the dashboard in the stack, so browser Back from
+  // /login lands on it again and is bounced straight back to /login.
+  useEffect(() => { if (mode === "local" && typeof window !== "undefined" && !getSession()) router.replace("/login"); }, [router, mode]);
+  useEffect(() => { if (mode === "supabase" && !loading && !authUser) router.replace("/login"); }, [router, mode, loading, authUser]);
 
   const user = mode === "supabase" ? authUser : localUser;
   const battles = mode === "supabase" ? sbBattles : localBattles;

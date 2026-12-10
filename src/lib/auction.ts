@@ -45,6 +45,7 @@
 // instead of acting on a lot that already moved on.
 
 import type { AuctionAbilitiesState, AuctionInteractionsState } from "./auction-ability-state";
+import type { AuctionPersistedResult } from "./auction-result";
 import { initialAbilitiesState, initialInteractionsState } from "./auction-ability-state";
 import { CLASSIC_AUCTION_CONFIG, type AuctionModeConfig, type AuctionModeId } from "./auction-modes";
 export const AUCTION_BALANCE = 20;
@@ -145,6 +146,12 @@ export interface AuctionState {
   /** Practice match: the opponent is a bot, clearly labelled, and the
    * match awards no XP and creates no battle record. */
   isPractice?: boolean;
+  /** Server-persisted §20 result (auction_states.result jsonb, migration
+   * 0029): written by complete_auction_result AFTER the battle is
+   * recorded — null until then, so the pre-battle display always derives
+   * the result locally (see applyPersistedAuctionResult). Mapped from the
+   * DB row by dbAuctionToState; local-mode states never carry it. */
+  result?: AuctionPersistedResult | null;
 }
 
 /** Seconds per decision for this match's state (config value, Classic 20 default). */
@@ -469,6 +476,31 @@ export interface DbAuctionStateRow {
   abilities?: AuctionAbilitiesState | null;
   interactions?: AuctionInteractionsState | null;
   is_practice?: boolean | null;
+  /** Server-persisted §20 result (migration 0029): raw jsonb from the
+   * row — { winner, score_a, score_b, mvp } (+ method on the alternate
+   * path). Parsed defensively by parsePersistedAuctionResult; a
+   * malformed value maps to null instead of breaking the page. */
+  result?: { winner?: unknown; score_a?: unknown; score_b?: unknown; mvp?: unknown; [key: string]: unknown } | null;
+}
+
+/** Validate the raw `result` jsonb from an auction_states row into an
+ * AuctionPersistedResult. Anything malformed (bad winner, non-numeric
+ * or out-of-range scores, non-string MVP) maps to null — a bad stored
+ * value must never break the room page; the display then falls back to
+ * the locally computed result. Extra keys (e.g. `method` on the
+ * alternate path) are ignored. */
+export function parsePersistedAuctionResult(
+  raw: DbAuctionStateRow["result"],
+): AuctionPersistedResult | null {
+  if (!raw || typeof raw !== "object") return null;
+  const winner = raw.winner;
+  if (winner !== "A" && winner !== "B" && winner !== "D") return null;
+  const scoreA = typeof raw.score_a === "number" ? raw.score_a : Number(raw.score_a);
+  const scoreB = typeof raw.score_b === "number" ? raw.score_b : Number(raw.score_b);
+  if (!Number.isFinite(scoreA) || !Number.isFinite(scoreB) || scoreA < 0 || scoreA > 100 || scoreB < 0 || scoreB > 100) return null;
+  if (raw.mvp !== null && raw.mvp !== undefined && typeof raw.mvp !== "string") return null;
+  const mvp = typeof raw.mvp === "string" ? raw.mvp : null;
+  return { winner, scoreA, scoreB, mvp };
 }
 
 /** Convert a DB row into the local AuctionState. The high bid's `at` comes
@@ -509,6 +541,7 @@ export function dbAuctionToState(row: DbAuctionStateRow, players: string[]): Auc
     abilities: row.abilities ?? undefined,
     interactions: row.interactions ?? undefined,
     isPractice: row.is_practice ?? row.config?.practice ?? false,
+    result: parsePersistedAuctionResult(row.result ?? null),
   };
   return normalizeAuctionState(state);
 }

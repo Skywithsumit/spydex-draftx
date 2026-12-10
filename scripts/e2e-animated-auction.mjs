@@ -233,7 +233,7 @@ const browser = await chromium.launch({ executablePath: exe });
     await page.waitForURL(/\/battle\//, { timeout: 10000 });
   }
   check("battle: battle page loads from the auction teams", /\/battle\//.test(page.url()), page.url());
-  await page.getByText("Battle Rounds").waitFor({ timeout: 10000 });
+  await page.getByRole("heading", { name: "Match Record" }).waitFor({ timeout: 10000 });
   check("battle: VS clash intro shows both teams", (await page.textContent("body") || "").includes("VS"));
   check("battle: Skip to result button is offered while rounds reveal", (await page.getByRole("button", { name: "Skip to result" }).count()) === 1);
   // Auction battles record ONE §20 summary round (not the simulator's
@@ -246,7 +246,11 @@ const browser = await chromium.launch({ executablePath: exe });
   check("battle: the §20 summary round reveals (Power Scaling result)", revealedBefore >= 1 && ((await page.textContent("body")) || "").includes("Power Scaling"), String(revealedBefore));
   await page.screenshot({ path: path.join(OUT, "05-battle-reveal-desktop.png") });
   const skip = page.getByRole("button", { name: "Skip to result" });
-  if (await skip.count()) await skip.click();
+  // The button unmounts the moment the round finishes (done → the
+  // "complete" text replaces it), so a click racing the reveal can
+  // detach mid-action — a short timeout + swallow is the intended
+  // path here: the battle already advanced to victory on its own.
+  if (await skip.count()) { try { await skip.click({ timeout: 3000 }); } catch { /* already at victory */ } }
   await page.getByText(/Wins —/).waitFor({ timeout: 5000 });
   check("battle: winner celebration appears after the single-round result", true);
   await page.waitForTimeout(600);

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Big_Shoulders } from "next/font/google";
 import "@fontsource-variable/mona-sans";
 import "./globals.css";
@@ -38,6 +38,18 @@ export const metadata: Metadata = {
   description: "Create rooms, draft legendary anime characters, build your ultimate team and compete in simulated anime battles. Free points-based play — no cash, no betting.",
   openGraph: { title: "SPYDEX DRAFTX", description: "Draft Your Legends. Dominate the Multiverse.", type: "website" },
   icons: { icon: "/favicon.svg" },
+};
+
+// Defect 7 (live-test 2026-12-10): the auction page switched to a narrow
+// (~500px) layout mid-bidding-war. The viewport meta was NOT the cause —
+// Next.js already defaults to width=device-width, initial-scale=1 — but
+// pinning it here as an explicit export (the supported `viewport` API)
+// locks the intended viewport so no future change can silently drop it.
+// Pinch zoom stays enabled (no maximumScale / userScalable=false): the
+// actual zoom fix is `touch-action: manipulation` on buttons (globals.css).
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

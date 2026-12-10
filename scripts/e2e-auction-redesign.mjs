@@ -87,6 +87,9 @@ const browser = await chromium.launch({ executablePath: exe });
   });
   check("live: 3-column layout on desktop (YOU | lot | OPPONENT)", !!boxes.you && !!boxes.center && !!boxes.opp && boxes.you.x < boxes.center.x && boxes.center.x < boxes.opp.x, JSON.stringify({ youX: boxes.you?.x, centerX: boxes.center?.x, oppX: boxes.opp?.x }));
   check("live: starburst reveal element on the lot card", await page.locator(".sdx-auc-starburst").count() === 1);
+  // Defect-6 fix: the LOT N reveal shows "starting…" for ~1.4s first —
+  // wait for the turn text before asserting it.
+  await page.getByText("NO BIDS — Opening bid, your call").first().waitFor({ timeout: 5000 });
   check("live: status is NO BIDS — Opening bid, your call", await page.getByText("NO BIDS — Opening bid, your call").count() > 0);
   check("live: both panels show the drafted empty state", (await page.getByText("No fighters drafted yet. Start winning bids!").count()) === 2);
     await page.locator(".sdx-auction").scrollIntoViewIfNeeded();
@@ -113,7 +116,12 @@ await page.screenshot({ path: path.join(OUT, "01-gameplay-desktop.png") });
   await page.getByText(/Lot 3\/9/).waitFor({ timeout: 10000 });
   check("live: PASS settles lot 2 at once and lot 3 starts immediately", true);
   check("live: purchase message You bought it for $0! shown after the $0 win", await page.getByText("You bought it for $0!").count() > 0);
-  check("live: +$1 is enabled on the new lot (my turn again)", !(await page.getByRole("button", { name: "+$1", exact: true }).isDisabled()));
+  // Defect-6 fix: lot 3 just started, so the reveal lock is up for
+  // ~1.4s — poll until +$1 is enabled and the turn text shows.
+  let lot3Enabled = false;
+  for (let i = 0; i < 12; i++) { if (!(await page.getByRole("button", { name: "+$1", exact: true }).isDisabled())) { lot3Enabled = true; break; } await page.waitForTimeout(250); }
+  check("live: +$1 is enabled on the new lot (my turn again)", lot3Enabled);
+  await page.getByText("NO BIDS — Opening bid, your call").first().waitFor({ timeout: 5000 });
   check("live: status is NO BIDS — Opening bid, your call on lot 3", await page.getByText("NO BIDS — Opening bid, your call").count() > 0);
   check("live: no 'Passed this lot' state any more (PASS settles, not sits out)", (await page.getByText("Passed this lot").count()) === 0);
     await page.locator(".sdx-auction").scrollIntoViewIfNeeded();
@@ -195,10 +203,17 @@ await page.screenshot({ path: path.join(OUT, "04-sold-ha-desktop.png") });
   trackErrors(page, "insufficient");
   await page.goto(`${BASE}/room/RD03`, { waitUntil: "networkidle" });
   await page.getByText(/Lot 1\/9/).waitFor({ timeout: 10000 });
+  // Defect-6 fix: the LOT N reveal shows "starting…" for ~1.4s first —
+  // wait for the cash warning before asserting it.
+  await page.getByText("Not enough cash to raise — you can only pass.").first().waitFor({ timeout: 5000 });
   check("poor: verbatim warning shown when minBid exceeds balance", await page.getByText("Not enough cash to raise — you can only pass.").count() > 0);
   check("poor: +$1 is grey/disabled", await page.getByRole("button", { name: "+$1", exact: true }).isDisabled());
   check("poor: no bid-amount input (only +$1 and PASS exist)", (await page.locator('input[type="number"]').count()) === 0);
-  check("poor: PASS stays available", !(await page.getByRole("button", { name: "PASS", exact: true }).isDisabled()));
+  // Defect-6 fix: PASS is locked for ~1.4s by the lot reveal — poll
+  // until it is available (insufficient cash still leaves PASS open).
+  let passAvailable = false;
+  for (let i = 0; i < 12; i++) { if (!(await page.getByRole("button", { name: "PASS", exact: true }).isDisabled())) { passAvailable = true; break; } await page.waitForTimeout(250); }
+  check("poor: PASS stays available", passAvailable);
   check("poor: budget shows the real $1", (await page.locator("div.glass", { hasText: "YOUR AUCTION BALANCE" }).textContent() || "").includes("$1"));
     await page.locator(".sdx-auction").scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);
@@ -247,10 +262,13 @@ const runBattleToVictory = async (page) => {
     await page.getByRole("button", { name: "Keep playing" }).click();
     await page.waitForURL(/\/battle\//, { timeout: 10000 });
   }
-  await page.getByText("Battle Rounds").waitFor({ timeout: 10000 });
+  await page.getByRole("heading", { name: "Match Record" }).waitFor({ timeout: 10000 });
   // Skip the round reveal straight to the result.
   const skip = page.getByRole("button", { name: "Skip to result" });
-  if (await skip.count()) await skip.click();
+  // Guarded: the button unmounts the moment the round finishes, so a
+  // click racing the reveal can detach mid-action — swallow it, the
+  // battle already advanced to victory on its own.
+  if (await skip.count()) { try { await skip.click({ timeout: 3000 }); } catch { /* already at victory */ } }
   await page.getByTestId("battle-victory").waitFor({ timeout: 10000 });
 };
 {

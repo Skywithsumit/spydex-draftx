@@ -75,6 +75,18 @@
 }
 
 html { scroll-behavior: smooth; scroll-padding-top: 56px; }
+/* Defect 7 (live-test 2026-12-10): the auction page switched to a narrow
+   (~500px) layout mid-bidding-war. Most likely cause: rapid repeated taps
+   on the +$1 bid button trigger the browser's DOUBLE-TAP-TO-ZOOM on touch
+   devices — the visual viewport zooms into the bid area (~500px wide) and
+   the ≤650px single-column layout engages, while bidding keeps working
+   (zoom never breaks taps). No viewport meta was missing (Next defaults to
+   device-width / initial-scale 1) and no component remounts a narrow
+   container mid-match, so this is the fix: `touch-action: manipulation`
+   disables double-tap zoom on buttons while keeping pinch zoom available.
+   Applied globally — draft picks and every other rapid-tap button get the
+   same protection. */
+button { touch-action: manipulation; }
 body { background: var(--sdx-bg, #3f5a44); color: var(--sdx-text, #f5f0e3); font-family: "Mona Sans Variable", ui-sans-serif, system-ui, sans-serif; }
 h1, h2, h3 { font-family: var(--font-big-shoulders), "Mona Sans Variable", sans-serif; }
 ::selection { background: var(--color-primary); color: var(--color-on-primary); }

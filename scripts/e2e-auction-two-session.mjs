@@ -131,9 +131,12 @@ const runBattleToResult = async (page) => {
     await page.getByRole("button", { name: "Keep playing" }).click();
     await page.waitForURL(/\/battle\//, { timeout: 15000 });
   }
-  await page.getByText("Battle Rounds").waitFor({ timeout: 15000 });
+  await page.getByRole("heading", { name: "Match Record" }).waitFor({ timeout: 15000 });
   const skip = page.getByRole("button", { name: "Skip to result" });
-  if (await skip.count()) await skip.click();
+  // Guarded: the button unmounts the moment the round finishes, so a
+  // click racing the reveal can detach mid-action — swallow it, the
+  // battle already advanced to victory on its own.
+  if (await skip.count()) { try { await skip.click({ timeout: 3000 }); } catch { /* already at victory */ } }
   await page.getByTestId("battle-victory").waitFor({ timeout: 15000 });
   const heading = await page.locator('[data-testid="victory-heading"]').textContent();
   return { url: page.url(), heading: (heading || "").trim() };
@@ -206,7 +209,11 @@ const lotChars = []; // { lot, id, nameA, nameB }
   check("start: both see the same character (lot 1)", nameA0 !== "" && nameA0 === nameB0, `A=${nameA0} B=${nameB0}`);
   lotChars.push({ lot: 1, id: a0.auction.current, nameA: nameA0, nameB: nameB0 });
   check("start: opener is Alice (turn alternation starts with player 1)", a0.auction.turnPlayerId === "alice-1" && a0.auction.openingPlayerId === "alice-1", `turn=${a0.auction.turnPlayerId}`);
-  check("start: Alice can bid, Bob cannot (not his turn)", await alice.locator(".sdx-auc-raise").first().isEnabled() && !(await bob.locator(".sdx-auc-raise").first().isEnabled()));
+  // Defect-6 fix: the LOT N reveal locks the controls for ~1.4s after
+  // the auction starts — poll until Alice's button is enabled.
+  let aliceCanBid = false;
+  for (let i = 0; i < 12; i++) { if (await alice.locator(".sdx-auc-raise").first().isEnabled()) { aliceCanBid = true; break; } await new Promise((r) => setTimeout(r, 250)); }
+  check("start: Alice can bid, Bob cannot (not his turn)", aliceCanBid && !(await bob.locator(".sdx-auc-raise").first().isEnabled()));
   check("start: balances shown $20 on both screens", (await balanceShown(alice)) === 20 && (await balanceShown(bob)) === 20, `A=${await balanceShown(alice)} B=${await balanceShown(bob)}`);
   check("start: abilities disabled in Classic (Steal / +5 Cash present but disabled)", await alice.evaluate(() => {
     const btns = [...document.querySelectorAll("button")].filter((b) => /Steal|\+5 Cash/i.test(b.textContent || ""));
@@ -310,7 +317,11 @@ const lotChars = []; // { lot, id, nameA, nameB }
   check("refresh: budgets restore (Alice $15, Bob $20)", bobAfterReload.auction.balances["alice-1"] === 15 && bobAfterReload.auction.balances["bob-1"] === 20, JSON.stringify(bobAfterReload.auction.balances));
   check("refresh: teams restore (Alice 3 chars, Bob 1 char)", bobAfterReload.auction.wins["alice-1"].length === 3 && bobAfterReload.auction.wins["bob-1"].length === 1, JSON.stringify(bobAfterReload.auction.wins));
   check("refresh: current bid + leader restore ($1, Alice)", bobAfterReload.auction.highBid.amount === 1 && bobAfterReload.auction.highBid.playerId === "alice-1");
-  check("refresh: turn restores (Bob to act)", bobAfterReload.auction.turnPlayerId === "bob-1" && await bob.locator(".sdx-auc-raise").first().isEnabled());
+  // Defect-6 fix: the reload re-fires the LOT N reveal lock — poll until
+  // Bob's button is enabled.
+  let bobCanBidAfterReload = false;
+  for (let i = 0; i < 12; i++) { if (await bob.locator(".sdx-auc-raise").first().isEnabled()) { bobCanBidAfterReload = true; break; } await new Promise((r) => setTimeout(r, 250)); }
+  check("refresh: turn restores (Bob to act)", bobAfterReload.auction.turnPlayerId === "bob-1" && bobCanBidAfterReload);
   check("refresh: timer restores (endsAt unchanged by reload)", bobAfterReload.auction.endsAt === bobBeforeReload.auction.endsAt, `endsAt ${bobAfterReload.auction.endsAt} vs ${bobBeforeReload.auction.endsAt}`);
   check("refresh: same character after reload", (await charName(bob)) === lotChars[4].nameB);
   await shot(bob, "06-lot5-bob-after-reload.png"); await shot(mobile, "06-lot5-mobile.png");
@@ -478,8 +489,13 @@ const runningRoom = (code, balances, turn, extra = {}) => ({
   const bobState = await stateOf(pageB, "EDGE1");
   check("cash: Bob's turn with $1 balance, min bid $2", bobState.auction.turnPlayerId === "bob-1" && bobState.auction.highBid.amount === 1);
   check("cash: +$1 button grey/disabled for Bob", !(await pageB.locator(".sdx-auc-raise").first().isEnabled()));
+  // Defect-6 fix: the LOT N reveal shows "starting…" for ~1.4s first —
+  // wait for the cash warning (which only shows after the lock clears).
+  await pageB.getByText("Not enough cash to raise — you can only pass.").first().waitFor({ timeout: 5000 });
   check("cash: verbatim warning shown — 'Not enough cash to raise — you can only pass.'", (await pageB.getByText("Not enough cash to raise — you can only pass.").count()) > 0);
-  check("cash: PASS stays enabled (the only move)", await pageB.locator(".sdx-auc-pass").first().isEnabled());
+  let cashPassEnabled = false;
+  for (let i = 0; i < 12; i++) { if (await pageB.locator(".sdx-auc-pass").first().isEnabled()) { cashPassEnabled = true; break; } await new Promise((r) => setTimeout(r, 250)); }
+  check("cash: PASS stays enabled (the only move)", cashPassEnabled);
   await pageB.locator(".sdx-auc-pass").first().click();
   await waitFor(async () => (await stateOf(pageB, "EDGE1"))?.auction?.index === 1, 8000);
   const afterCash = await stateOf(pageB, "EDGE1");

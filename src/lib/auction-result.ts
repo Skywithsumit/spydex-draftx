@@ -157,3 +157,38 @@ export function computeAuctionResult(
   }
   return { scoreA, scoreB, winner, mvpId, bestValueId, scores };
 }
+
+/** Server-persisted §20 result: the `result` jsonb on auction_states
+ * (migration 0029, column added there), written by
+ * complete_auction_result / complete_auction_result_alternate AFTER the
+ * battle is recorded — { winner: "A" | "B" | "D", score_a, score_b, mvp }
+ * (the alternate path also adds a `method` key, which is ignored here).
+ * It is null until RUN BATTLE SIMULATION records the result, so it can
+ * never be the source for the pre-battle display — it is the post-battle
+ * confirmation: the server-decided scores, which survive a reload even
+ * if the client-side derivation ever goes stale again. */
+export interface AuctionPersistedResult {
+  winner: "A" | "B" | "D";
+  scoreA: number;
+  scoreB: number;
+  mvp: string | null;
+}
+
+/** Prefer the server-decided result when one is persisted: the scores,
+ * winner and MVP come from the server, while the per-character scores
+ * and best value still come from the local computation (the persisted
+ * row does not carry them). "D" maps to DRAW. With no persisted result
+ * the local result is returned unchanged. */
+export function applyPersistedAuctionResult(
+  local: AuctionResult,
+  persisted: AuctionPersistedResult | null | undefined,
+): AuctionResult {
+  if (!persisted) return local;
+  return {
+    ...local,
+    scoreA: persisted.scoreA,
+    scoreB: persisted.scoreB,
+    winner: persisted.winner === "D" ? "DRAW" : persisted.winner,
+    mvpId: persisted.mvp,
+  };
+}

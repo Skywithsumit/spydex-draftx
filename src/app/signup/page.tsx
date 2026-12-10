@@ -43,7 +43,10 @@ export default function SignupPage() {
       window.dispatchEvent(new Event("sdx-session"));
       // New account: land on the homepage (FullHome) with all
       // options + PLAY — not the dashboard (Sumit 2026-12-09).
-      router.push("/");
+      // Replace, not push (defect #11): a pushed "/" leaves /signup
+      // in the stack, and /signup bounces a signed-in user straight
+      // back home — Back from home would appear to do nothing.
+      router.replace("/");
       return;
     }
     const users = getUsers();
@@ -54,8 +57,9 @@ export default function SignupPage() {
     setBusy(false);
     window.dispatchEvent(new Event("sdx-session"));
     // New account: land on the homepage (FullHome) — not the
-    // dashboard (Sumit 2026-12-09).
-    router.push("/");
+    // dashboard (Sumit 2026-12-09). Replace, not push (defect #11):
+    // see the Supabase branch above.
+    router.replace("/");
   };
   if (loading || user) {
     return (

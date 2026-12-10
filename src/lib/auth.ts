@@ -39,24 +39,40 @@ export function profileToAuth(p: DbProfile, email: string): AuthUser {
   };
 }
 
+/** Guest display name from a user id — the exact derivation the
+ * handle_new_user trigger uses (migration 0007: 'Guest-' || substr(
+ * replace(id, '-', ''), 1, 8)), and the same backstop
+ * signInAnonymouslyWithSupabase uses. The room page's optimistic join
+ * derives the name from the id with this, so the optimistic roster row
+ * matches the profile row the refetch returns — if this ever drifts
+ * from the trigger, a guest's name flashes wrong on join. Pure: covered
+ * by scripts/test-logic.ts. */
+export function guestNameForId(userId: string): string {
+  return `Guest-${userId.replace(/-/g, "").slice(0, 8)}`;
+}
+
 /** "Play as Guest" — one entry point for both engines.
  * Supabase mode: an anonymous Supabase account, so the guest's rooms live
  * in the database and friends on other devices can join by code. Requires
  * "Allow anonymous sign-ins" ON in Supabase Auth settings — if it is off,
  * the call fails and the caller must show the error (never silently fall
  * back to a local-only guest, or friend play would break again).
- * Local mode: the localStorage guest session (this browser only). */
-export async function playAsGuest(): Promise<{ ok: boolean; error?: string }> {
+ * Local mode: the localStorage guest session (this browser only).
+ * Returns the guest's user id when one was minted (defect 12: the room
+ * page's optimistic join needs it — the new guest is not in `user` yet,
+ * auth has not resolved — and the Guest- display name is derived from
+ * it exactly as the handle_new_user trigger does, migration 0007). */
+export async function playAsGuest(): Promise<{ ok: boolean; error?: string; userId?: string }> {
   if (getBackendMode() === "supabase") {
     const res = await signInAnonymouslyWithSupabase();
     if (!res.ok) return res;
     clearGuestSession();
     if (typeof window !== "undefined") window.dispatchEvent(new Event("sdx-session"));
-    return { ok: true };
+    return { ok: true, userId: res.userId };
   }
-  createGuestSession();
+  const guest = createGuestSession();
   if (typeof window !== "undefined") window.dispatchEvent(new Event("sdx-session"));
-  return { ok: true };
+  return { ok: true, userId: guest.id };
 }
 
 export function useAuth(): { user: AuthUser | null; loading: boolean; mode: BackendMode; signOut: () => Promise<void>; refresh: () => void } {

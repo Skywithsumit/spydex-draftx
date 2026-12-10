@@ -5,6 +5,10 @@ import { simulateBattle, type SimFighter } from "../src/lib/simulator";
 import { startDraft, applyPick, activePlayer, validatePick, roundOrder } from "../src/lib/draft";
 import { CHARACTERS, getCharacter, ratingOf, UNIVERSES, matchesCharacterSearch } from "../src/lib/data";
 import { auctionSecondsLeft } from "../src/lib/auction";
+import {
+  LOT_TRANSITION_MS, isLotTransitionActive, isLotExpiredForAction, guardLotAction,
+  shouldClearTransientForLot, auctionTurnBanner, lotRevealText, type LotActionSnapshot,
+} from "../src/lib/auction-ux";
 import { computeStatsForBattles, earnedAchievementsFor, validateVote, type BattleRecord, type Vote } from "../src/lib/store";
 import {
   bossBattle, bossForPool, buildRoleDraftOffers, DEFAULT_ROLES, pickWeightedTier,
@@ -18,6 +22,7 @@ import { rankForXp, RANKS } from "../src/lib/rank";
 import { computeMissionProgress, MISSIONS, formatCountdown, msUntilMidnight } from "../src/lib/missions";
 import { featuredCharacters, roleOf, FEATURED_IDS } from "../src/lib/featured";
 import { achievementProgressFor } from "../src/lib/store";
+import { guestNameForId } from "../src/lib/auth";
 
 let pass = 0, fail = 0;
 function check(name: string, cond: boolean, extra = "") {
@@ -308,8 +313,8 @@ check("budget: all 5-player stars-first teams within $20", ["a", "b", "c", "d", 
 // bid (no anti-snipe), PASS settles the lot at once, $0 rule (every lot
 // awards a character — no unsold lots), no team cap, §20 Power Scaling
 // result with a real DRAW, XP exactly once.
-import { startAuction, placeBid, passLot, closeLot, minBid, startingPrice, validateBid, validatePass, balanceOf, winsOf, auctionTeams, botNextBid, botMaxWilling, botShouldPass, dbAuctionToState, normalizeAuctionState, rematchAuction, opponentOf, isTurnOf, AUCTION_BALANCE, AUCTION_STARTING_BID, AUCTION_FIRST_BID, AUCTION_POOL_SIZE, AUCTION_LOT_SECONDS, AUCTION_MIN_INCREMENT, AUCTION_INSUFFICIENT_CASH_WARNING } from "../src/lib/auction";
-import { computeAuctionResult, auctionCharacterScore, auctionTeamScore, auctionTeamSynergy, AUCTION_WIN_XP, AUCTION_LOSS_XP, AUCTION_DRAW_XP } from "../src/lib/auction-result";
+import { startAuction, placeBid, passLot, closeLot, minBid, startingPrice, validateBid, validatePass, balanceOf, winsOf, auctionTeams, botNextBid, botMaxWilling, botShouldPass, dbAuctionToState, normalizeAuctionState, rematchAuction, opponentOf, isTurnOf, parsePersistedAuctionResult, AUCTION_BALANCE, AUCTION_STARTING_BID, AUCTION_FIRST_BID, AUCTION_POOL_SIZE, AUCTION_LOT_SECONDS, AUCTION_MIN_INCREMENT, AUCTION_INSUFFICIENT_CASH_WARNING } from "../src/lib/auction";
+import { computeAuctionResult, auctionCharacterScore, auctionTeamScore, auctionTeamSynergy, applyPersistedAuctionResult, AUCTION_WIN_XP, AUCTION_LOSS_XP, AUCTION_DRAW_XP } from "../src/lib/auction-result";
 import { validateAuctionBidArgs, validateCompleteAuctionResultArgs } from "../src/lib/mode";
 import { DRAW_XP } from "../src/lib/store";
 
@@ -461,6 +466,49 @@ check("auction-result: best value uses price paid (cheap $0 win beats an expensi
   return r.bestValueId === "goku-ui";
 })());
 check("auction-result: empty team loses to any non-empty team", computeAuctionResult([], [{ id: aucSaitama.id, stats: aucSaitama.stats, universe: aucSaitama.universe }]).winner === "B");
+// Defect 1 + 2 regression — live room S5T6NX (2026-12-10, Alice vs Bob):
+// Team A Bakugo, Pikachu, Light Yagami, L, Muzan, Megumi; Team B Nezuko,
+// Vegeta (Ultra Ego), Chrollo. Live result 77.4 vs 84.6, Bob wins, MVP
+// Vegeta. A fresh load showed 0/0 DRAW instead (stale memo — see below)
+// and the Auction Complete panel showed synergy 6/10–4/10 vs the battle
+// page's 5/10–3/10.
+const s5TeamA = ["bakugo", "pikachu", "light-yagami", "l-lawliet", "muzan", "megumi"];
+const s5TeamB = ["nezuko", "vegeta-ue", "chrollo"];
+const s5ToF = (ids: string[]) => ids.map((id) => { const c = CHARACTERS.find((x) => x.id === id)!; return { id: c.id, stats: c.stats, universe: c.universe }; });
+const s5Result = computeAuctionResult(s5ToF(s5TeamA), s5ToF(s5TeamB));
+check("defect1: S5T6NX scores recompute to the live 77.4 vs 84.6, Team B wins, MVP Vegeta (Ultra Ego)", s5Result.scoreA === 77.4 && s5Result.scoreB === 84.6 && s5Result.winner === "B" && s5Result.mvpId === "vegeta-ue", `${s5Result.scoreA}/${s5Result.scoreB} winner=${s5Result.winner} mvp=${s5Result.mvpId}`);
+check("defect2: S5T6NX §20 synergy is 5 (Team A, two Death Note) and 3 (Team B, all different universes)", auctionTeamSynergy(s5ToF(s5TeamA).map((f) => f.universe)) === 5 && auctionTeamSynergy(s5ToF(s5TeamB).map((f) => f.universe)) === 3);
+check("defect2: keyword teamSynergy gives the WRONG 6/4 here (Regeneration hits) — the auction panel must not use it", teamSynergy(s5ToF(s5TeamA).map((f) => f.universe), s5TeamA.map((id) => CHARACTERS.find((x) => x.id === id)!.abilities)) === 6 && teamSynergy(s5ToF(s5TeamB).map((f) => f.universe), s5TeamB.map((id) => CHARACTERS.find((x) => x.id === id)!.abilities)) === 4);
+// Defect 1 mechanism, at helper level: dbAuctionToState maps the teams
+// from the player ids passed in. The room page used to memoize the
+// result on [mode, status, history.length] — none of which change when
+// the player list arrives — so a first fetch with an empty player list
+// (player-id ref still [] before the room row loads) computed 0/0 from
+// empty teams and never recomputed. The fix computes inline every
+// render and guards the loader, but the mapping behaviour itself is
+// pinned here: empty players => empty teams (the poisoned state), real
+// players => the real teams.
+const s5DbRow = {
+  room_code: "S5T6NX", pool: ["nezuko", "vegeta-ue", "chrollo"], pool_length: 9, lot_index: 9, status: "done" as const,
+  current_character_id: null, ends_at: null, high_bidder_id: null, high_bid_amount: null, bids: [],
+  balances: { alice: 11, bob: 3 }, wins: { alice: s5TeamA, bob: s5TeamB }, unsold: [],
+  history: [...s5TeamA.map((id) => ({ character_id: id, winner_id: "alice", amount: 1 })), ...s5TeamB.map((id) => ({ character_id: id, winner_id: "bob", amount: 1 }))],
+  turn_player_id: null, opening_player_id: "alice", version: 42,
+  created_at: new Date(1000).toISOString(), updated_at: new Date(40000).toISOString(),
+};
+const s5Poisoned = dbAuctionToState(s5DbRow, []);
+check("defect1: a done row mapped with an empty player list has empty teams (the 0/0 poisoned state)", auctionTeams(s5Poisoned).teamA.characterIds.length === 0 && auctionTeams(s5Poisoned).teamB.characterIds.length === 0 && computeAuctionResult([], []).scoreA === 0 && computeAuctionResult([], []).scoreB === 0);
+const s5Mapped = dbAuctionToState(s5DbRow, ["alice", "bob"]);
+check("defect1: the same done row mapped with the real player ids recovers the full teams", auctionTeams(s5Mapped).teamA.characterIds.length === 6 && auctionTeams(s5Mapped).teamB.characterIds.length === 3, `${auctionTeams(s5Mapped).teamA.characterIds.length}/${auctionTeams(s5Mapped).teamB.characterIds.length}`);
+check("defect1: the recovered teams recompute to the live scores (fresh-load path)", (() => { const t = auctionTeams(s5Mapped); const r = computeAuctionResult(s5ToF(t.teamA.characterIds), s5ToF(t.teamB.characterIds)); return r.scoreA === 77.4 && r.scoreB === 84.6 && r.winner === "B"; })());
+// Server-persisted result (auction_states.result, migration 0029):
+// written by complete_auction_result after RUN BATTLE; the room page
+// prefers it when present, and maps it through dbAuctionToState.
+check("defect1: dbAuctionToState maps a persisted server result through", dbAuctionToState({ ...s5DbRow, result: { winner: "B", score_a: 77.4, score_b: 84.6, mvp: "vegeta-ue" } }, ["alice", "bob"]).result?.winner === "B" && dbAuctionToState({ ...s5DbRow, result: { winner: "B", score_a: 77.4, score_b: 84.6, mvp: "vegeta-ue" } }, ["alice", "bob"]).result?.scoreB === 84.6);
+check("defect1: persisted result tolerates the alternate path's extra method key", parsePersistedAuctionResult({ winner: "B", score_a: 77.4, score_b: 84.6, mvp: "vegeta-ue", method: "player-voting" })?.winner === "B");
+check("defect1: malformed persisted results map to null (bad winner, bad scores, non-string mvp)", parsePersistedAuctionResult({ winner: "X", score_a: 77.4, score_b: 84.6, mvp: null }) === null && parsePersistedAuctionResult({ winner: "B", score_a: "high", score_b: 84.6, mvp: null }) === null && parsePersistedAuctionResult({ winner: "B", score_a: 77.4, score_b: 84.6, mvp: 42 }) === null && parsePersistedAuctionResult(null) === null && parsePersistedAuctionResult(undefined) === null);
+check("defect1: persisted result overrides a stale local 0/0 DRAW (and maps D to DRAW)", (() => { const stale = computeAuctionResult([], []); const fixed = applyPersistedAuctionResult(stale, { winner: "B", scoreA: 77.4, scoreB: 84.6, mvp: "vegeta-ue" }); const draw = applyPersistedAuctionResult(computeAuctionResult(s5ToF(s5TeamA), s5ToF(s5TeamA)), { winner: "D", scoreA: 77.4, scoreB: 77.4, mvp: null }); return fixed.scoreA === 77.4 && fixed.scoreB === 84.6 && fixed.winner === "B" && fixed.mvpId === "vegeta-ue" && draw.winner === "DRAW"; })());
+check("defect1: with no persisted result the local result is returned unchanged", applyPersistedAuctionResult(s5Result, null) === s5Result && applyPersistedAuctionResult(s5Result, undefined) === s5Result);
 // Draw stats: a "D" battle counts as a battle + a draw, +50 XP each side.
 const drawBattle: BattleRecord = { id: "b-draw", roomCode: "AUCT01", mode: "auction", createdAt: new Date().toISOString(), teamA: { name: "P1", playerIds: ["p1"], characterIds: ["goku-ui"] }, teamB: { name: "P2", playerIds: ["p2"], characterIds: ["saitama"] }, winner: "D", aPoints: 850, bPoints: 850, mvp: "Goku", seed: "sdx-auction", rounds: [{ round: 1, text: "Draw" }], explanation: "Equal scores" };
 const drawStats = computeStatsForBattles([drawBattle]);
@@ -1045,6 +1093,52 @@ check("modes: custom resolves host settings ($50 / 15 lots / 5 s / host judging 
 check("modes: custom validation rejects out-of-range budget/lots/timer", (() => { const bad: AuctionCustomConfig = { budget: 200, lots: 0, lotSeconds: 3, animePool: "all", singleUniverse: null, characterPool: "random", abilitiesEnabled: false, interactionsEnabled: false, resultMethod: "power-scaling" }; return validateCustomConfig(bad).length === 3; })());
 check("modes: custom validation accepts the §28 presets", (() => { const ok: AuctionCustomConfig = { budget: 100, lots: 20, lotSeconds: 60, animePool: "all", singleUniverse: null, characterPool: "legendary", abilitiesEnabled: false, interactionsEnabled: true, resultMethod: "player-voting" }; return validateCustomConfig(ok).length === 0; })());
 check("modes: custom defaults ARE classic ($20 / 9 / 20 s)", DEFAULT_CUSTOM_CONFIG.budget === 20 && DEFAULT_CUSTOM_CONFIG.lots === 9 && DEFAULT_CUSTOM_CONFIG.lotSeconds === 20);
+
+// Defects 7–10 (live-test 2026-12-10, room S5T6NX) — the logic behind the
+// display fixes. Defect 7 is layout-only (double-tap zoom); defects 8–10
+// pin the numbers the copy now shows, so a future change to any of them
+// fails here instead of confusing players again.
+// Defect 8: the lobby must show the auction's real lot timer, never the
+// 60 s draft turn timer (room.timerSec). Every mode's lotSeconds is the
+// value the lobby displays; Speed is 5 s, the rest are 20 s, Custom is
+// the host's value — and lotSecondsOf falls back to the 20 s default.
+check("defect-8: lobby lot timer is the mode's lotSeconds, not 60 s (classic/ranked/chaos/mega/legendary/practice 20 s, speed 5 s)", ["classic", "ranked", "chaos", "mega", "legendary", "practice"].every((m) => resolveAuctionConfig(m).lotSeconds === 20) && resolveAuctionConfig("speed").lotSeconds === 5 && resolveAuctionConfig("custom", { ...DEFAULT_CUSTOM_CONFIG, lotSeconds: 15 }).lotSeconds === 15);
+check("defect-8: lotSecondsOf falls back to the 20 s default with no state/config value", lotSecondsOf({ lotSeconds: undefined, config: undefined } as never) === 20);
+// Defect 9: the §20 score is the MEAN per-character score + synergy, not
+// the sum — so a team with MORE (weaker) characters totals MORE power yet
+// LOSES on Power Scaling. Team A: 6 × 70-stat fighters (sum of §20
+// character scores 378); Team B: 3 × 90-stat fighters (sum 243). Same
+// synergy (7) both sides. The copy on the Complete screen and battle page
+// explains exactly this.
+{
+  const s70 = { attack: 70, speed: 70, durability: 70, abilities: 70, intelligence: 70, experience: 70 };
+  const s90 = { attack: 90, speed: 90, durability: 90, abilities: 90, intelligence: 90, experience: 90 };
+  const teamA = Array.from({ length: 6 }, (_, i) => ({ id: `a${i}`, stats: s70, universe: "naruto" }));
+  const teamB = Array.from({ length: 3 }, (_, i) => ({ id: `b${i}`, stats: s90, universe: "dragon-ball" }));
+  const sumA = teamA.reduce((s, f) => s + auctionCharacterScore(f.stats), 0);
+  const sumB = teamB.reduce((s, f) => s + auctionCharacterScore(f.stats), 0);
+  const scoreA = auctionTeamScore(teamA);
+  const scoreB = auctionTeamScore(teamB);
+  check("defect-9: bigger weaker team totals MORE (378 vs 243) but scores LESS on average (70 vs 88)", sumA === 378 && sumB === 243 && scoreA === 70 && scoreB === 88);
+  check("defect-9: Power Scaling winner is the higher AVERAGE, not the higher total", computeAuctionResult(teamA, teamB).winner === "B" && computeAuctionResult(teamA, teamB).scoreA === 70 && computeAuctionResult(teamA, teamB).scoreB === 88);
+}
+// Defect 10: the auction battle's single "round" is a summary record whose
+// text carries NO parenthesised scores, so parseRoundScores returns null
+// and roundWinner defaults to A — the battle page's round tally read
+// "Team A 1–0" while the verdict was DEFEAT for Team A. The fix is
+// display-only (show the Power Scaling score, label the record); these
+// checks pin the mechanism so nobody "fixes" it by rewriting the tally.
+{
+  const summaryText = "Power Scaling result — Team A 77.4 vs Team B 84.6. Team B wins on Power Scaling. MVP: Vegeta.";
+  check("defect-10: summary-round text has no (a vs b) scores, so it parses to null and the tally defaults to A", parseRoundScores(summaryText) === null && roundWinner(parseRoundScores(summaryText)) === "A" && cumulativePoints([{ text: summaryText }], 1).a === 1 && cumulativePoints([{ text: summaryText }], 1).b === 0);
+  check("defect-10: the same text's deciding scores are 77.4 vs 84.6 for Team B (the verdict's source, not the tally)", (() => { const m = /Team A (\d+(?:\.\d+)?) vs Team B (\d+(?:\.\d+)?)/.exec(summaryText); return !!m && Number(m[1]) === 77.4 && Number(m[2]) === 84.6 && Number(m[2]) > Number(m[1]); })());
+}
+// Defect 7: layout-only — no logic to test. Static guard: the double-tap
+// zoom fix (touch-action: manipulation on buttons) and the explicit
+// viewport export must stay in place, or the narrow-layout switch can
+// come back on touch devices during a bidding war.
+check("defect-7: buttons keep touch-action manipulation (double-tap zoom fix)", readFileSync("src/app/globals.css", "utf8").includes("touch-action: manipulation"));
+check("defect-7: root layout keeps the explicit viewport export", readFileSync("src/app/layout.tsx", "utf8").includes("export const viewport"));
 const poolChars = CHARACTERS.map((c) => ({ id: c.id, universe: c.universe, overall: ratingOf(c) }));
 const detRandom = () => 0.5;
 check("modes: legendary pool is all overall >= 90, 9 unique", (() => { const p = selectAuctionPool(poolChars, resolveAuctionConfig("legendary"), detRandom); return p.length === 9 && new Set(p).size === 9 && p.every((id) => ratingOf(getCharacter(id)!) >= 90); })());
@@ -1200,6 +1294,52 @@ check("chardb: new characters score in the §20 result path (sinbad team vs goku
     }
   }
 }
+
+// Auction in-match UX (defects 3–6, live-test batch 2026-12-10) —
+// src/lib/auction-ux.ts. The live incident each helper prevents is in
+// the check name.
+const uxSnap = (over: Partial<LotActionSnapshot> = {}): LotActionSnapshot => ({
+  lotIndex: 6, turnPlayerId: "alice", endsAtMs: 20000, running: true, ...over,
+});
+const uxGuard = (over: { actionLotIndex?: number; current?: LotActionSnapshot | null; playerId?: string; nowMs?: number; clockOffsetMs?: number; transitionActive?: boolean } = {}) =>
+  guardLotAction({ actionLotIndex: 6, current: uxSnap(), playerId: "alice", nowMs: 10000, clockOffsetMs: 0, transitionActive: false, ...over });
+
+check("ux: transition lock lasts LOT_TRANSITION_MS (1400)", LOT_TRANSITION_MS === 1400);
+check("ux: transition active before expiry", isLotTransitionActive(2000, 1999) === true);
+check("ux: transition inactive at expiry", isLotTransitionActive(2000, 2000) === false);
+check("ux: transition inactive with no reveal", isLotTransitionActive(null, 1000) === false);
+check("ux: lot expired at its deadline", isLotExpiredForAction(20000, 20000, 0) === true);
+check("ux: lot live a millisecond before its deadline", isLotExpiredForAction(19999, 20000, 0) === false);
+check("ux: clock offset counts — server ahead means expired sooner", isLotExpiredForAction(19500, 20000, 500) === true);
+check("ux: clock offset counts — server behind keeps it live", isLotExpiredForAction(19500, 20000, -500) === false);
+check("ux: no deadline (endsAt 0) is always expired", isLotExpiredForAction(1000, 0, 0) === true);
+check("ux: guard allows a fresh click on the displayed lot", uxGuard().ok === true);
+check("ux: guard blocks a click aimed at the previous lot (live lot-6 PASS -> lot-7 $0)", (() => { const g = uxGuard({ actionLotIndex: 5, current: uxSnap({ lotIndex: 6 }) }); return !g.ok && g.reason === "stale-lot"; })());
+check("ux: guard blocks a click aimed at a lot that already advanced past it", (() => { const g = uxGuard({ actionLotIndex: 6, current: uxSnap({ lotIndex: 7 }) }); return !g.ok && g.reason === "stale-lot"; })());
+check("ux: guard blocks when the lot expired by the clock even if the poll has not delivered the next lot", (() => { const g = uxGuard({ nowMs: 20000 }); return !g.ok && g.reason === "lot-closed"; })());
+check("ux: guard blocks when it is the opponent's turn", (() => { const g = uxGuard({ current: uxSnap({ turnPlayerId: "bob" }) }); return !g.ok && g.reason === "not-your-turn"; })());
+check("ux: guard blocks while the lot-transition reveal is up", (() => { const g = uxGuard({ transitionActive: true }); return !g.ok && g.reason === "transition"; })());
+check("ux: guard blocks when the auction is done", (() => { const g = uxGuard({ current: uxSnap({ running: false, turnPlayerId: null }) }); return !g.ok && g.reason === "auction-done"; })());
+check("ux: guard fails OPEN when the fresh read failed (RPC backstop still applies)", uxGuard({ current: null }).ok === true);
+check("ux: guard checks the fresh state, not the displayed one — stale display + fresh lot 7 blocks", (() => { const g = uxGuard({ actionLotIndex: 6, current: uxSnap({ lotIndex: 7, turnPlayerId: "alice" }) }); return !g.ok && g.reason === "stale-lot"; })());
+check("ux: banner from lot 8 clears on lot 9 (defect 5)", shouldClearTransientForLot(8, 9) === true);
+check("ux: banner from the current lot survives on that lot", shouldClearTransientForLot(8, 8) === false);
+check("ux: untagged banner clears (every transient must be lot-tagged)", shouldClearTransientForLot(null, 8) === true);
+check("ux: turn banner is YOUR TURN on my turn", (() => { const b = auctionTurnBanner({ running: true, isMyTurn: true, transitionActive: false, opponentName: "Bob" }); return b?.kind === "your-turn" && b.text.includes("YOUR TURN") && b.text.includes("+$1") && b.text.includes("PASS"); })());
+check("ux: turn banner names the opponent while waiting", (() => { const b = auctionTurnBanner({ running: true, isMyTurn: false, transitionActive: false, opponentName: "Bob" }); return b?.kind === "waiting" && b.text.includes("Bob") && b.text.includes("deciding"); })());
+check("ux: turn banner hides during the lot-transition reveal", auctionTurnBanner({ running: true, isMyTurn: true, transitionActive: true, opponentName: "Bob" }) === null);
+check("ux: turn banner hides when no lot is running", auctionTurnBanner({ running: false, isMyTurn: true, transitionActive: false, opponentName: "Bob" }) === null);
+check("ux: lot reveal text is 1-based (lot index 1 = LOT 2 OF 9)", lotRevealText(1, 9) === "LOT 2 OF 9");
+check("ux: lot reveal text for the first lot", lotRevealText(0, 9) === "LOT 1 OF 9");
+check("ux: lot reveal text for the last lot", lotRevealText(8, 9) === "LOT 9 OF 9");
+
+// Defect 12 — optimistic guest join: the Guest- name derived from the
+// user id must match the handle_new_user trigger exactly (migration
+// 0007: 'Guest-' || substr(replace(id, '-', ''), 1, 8)), or a guest's
+// roster name flashes wrong on join before the refetch corrects it.
+check("defect-12: guest name is Guest- + first 8 hex chars of the uuid", guestNameForId("123e4567-e89b-12d3-a456-426614174000") === "Guest-123e4567");
+check("defect-12: guest name strips all dashes before slicing", guestNameForId("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee") === "Guest-aaaaaaaa");
+check("defect-12: guest name is stable for the same id", guestNameForId("123e4567-e89b-12d3-a456-426614174000") === guestNameForId("123e4567-e89b-12d3-a456-426614174000"));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

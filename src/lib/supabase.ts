@@ -600,8 +600,18 @@ export async function fetchPublicRooms(): Promise<(DbRoomRow & { playerCount: nu
 
 export async function fetchRoomByCode(code: string): Promise<{ room: DbRoomRow; players: DbRoomPlayerRow[]; picks: DbPickRow[] } | null> {
   const sb = getSupabase(); if (!sb) return null;
-  const { data: room, error } = await sb.from("rooms").select("*").eq("code", code.toUpperCase()).maybeSingle();
-  let row = !error ? room : null;
+  // Defect 12: the room row, the player list and the picks are fetched in
+  // ONE batch — players/picks only need the code, so awaiting the room
+  // row first cost a whole sequential round trip on every call, and this
+  // call runs every 1.5 s (room poll) + on every Realtime event + after
+  // every join/start. The profiles lookup still follows (it needs the
+  // player ids), so a call is 2 round trips now, not 3–4.
+  const [roomRes, playersRes, picksRes] = await Promise.all([
+    sb.from("rooms").select("*").eq("code", code.toUpperCase()).maybeSingle(),
+    sb.from("room_players").select("user_id, joined_at").eq("room_code", code.toUpperCase()).order("joined_at", { ascending: true }),
+    sb.from("draft_picks").select("user_id, character_id, pick_order").eq("room_code", code.toUpperCase()).order("pick_order", { ascending: true }),
+  ]);
+  let row = !roomRes.error ? roomRes.data : null;
   if (!row) {
     // Private rooms are invisible to non-members under RLS ("read rooms"),
     // so a friend could never discover one to join it. Look the room up by
@@ -612,10 +622,8 @@ export async function fetchRoomByCode(code: string): Promise<{ room: DbRoomRow; 
     row = ((rpcRows as DbRoomRow[] | null) || [])[0] || null;
   }
   if (!row) return null;
-  const [{ data: players }, { data: picks }] = await Promise.all([
-    sb.from("room_players").select("user_id, joined_at").eq("room_code", code.toUpperCase()).order("joined_at", { ascending: true }),
-    sb.from("draft_picks").select("user_id, character_id, pick_order").eq("room_code", code.toUpperCase()).order("pick_order", { ascending: true }),
-  ]);
+  const players = playersRes.data;
+  const picks = picksRes.data;
   const rows = (players ?? []) as DbRoomPlayerRow[];
   if (rows.length) {
     const { data: profiles } = await sb.from("profiles").select("id, username").in("id", rows.map((p) => p.user_id));

@@ -172,7 +172,12 @@ for (const vp of [{ width: 1280, height: 800, tag: "desktop" }, { width: 390, he
   // No bid-amount input any more: the only legal bid is exactly +$1.
   check(`${vp.tag}: no bid-amount input (bids are exactly +$1 only)`, (await page.locator('input[type="number"]').count()) === 0);
   const raiseBtn = page.getByRole("button", { name: "+$1", exact: true });
-  check(`${vp.tag}: +$1 raise button is present and enabled on my turn`, (await raiseBtn.count()) > 0 && await raiseBtn.isEnabled());
+  // Defect-6 fix (live-test batch): the LOT N reveal locks the controls
+  // for ~1.4s after a lot starts (and after a reload) — poll until the
+  // lock clears before asserting the button is enabled on my turn.
+  let raiseEnabled = false;
+  for (let i = 0; i < 12; i++) { if (await raiseBtn.isEnabled()) { raiseEnabled = true; break; } await page.waitForTimeout(250); }
+  check(`${vp.tag}: +$1 raise button is present and enabled on my turn`, (await raiseBtn.count()) > 0 && raiseEnabled);
   await raiseBtn.click();
   await page.getByText("You are winning this lot at $1.").waitFor({ timeout: 5000 });
   check(`${vp.tag}: human $1 bid accepted, winning at $1`, true);
@@ -208,11 +213,15 @@ for (const vp of [{ width: 1280, height: 800, tag: "desktop" }, { width: 390, he
   await page.goto(`${BASE}/room/AUCT02`, { waitUntil: "networkidle" });
   await page.getByText(/Lot 1\/9/).waitFor({ timeout: 10000 });
   // The human opens lot 1: it is their call, and the +$1 / PASS buttons
-  // are enabled.
+  // are enabled. The LOT N reveal shows "starting…" for ~1.4s first
+  // (defect-6 lock) — wait for the turn text before asserting it.
+  await page.getByText("NO BIDS — Opening bid, your call").first().waitFor({ timeout: 5000 });
   check("bot: lot 1 opens on the human's turn", (await page.textContent("body") || "").includes("NO BIDS — Opening bid, your call"));
   const raiseBtn = page.getByRole("button", { name: "+$1", exact: true });
   const passBtn = page.getByRole("button", { name: "PASS", exact: true });
-  check("bot: +$1 and PASS are enabled on the human's turn", await raiseBtn.isEnabled() && await passBtn.isEnabled());
+  let botRaiseEnabled = false;
+  for (let i = 0; i < 12; i++) { if (await raiseBtn.isEnabled() && await passBtn.isEnabled()) { botRaiseEnabled = true; break; } await page.waitForTimeout(250); }
+  check("bot: +$1 and PASS are enabled on the human's turn", botRaiseEnabled);
   // PASS settles the lot at once: with no bids, the opponent (KiraBot)
   // takes Beerus for $0 — the $0 rule — and lot 2 starts immediately.
   await passBtn.click();
@@ -223,12 +232,20 @@ for (const vp of [{ width: 1280, height: 800, tag: "desktop" }, { width: 390, he
   check("bot: passing costs the human nothing (balance still $20)", (balanceText || "").includes("$20"), balanceText?.slice(0, 200) || "");
   // Lot 2 opens with the bot (opening alternates): the human must wait.
   // The bot acts 1.5–4s after the lot opens, so poll briefly for the
-  // "KiraBot is deciding..." status before it bids.
+  // "KiraBot is deciding..." status before it bids. The LOT N reveal
+  // shows "starting…" for ~1.4s first (defect-6 lock), and the bot may
+  // already bid during the lock — poll longer, and if the deciding status
+  // was skipped because the bot already acted, the live feed proves the
+  // bot's turn happened.
   let sawBotTurn = false;
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 20; i++) {
     const st = await page.locator(".sdx-auc-status").textContent().catch(() => "");
     if ((st || "").includes("KiraBot is deciding")) { sawBotTurn = true; break; }
-    await page.waitForTimeout(200);
+    await page.waitForTimeout(250);
+  }
+  if (!sawBotTurn) {
+    const feedEarly = await page.locator("div.glass", { hasText: "LIVE BIDS" }).textContent().catch(() => "");
+    if ((feedEarly || "").includes("KiraBot")) sawBotTurn = true;
   }
   check("bot: lot 2 opens on the bot's turn (bot deciding)", sawBotTurn);
   // The bot bids the $1 minimum on its turn.
@@ -298,10 +315,18 @@ for (const vp of [{ width: 1280, height: 800, tag: "desktop" }, { width: 390, he
   page.on("pageerror", (e) => log.push(`opp-turn pageerror: ${e.message}`));
   await page.goto(`${BASE}/room/AUCT04`, { waitUntil: "networkidle" });
   await page.getByText(/Lot 1\/9/).waitFor({ timeout: 10000 });
-  // It is the opponent's turn: the human can neither bid nor pass.
+  // It is the opponent's turn: the human can neither bid nor pass. The
+  // LOT N reveal shows "starting…" for ~1.4s first (defect-6 lock) —
+  // poll for the deciding status instead of snapshotting it.
   check("turn: +$1 is disabled when it is not my turn", await page.getByRole("button", { name: "+$1", exact: true }).isDisabled());
   check("turn: PASS is disabled when it is not my turn", await page.getByRole("button", { name: "PASS", exact: true }).isDisabled());
-  check("turn: status says the opponent is deciding", (await page.locator(".sdx-auc-status").textContent() || "").includes("Opponent is deciding"));
+  let sawOppDeciding = false;
+  for (let i = 0; i < 12; i++) {
+    const st = await page.locator(".sdx-auc-status").textContent().catch(() => "");
+    if ((st || "").includes("Opponent is deciding")) { sawOppDeciding = true; break; }
+    await page.waitForTimeout(250);
+  }
+  check("turn: status says the opponent is deciding", sawOppDeciding);
   // The lot expires ~6s after load with no bids: timer expiry = auto-pass,
   // so the human (the opponent of the turn player) takes Beerus for $0.
   await page.getByText(/Lot 2\/9/).waitFor({ timeout: 15000 });

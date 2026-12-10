@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { z } from "zod";
 import { ArrowLeft, Mail, X } from "lucide-react";
@@ -47,9 +47,16 @@ function oauthErrorMessage(provider: string, raw: string): string {
 }
 
 /** The sign-in card: Google / Apple / email / guest, like the reference
- * modal. Used standalone on /login and inside SignInModal from the navbar. */
-export default function SignInCard({ onClose, defaultEmailOpen = false, prominentGuest = false }: { onClose?: () => void; defaultEmailOpen?: boolean; prominentGuest?: boolean }) {
+ * modal. Used standalone on /login and inside SignInModal from the navbar.
+ *
+ * onClose closes the card (in the modal: unwinds the history entry the
+ * modal pushed — defect #11). onAuthComplete runs instead of onClose
+ * when sign-in succeeds: the modal closes WITHOUT touching history,
+ * because the router.replace("/") below replaces the modal's pushed
+ * entry itself. Standalone (/login) both are undefined. */
+export default function SignInCard({ onClose, onAuthComplete, defaultEmailOpen = false, prominentGuest = false }: { onClose?: () => void; onAuthComplete?: () => void; defaultEmailOpen?: boolean; prominentGuest?: boolean }) {
   const router = useRouter();
+  const pathname = usePathname();
   const mode = getBackendMode();
   const [emailOpen, setEmailOpen] = useState(defaultEmailOpen);
   const [authMode, setAuthMode] = useState<"login" | "signup">("login");
@@ -69,8 +76,14 @@ export default function SignInCard({ onClose, defaultEmailOpen = false, prominen
     // must show everything). Close the modal too: it lives in the
     // Navbar, which survives navigation, so without this it would stay
     // open over the new page.
-    onClose?.();
-    router.push("/");
+    // Replace, not push (defect #11): a pushed "/" leaves /login (or
+    // the modal's history entry) in the stack, so browser Back from
+    // home lands on a page that bounces straight back home — Back
+    // appears to do nothing. Skip the replace when already on "/":
+    // the modal's close already unwound its pushed entry, and a
+    // replace here would leave a duplicate "/" in the stack.
+    (onAuthComplete ?? onClose)?.();
+    if (pathname !== "/") router.replace("/");
   };
 
   const oauth = async (provider: "google" | "apple") => {
@@ -153,9 +166,10 @@ export default function SignInCard({ onClose, defaultEmailOpen = false, prominen
     // Completing Play as Guest moves this tab into the main app — land
     // on the homepage (FullHome), not the dashboard, and close
     // the modal (it lives in the Navbar and would otherwise stay open
-    // over the new page).
-    onClose?.();
-    router.push("/");
+    // over the new page). Replace, not push (defect #11): see done().
+    // Skip the replace when already on "/" — see done().
+    (onAuthComplete ?? onClose)?.();
+    if (pathname !== "/") router.replace("/");
   };
 
   return (

@@ -398,22 +398,45 @@ export default function BattlePage() {
           className="flex md:flex-col items-center justify-center gap-2"
         >
           <span className="text-3xl font-black gradient-text">VS</span>
-          <span className="font-num font-bold text-xl"><AnimatedNumber value={cum.a} /> – <AnimatedNumber value={cum.b} /></span>
-          <span className="text-xs font-bold text-muted">FINAL {battle.aPoints} – {battle.bPoints}</span>
+          {/* Defect 10 (live-test 2026-12-10): for auction battles this
+              centre tally is NOT a simulated-round score — the single
+              "round" is a summary record, and the winner is decided by
+              the Power Scaling score. Showing the round tally (0–1)
+              beside a DEFEAT verdict reads as a contradiction, so
+              auction battles show the deciding Power Scaling score here
+              instead. Other modes keep the round tally. Display only —
+              the scores are the same figures the victory panel shows. */}
+          {battle.mode === "auction" && auctionScoreA !== null && auctionScoreB !== null ? (
+            <>
+              <span className="font-num font-bold text-xl">{auctionScoreA} – {auctionScoreB}</span>
+              <span className="text-xs font-bold text-muted">POWER SCALING — DECIDES THE WINNER</span>
+            </>
+          ) : (
+            <>
+              <span className="font-num font-bold text-xl"><AnimatedNumber value={cum.a} /> – <AnimatedNumber value={cum.b} /></span>
+              <span className="text-xs font-bold text-muted">FINAL {battle.aPoints} – {battle.bPoints}</span>
+            </>
+          )}
         </motion.div>
         <TeamCol title={`Team B — ${battle.teamB.name}`} ids={battle.teamB.characterIds} winner={done && battle.winner === "B"} from="right" quality={quality} />
       </div>
       <div className="flex items-baseline justify-between mt-10">
-        <h2 className="text-xl font-black">Battle Rounds</h2>
+        {/* Defect 10: an auction battle has no simulated rounds — its one
+            "round" is a summary record of the Power Scaling result. The
+            heading and status say so for auction battles, so the 1–0-style
+            record can never read as a fight the losing side won. */}
+        <h2 className="text-xl font-black">{battle.mode === "auction" ? "Match Record" : "Battle Rounds"}</h2>
         {!done ? (
           <button type="button" onClick={skipAnimation} className="text-sm font-bold text-accent hover:text-white flex items-center gap-1.5">
             <FastForward size={15} /> Skip to result
           </button>
         ) : (
-          <span className="text-sm font-bold text-muted">Round {battle.rounds.length} of {battle.rounds.length} — complete</span>
+          <span className="text-sm font-bold text-muted">{battle.mode === "auction" ? "1 summary record — complete" : `Round ${battle.rounds.length} of ${battle.rounds.length} — complete`}</span>
         )}
       </div>
-      <p className="text-xs text-muted mt-1">{!done ? `Revealing round ${Math.min(revealed + 1, battle.rounds.length)} of ${battle.rounds.length}…` : "All rounds revealed."}</p>
+      <p className="text-xs text-muted mt-1">{battle.mode === "auction"
+        ? (!done ? "Revealing the match record…" : "Summary record — the Power Scaling result, not a simulated round. The winner is decided by the Power Scaling score, not by rounds.")
+        : (!done ? `Revealing round ${Math.min(revealed + 1, battle.rounds.length)} of ${battle.rounds.length}…` : "All rounds revealed.")}</p>
       <div className="space-y-3 mt-4">
         <AnimatePresence initial={false}>
           {battle.rounds.slice(0, revealed).map((r) => {
@@ -439,7 +462,7 @@ export default function BattlePage() {
             );
           })}
         </AnimatePresence>
-        {!done && <p className="text-muted text-sm pulse-glow">Simulating rounds…</p>}
+        {!done && <p className="text-muted text-sm pulse-glow">{battle.mode === "auction" ? "Recording the match result…" : "Simulating rounds…"}</p>}
       </div>
       {done && (
         <motion.div
@@ -481,6 +504,17 @@ export default function BattlePage() {
             <p className="sdx-vic-winsline">Team {battle.winner} Wins — {winnerName}</p>
           )}
           <p className="sdx-vic-sub">— {battle.mode === "auction" ? "ANIME AUCTION • POWER SCALING" : `${battle.mode.toUpperCase()} BATTLE`} —</p>
+          {/* Defects 9 + 10 (live-test 2026-12-10): a team can total more
+              power (487.7 vs 270.4) yet lose on Power Scaling (77.4 vs
+              84.6), and the single summary round can read as a fight
+              result contradicting the verdict. Restated at the verdict:
+              the winner is decided by the Power Scaling score — the
+              AVERAGE per-character score + synergy, not total power —
+              and the match record above is a summary of that score, not
+              a simulated round. Copy only; no numbers or logic change. */}
+          {battle.mode === "auction" && auctionScoreA !== null && auctionScoreB !== null && (
+            <p className="sdx-vic-explain">Decided by the Power Scaling score — the average per-character score + synergy, not total power. A team can total more power across more characters and still lose on average. The match record above is a summary of that score, not a simulated fight.</p>
+          )}
           {viewerLost && <p className="sdx-vic-lost">Your team fell this time — rematch and take it back.</p>}
           {isDraw && <p className="sdx-vic-lost" style={{ color: "var(--color-text)" }}>Equal Power Scaling scores — the match is a draw, +50 XP each.</p>}
           {/* Both teams' drafted lists (real portraits + price paid per

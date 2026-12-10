@@ -303,56 +303,81 @@ const full5r = driveDraft(["a", "b", "c", "d", "e"], "rating");
 check("budget: full 5-player draft completes (stars-first)", full5r.status === "complete", full5r.status);
 check("budget: all 5-player stars-first teams within $20", ["a", "b", "c", "d", "e"].every((p) => spentFor(full5r, p) <= 20), ["a", "b", "c", "d", "e"].map((p) => spentFor(full5r, p)).join("/"));
 
-// 10. Character Auction — lots, bids, tie-break, close, bot, full game
-import { startAuction, placeBid, closeLot, minBid, startingPrice, validateBid, balanceOf, winsOf, auctionTeams, botNextBid, botMaxWilling, dbAuctionToState, AUCTION_BALANCE, AUCTION_STARTING_BID, AUCTION_POOL_SIZE, AUCTION_TEAM_SIZE, AUCTION_LOT_SECONDS } from "../src/lib/auction";
-import { validateAuctionBidArgs } from "../src/lib/mode";
+// 10. Character Auction — Classic rules (Sumit-approved 2026-12-10):
+// 9 lots, $0 start, exactly +$1 per bid, alternating turns, 20s reset per
+// bid (no anti-snipe), PASS settles the lot at once, $0 rule (every lot
+// awards a character — no unsold lots), no team cap, §20 Power Scaling
+// result with a real DRAW, XP exactly once.
+import { startAuction, placeBid, passLot, closeLot, minBid, startingPrice, validateBid, validatePass, balanceOf, winsOf, auctionTeams, botNextBid, botMaxWilling, botShouldPass, dbAuctionToState, normalizeAuctionState, rematchAuction, opponentOf, isTurnOf, AUCTION_BALANCE, AUCTION_STARTING_BID, AUCTION_FIRST_BID, AUCTION_POOL_SIZE, AUCTION_LOT_SECONDS, AUCTION_MIN_INCREMENT, AUCTION_INSUFFICIENT_CASH_WARNING } from "../src/lib/auction";
+import { computeAuctionResult, auctionCharacterScore, auctionTeamScore, auctionTeamSynergy, AUCTION_WIN_XP, AUCTION_LOSS_XP, AUCTION_DRAW_XP } from "../src/lib/auction-result";
+import { validateAuctionBidArgs, validateCompleteAuctionResultArgs } from "../src/lib/mode";
+import { DRAW_XP } from "../src/lib/store";
 
-check("auction: constants ($20 fixed balance, $1 start, 10 lots, 5-win teams, 20s lots)", AUCTION_BALANCE === 20 && AUCTION_STARTING_BID === 1 && AUCTION_POOL_SIZE === 10 && AUCTION_TEAM_SIZE === 5 && AUCTION_LOT_SECONDS === 20);
-const aPool = ["beerus", "goku-ui", "gojo", "saitama", "sukuna", "naruto-kcm", "luffy-gear5", "ichigo-bankai", "goku-base", "light-yagami"];
+check("auction: constants ($20 fixed balance, $0 start, $1 first bid, 9 lots, +$1, 20s lots, no team cap)", AUCTION_BALANCE === 20 && AUCTION_STARTING_BID === 0 && AUCTION_FIRST_BID === 1 && AUCTION_POOL_SIZE === 9 && AUCTION_MIN_INCREMENT === 1 && AUCTION_LOT_SECONDS === 20);
+check("auction: insufficient-cash warning is the exact video text", AUCTION_INSUFFICIENT_CASH_WARNING === "Not enough cash to raise — you can only pass.");
+const aPool = ["beerus", "goku-ui", "gojo", "saitama", "sukuna", "naruto-kcm", "luffy-gear5", "ichigo-bankai", "goku-base"];
 const a0 = startAuction(["p1", "p2"], aPool, 1000);
-check("auction: starts running on lot 0 with $20 each (fixed, no picker)", a0.status === "running" && a0.index === 0 && a0.current === "beerus" && a0.balances.p1 === 20 && a0.balances.p2 === 20 && a0.endsAt === 1000 + 20_000);
-// Starting balance is fixed $20 — there is no preset/custom choice any more.
-check("auction: starting price is $1 on every lot, not the draft price", startingPrice(a0) === 1 && minBid(a0) === 1, String(minBid(a0)));
-check("auction: a $0 bid is below the $1 floor", validateBid(a0, "p1", 0, 5000) === "too-low");
+check("auction: opponentOf returns the other player", opponentOf(a0, "p1") === "p2" && opponentOf(a0, "p2") === "p1");
+check("auction: starts running on lot 0 of 9 with $20 each, p1 opens", a0.status === "running" && a0.index === 0 && a0.poolSize === 9 && a0.current === "beerus" && a0.balances.p1 === 20 && a0.balances.p2 === 20 && a0.endsAt === 1000 + 20_000 && a0.turnPlayerId === "p1" && a0.openingPlayerId === "p1" && a0.version === 0);
+// Starting price is $0 — the first bid is $1 (the opening bid), not a $1 floor on the lot.
+check("auction: starting price is $0 on every lot, first bid $1", startingPrice(a0) === 0 && minBid(a0) === 1, String(minBid(a0)));
+check("auction: a $0 bid is below the $1 first bid", validateBid(a0, "p1", 0, 5000) === "too-low");
+// Turns: only the active player may bid — the opponent's bid is rejected.
+check("auction: turn — opponent cannot bid on the opener's turn", validateBid(a0, "p2", 1, 5000) === "not-your-turn");
 const a1 = placeBid(a0, "p1", 1, 5000);
 if ("error" in a1) throw new Error(`auction test setup failed: ${a1.error}`);
 check("auction: opening $1 bid accepted, high bid + feed recorded", a1.highBid?.playerId === "p1" && a1.highBid?.amount === 1 && a1.bids.length === 1);
-check("auction: min bid after a $1 bid is $2", !("error" in a1) && minBid(a1) === 2);
-check("auction: early bid does not extend the lot (no anti-snipe)", !("error" in a1) && a1.endsAt === a0.endsAt);
-check("auction: same player cannot outbid themself", !("error" in a1) && validateBid(a1, "p1", 2, 6000) === "already-highest");
-check("auction: a bid below the minimum is too low", !("error" in a1) && validateBid(a1, "p2", 1, 6000) === "too-low");
+check("auction: min bid after a $1 bid is $2", minBid(a1) === 2);
+check("auction: every bid resets the timer to a full 20s (no anti-snipe)", a1.endsAt === 5000 + 20_000, String(a1.endsAt));
+check("auction: turn passes to the opponent after a bid", a1.turnPlayerId === "p2" && isTurnOf(a1, "p2") && !isTurnOf(a1, "p1"));
+check("auction: same player cannot outbid themself (turn restored to them, still highest)", validateBid({ ...a1, turnPlayerId: "p1" }, "p1", 2, 6000) === "already-highest");
+check("auction: a bid below the minimum is too low", validateBid(a1, "p2", 1, 6000) === "too-low");
+check("auction: a jump bid (+$2) is rejected — exactly +$1 only", validateBid(a1, "p2", 3, 6000) === "too-high");
+check("auction: turn — the bidder cannot bid again until the turn returns", validateBid(a1, "p1", 2, 6000) === "not-your-turn");
 // Tie-break: both players submit the same amount — the first processed wins,
 // the second is rejected because it no longer beats the high bid.
-check("auction: tie-break — equal second bid is rejected, first bidder keeps the lot", !("error" in a1) && (() => {
+check("auction: tie-break — equal second bid is rejected, first bidder keeps the lot", (() => {
   const r = placeBid(a1, "p2", 1, 6000);
   return "error" in r && r.error === "too-low";
 })());
-check("auction: bid above the balance is rejected", validateBid(a0, "p1", 21, 5000) === "insufficient-balance");
+check("auction: bid above the balance is rejected ($0 balance, $1 min bid)", validateBid({ ...a0, balances: { p1: 0, p2: 20 } }, "p1", 1, 5000) === "insufficient-balance");
 check("auction: bid at/after the lot end is closed", validateBid(a0, "p1", 1, a0.endsAt) === "lot-closed");
 check("auction: close before the timer is refused", (() => { const c = closeLot(a0, 5000); return "error" in c && c.error === "lot-open"; })());
-// Anti-snipe: a bid inside the last 5s extends the lot by 5s.
-const aSnipe = placeBid(a0, "p1", 1, a0.endsAt - 3000);
-check("auction: bid in the last 5s extends the lot by 5s", !("error" in aSnipe) && aSnipe.endsAt === (a0.endsAt - 3000) + 5000, "error" in aSnipe ? aSnipe.error || "" : String(aSnipe.endsAt));
-// Close with no bids: unsold, next lot starts with a fresh 20s timer.
-const cUnsold = closeLot(a0, a0.endsAt);
-check("auction: no bids => lot unsold, next lot starts", !("error" in cUnsold) && cUnsold.state.unsold[0] === "beerus" && cUnsold.state.current === "goku-ui" && cUnsold.state.endsAt === a0.endsAt + 20_000 && cUnsold.state.highBid === null && cUnsold.state.bids.length === 0, "error" in cUnsold ? cUnsold.error : "");
-check("auction: unsold lot recorded in history", !("error" in cUnsold) && cUnsold.state.history[0].winnerId === null && cUnsold.state.history[0].amount === null);
-// Close with bids: winner pays and takes the character.
+check("auction: pass before the timer is refused out of turn", validatePass(a1, "p1", 6000) === "not-your-turn");
+// PASS settles at once: with a $1 high bid, the passer concedes and the
+// highest bidder wins — the lot does NOT wait for the timer.
+const pBid = passLot(a1, "p2", 6000);
+check("auction: PASS settles to the highest bidder (p1 keeps Beerus for $1)", !("error" in pBid) && pBid.result.winnerId === "p1" && pBid.result.amount === 1 && pBid.state.balances.p1 === 19 && pBid.state.balances.p2 === 20 && pBid.state.wins.p1[0] === "beerus", "error" in pBid ? pBid.error || "" : "");
+check("auction: after a PASS settle, the next lot opens with the other player", !("error" in pBid) && pBid.state.index === 1 && pBid.state.current === "goku-ui" && pBid.state.openingPlayerId === "p2" && pBid.state.turnPlayerId === "p2" && pBid.state.endsAt === 6000 + 20_000, "error" in pBid ? pBid.error || "" : "");
+check("auction: PASS settle records history with via=pass", !("error" in pBid) && pBid.state.history[0].via === "pass" && pBid.state.history[0].settledBy === "p2");
+// $0 rule: the opening player passes with no bids — the opponent gets the
+// character for $0 and pays nothing.
+const pFree = passLot(a0, "p1", 5000);
+check("auction: $0 rule — opening pass with no bids gives the character to the opponent for $0", !("error" in pFree) && pFree.result.winnerId === "p2" && pFree.result.amount === 0 && pFree.state.balances.p2 === 20 && pFree.state.wins.p2[0] === "beerus" && pFree.state.balances.p1 === 20, "error" in pFree ? pFree.error || "" : "");
+check("auction: $0 rule — no lot is ever unsold", !("error" in pFree) && pFree.state.unsold.length === 0 && pFree.state.history[0].winnerId !== null);
+// Close with no bids (timer expiry = auto-PASS by the active player):
+// the opponent of the turn player takes the character for $0.
+const cFree = closeLot(a0, a0.endsAt);
+check("auction: timer expiry = auto-pass — opponent takes the lot for $0", !("error" in cFree) && cFree.result.winnerId === "p2" && cFree.result.amount === 0 && cFree.state.balances.p2 === 20 && cFree.state.wins.p2[0] === "beerus" && cFree.state.history[0].via === "timeout", "error" in cFree ? cFree.error || "" : "");
+check("auction: timeout settle opens the next lot with the other player", !("error" in cFree) && cFree.state.index === 1 && cFree.state.current === "goku-ui" && cFree.state.openingPlayerId === "p2" && cFree.state.endsAt === a0.endsAt + 20_000, "error" in cFree ? cFree.error || "" : "");
+// Close with bids: winner pays and takes the character; loser pays nothing.
 const cSold = closeLot(a1, a1.endsAt);
-check("auction: winner pays the winning amount ($20 − $1 = $19 left)", !("error" in cSold) && cSold.state.balances.p1 === 19 && cSold.result.winnerId === "p1" && cSold.result.amount === 1, "error" in cSold ? cSold.error : "");
+check("auction: winner pays the winning amount ($20 − $1 = $19 left), loser pays nothing", !("error" in cSold) && cSold.state.balances.p1 === 19 && cSold.state.balances.p2 === 20 && cSold.result.winnerId === "p1" && cSold.result.amount === 1, "error" in cSold ? cSold.error : "");
 check("auction: winner takes the character into their team", !("error" in cSold) && cSold.state.wins.p1[0] === "beerus");
-// Team-full: a player with 5 wins cannot bid any more.
-check("auction: full team (5 wins) cannot bid", validateBid({ ...a0, wins: { p1: ["a", "b", "c", "d", "e"], p2: [] } }, "p1", 1, 5000) === "team-full");
+// No team cap: a player with 6+ wins can still bid.
+check("auction: no team cap — 6 wins can still bid", validateBid({ ...a0, wins: { p1: ["a", "b", "c", "d", "e", "f"], p2: [] } }, "p1", 1, 5000) === null);
 // Bot: appetite ~4x the draft price (Beerus $9 => $31–$41), never above its
 // $20 balance — the balance caps it, so a star can still spark a war up to $20.
 check("bot: max willing for a $9 star is $31–$41", botMaxWilling(9, () => 0) === 31 && botMaxWilling(9, () => 1) === 41, `${botMaxWilling(9, () => 0)}/${botMaxWilling(9, () => 1)}`);
 check("bot: max willing for a $2 bargain is $7–$9", botMaxWilling(2, () => 0) === 7 && botMaxWilling(2, () => 1) === 9);
-check("bot: bids the $1 minimum when the lot is below its appetite", botNextBid(a0, "p2", 9, () => 0.5) === 1);
+check("bot: bids the $1 minimum when the lot is below its appetite", botNextBid(a0, "p2", 9, () => 0.5) === null && botNextBid(a0, "p1", 9, () => 0.5) === 1);
 check("bot: passes when already winning", !("error" in a1) && botNextBid(a1, "p1", 9, () => 0.5) === null);
-check("bot: passes when the lot is above its appetite", botNextBid({ ...a0, highBid: { playerId: "p1", amount: 50, at: 2000 }, bids: [{ playerId: "p1", amount: 50, at: 2000 }] }, "p2", 9, () => 0) === null);
-// Full 10-lot drive: p1 bids up to $20 on stars ($7+) / $12 on the rest,
+check("bot: passes when the lot is above its appetite (its own turn, $51 min > $31 max)", botNextBid({ ...a1, highBid: { playerId: "p1", amount: 50, at: 2000 }, bids: [{ playerId: "p1", amount: 50, at: 2000 }] }, "p2", 9, () => 0) === null);
+check("bot: should-pass is true only on its own turn when it would not bid", botShouldPass(a0, "p1", 9, () => 0.5) === false && botShouldPass(a0, "p2", 9, () => 0.5) === false && botShouldPass({ ...a1, highBid: { playerId: "p1", amount: 50, at: 2000 }, bids: [{ playerId: "p1", amount: 50, at: 2000 }] }, "p2", 9, () => 0) === true);
+// Full 9-lot drive: p1 bids up to $20 on stars ($7+) / $12 on the rest,
 // p2 bids up to $15 on anything. The auction must finish with no one
-// over budget, no team over 5, and every lot accounted for exactly once.
+// over budget, NO team cap (a player may win 6+ lots), and every lot
+// awarded exactly once — never unsold.
 const driveAuction = () => {
   let a = startAuction(["p1", "p2"], aPool, 1000);
   let guard = 0;
@@ -361,43 +386,86 @@ const driveAuction = () => {
     while (rounds++ < 20) {
       const min = minBid(a);
       const price = prices[a.current!];
-      const p1Wants = winsOf(a, "p1").length < 5 && a.highBid?.playerId !== "p1" && min <= (price >= 7 ? 20 : 12) && min <= balanceOf(a, "p1");
-      const p2Wants = winsOf(a, "p2").length < 5 && a.highBid?.playerId !== "p2" && min <= 15 && min <= balanceOf(a, "p2");
+      const p1Wants = a.highBid?.playerId !== "p1" && min <= (price >= 7 ? 20 : 12) && min <= balanceOf(a, "p1");
+      const p2Wants = a.highBid?.playerId !== "p2" && min <= 15 && min <= balanceOf(a, "p2");
       if (!p1Wants && !p2Wants) break;
-      const bidder = p1Wants ? "p1" : "p2";
+      const bidder = isTurnOf(a, "p1") ? (p1Wants ? "p1" : null) : (p2Wants ? "p2" : null);
+      if (!bidder) break;
       const r = placeBid(a, bidder, min, a.endsAt - 10_000);
       if ("error" in r) break;
       a = r;
     }
-    const closed = closeLot(a, a.endsAt);
-    if ("error" in closed) break;
-    a = closed.state;
+    // Whoever's turn it is passes (or the timer expires) — the lot settles.
+    const settled = isTurnOf(a, "p1") ? passLot(a, "p1", a.endsAt - 5000) : passLot(a, "p2", a.endsAt - 5000);
+    if ("error" in settled) break;
+    a = settled.state;
   }
   return a;
 };
 const aFull = driveAuction();
-check("auction: full 10-lot drive completes", aFull.status === "done" && aFull.history.length === 10, `${aFull.status} history=${aFull.history.length}`);
-check("auction: every lot sold or unsold exactly once", aFull.history.map((h) => h.characterId).sort().join(",") === [...aPool].sort().join(",") && aFull.unsold.sort().join(",") === aFull.history.filter((h) => h.winnerId === null).map((h) => h.characterId).sort().join(","));
-check("auction: nobody exceeds 5 wins", winsOf(aFull, "p1").length <= 5 && winsOf(aFull, "p2").length <= 5, `${winsOf(aFull, "p1").length}/${winsOf(aFull, "p2").length}`);
+check("auction: full 9-lot drive completes", aFull.status === "done" && aFull.history.length === 9, `${aFull.status} history=${aFull.history.length}`);
+check("auction: every lot awarded exactly once, none unsold", aFull.history.map((h) => h.characterId).sort().join(",") === [...aPool].sort().join(",") && aFull.unsold.length === 0 && aFull.history.every((h) => h.winnerId !== null));
 check("auction: nobody goes below $0", aFull.balances.p1 >= 0 && aFull.balances.p2 >= 0, `${aFull.balances.p1}/${aFull.balances.p2}`);
 check("auction: balances equal $20 minus winning amounts", aFull.balances.p1 === 20 - aFull.history.filter((h) => h.winnerId === "p1").reduce((s, h) => s + (h.amount || 0), 0) && aFull.balances.p2 === 20 - aFull.history.filter((h) => h.winnerId === "p2").reduce((s, h) => s + (h.amount || 0), 0));
 check("auction: bids after the auction ends are rejected", validateBid(aFull, "p1", 5, 999999) === "auction-done");
 check("auction: closing a finished auction is an error", (() => { const c = closeLot(aFull, 999999); return "error" in c && c.error === "auction-done"; })());
+check("auction: passing a finished auction is an error", validatePass(aFull, "p1", 999999) === "auction-done");
+// Rematch: a fresh match session — same players, reset budgets/teams/lots.
+const aRematch = rematchAuction(aFull, aPool, 50000);
+check("auction: rematch resets budgets, teams, lots and timers", aRematch.status === "running" && aRematch.index === 0 && aRematch.balances.p1 === 20 && aRematch.balances.p2 === 20 && aRematch.wins.p1.length === 0 && aRematch.history.length === 0 && aRematch.turnPlayerId === "p1" && aRematch.endsAt === 50000 + 20_000);
 // Teams for the battle: first half of the players vs the second half.
 const aTeams = auctionTeams(aFull);
 check("auction: teams split 1v1 with the won characters", aTeams.teamA.playerIds[0] === "p1" && aTeams.teamB.playerIds[0] === "p2" && aTeams.teamA.characterIds.length === winsOf(aFull, "p1").length && aTeams.teamB.characterIds.length === winsOf(aFull, "p2").length);
-// DB row mapping (Supabase mode): the row maps back to the same state.
+// DB row mapping (Supabase mode): the row maps back to the same state —
+// the pool is REVEALED lots only (closed + current), never the future
+// sequence, and the new turn/opening/version fields map through.
 const dbRow = {
-  room_code: "AUCT01", pool: ["beerus", "goku-ui"], lot_index: 1, status: "running" as const,
+  room_code: "AUCT01", pool: ["beerus", "goku-ui"], pool_length: 9, lot_index: 1, status: "running" as const,
   current_character_id: "goku-ui", ends_at: new Date(50000).toISOString(),
   high_bidder_id: "u2", high_bid_amount: 2,
   bids: [{ player_id: "u1", amount: 1, at: new Date(30000).toISOString() }, { player_id: "u2", amount: 2, at: new Date(35000).toISOString() }],
   balances: { u1: 19, u2: 20 }, wins: { u1: ["beerus"], u2: [] }, unsold: [],
   history: [{ character_id: "beerus", winner_id: "u1", amount: 1 }],
+  turn_player_id: "u1", opening_player_id: "u2", version: 3,
   created_at: new Date(1000).toISOString(), updated_at: new Date(40000).toISOString(),
 };
 const aMapped = dbAuctionToState(dbRow, ["u1", "u2"]);
 check("auction-db: row maps to state (lot, timer, high bid, balances, wins, history)", aMapped.current === "goku-ui" && aMapped.index === 1 && aMapped.endsAt === 50000 && aMapped.highBid?.playerId === "u2" && aMapped.highBid?.amount === 2 && aMapped.highBid?.at === 35000 && aMapped.balances.u1 === 19 && aMapped.wins.u1[0] === "beerus" && aMapped.history.length === 1);
+check("auction-db: turn/opening/version/poolSize map through (revealed pool only)", aMapped.turnPlayerId === "u1" && aMapped.openingPlayerId === "u2" && aMapped.version === 3 && aMapped.poolSize === 9 && aMapped.pool.length === 2);
+// Old-engine rows (no turn/opening/version fields) normalize to playable
+// Classic defaults instead of bricking the room.
+const aLegacy = normalizeAuctionState({ ...a0, turnPlayerId: null as unknown as string, openingPlayerId: "" as unknown as string, version: undefined as unknown as number, poolSize: 0 as unknown as number });
+check("auction: legacy state normalizes (opener takes the turn, version 0, poolSize 9)", aLegacy.turnPlayerId === "p1" && aLegacy.openingPlayerId === "p1" && aLegacy.version === 0 && aLegacy.poolSize === 9);
+// §20 Power Scaling result — weights, mean-not-sum, synergy, DRAW, MVP,
+// best value, empty team.
+const aucGoku = CHARACTERS.find((c) => c.id === "goku-ui")!;
+const aucSaitama = CHARACTERS.find((c) => c.id === "saitama")!;
+check("auction-result: per-character score uses §20 weights (attack .25 / abilities .25 / durability .15 / speed .15 / intelligence .10)", Math.abs(auctionCharacterScore(aucGoku.stats) - Math.round((aucGoku.stats.attack * 0.25 + aucGoku.stats.abilities * 0.25 + aucGoku.stats.durability * 0.15 + aucGoku.stats.speed * 0.15 + aucGoku.stats.intelligence * 0.10) * 10) / 10) < 0.001);
+check("auction-result: synergy is 3 for a lone fighter, 5 for two same-universe, 7 for three", auctionTeamSynergy(["Dragon Ball"]) === 3 && auctionTeamSynergy(["Dragon Ball", "Dragon Ball"]) === 5 && auctionTeamSynergy(["Dragon Ball", "Dragon Ball", "Dragon Ball"]) === 7 && auctionTeamSynergy(["Dragon Ball", "Naruto"]) === 3);
+check("auction-result: empty team scores 0, synergy 0", auctionTeamScore([]) === 0 && auctionTeamSynergy([]) === 0);
+const resOne = computeAuctionResult([{ id: aucGoku.id, stats: aucGoku.stats, universe: aucGoku.universe }], [{ id: aucSaitama.id, stats: aucSaitama.stats, universe: aucSaitama.universe }]);
+check("auction-result: stronger team wins, scores are 0–100 at 0.1 precision", (resOne.winner === "A" || resOne.winner === "B") && resOne.scoreA >= 0 && resOne.scoreA <= 100 && resOne.scoreB >= 0 && resOne.scoreB <= 100 && Math.abs(resOne.scoreA * 10 - Math.round(resOne.scoreA * 10)) < 0.001);
+check("auction-result: MVP is the highest-scoring character on the winning team", resOne.mvpId !== null && (resOne.winner === "A" ? resOne.mvpId === aucGoku.id : resOne.mvpId === aucSaitama.id));
+const resDraw = computeAuctionResult([{ id: aucGoku.id, stats: aucGoku.stats, universe: aucGoku.universe }], [{ id: aucGoku.id, stats: aucGoku.stats, universe: aucGoku.universe }]);
+check("auction-result: equal scores are a real DRAW", resDraw.winner === "DRAW" && resDraw.scoreA === resDraw.scoreB);
+check("auction-result: mean-not-sum — nine identical max-stat fighters score the same as one", (() => {
+  const maxStats = { attack: 100, speed: 100, durability: 100, abilities: 100, intelligence: 100, experience: 100 };
+  const one = [{ id: "solo", stats: maxStats, universe: "Dragon Ball" }];
+  const nine = Array.from({ length: 9 }, (_, i) => ({ id: `f${i}`, stats: maxStats, universe: `Universe ${i}` }));
+  const s1 = auctionTeamScore(one);
+  const s9 = auctionTeamScore(nine);
+  return s1 === 93 && s9 === 93; // 90 mean + 3 synergy, both — a sum would give 813
+})(), "mean-not-sum failed");
+check("auction-result: best value uses price paid (cheap $0 win beats an expensive star)", (() => {
+  const r = computeAuctionResult([{ id: aucGoku.id, stats: aucGoku.stats, universe: aucGoku.universe }], [{ id: aucSaitama.id, stats: aucSaitama.stats, universe: aucSaitama.universe }], { "goku-ui": 0, "saitama": 15 });
+  return r.bestValueId === "goku-ui";
+})());
+check("auction-result: empty team loses to any non-empty team", computeAuctionResult([], [{ id: aucSaitama.id, stats: aucSaitama.stats, universe: aucSaitama.universe }]).winner === "B");
+// Draw stats: a "D" battle counts as a battle + a draw, +50 XP each side.
+const drawBattle: BattleRecord = { id: "b-draw", roomCode: "AUCT01", mode: "auction", createdAt: new Date().toISOString(), teamA: { name: "P1", playerIds: ["p1"], characterIds: ["goku-ui"] }, teamB: { name: "P2", playerIds: ["p2"], characterIds: ["saitama"] }, winner: "D", aPoints: 850, bPoints: 850, mvp: "Goku", seed: "sdx-auction", rounds: [{ round: 1, text: "Draw" }], explanation: "Equal scores" };
+const drawStats = computeStatsForBattles([drawBattle]);
+check("auction-draw: draw counts as a battle + draw for both, +50 XP each, no win/loss", drawStats.length === 2 && drawStats.every((s) => s.battles === 1 && s.draws === 1 && s.wins === 0 && s.losses === 0 && s.xp === DRAW_XP && s.xp === 50), JSON.stringify(drawStats));
+check("auction-xp: win +100 / loss +25 / draw +50 constants", AUCTION_WIN_XP === 100 && AUCTION_LOSS_XP === 25 && AUCTION_DRAW_XP === 50 && DRAW_XP === 50);
 // RPC validators: auction bids + battle creation accept the auction mode
 // (create_battle's SQL list was widened in migration 0009 — the client
 // validator already allowed 'budget', the server did not).
@@ -406,8 +474,15 @@ check("rpc: auction bid args valid ($9 bid)", validateAuctionBidArgs("ABC123", 9
 check("rpc: auction bid with bad room code rejected", validateAuctionBidArgs("abc", 9) === "invalid-room-code");
 check("rpc: auction bid below the $1 floor rejected", validateAuctionBidArgs("ABC123", 0) === "invalid-points");
 check("rpc: create-battle accepts auction mode", validateCreateBattleArgs("ABC123", "auction", ["u1"], ["u2"], ["goku-ui"], ["saitama"]) === null);
+check("rpc: create-battle accepts an empty auction team (one player won all 9 lots)", validateCreateBattleArgs("ABC123", "auction", ["u1"], ["u2"], ["goku-ui"], []) === null);
+check("rpc: create-battle still rejects an empty team in draft mode", validateCreateBattleArgs("ABC123", "draft", ["u1"], ["u2"], ["goku-ui"], []) === "empty-team");
 check("rpc: create-battle still accepts budget mode", validateCreateBattleArgs("ABC123", "budget", ["u1"], ["u2"], ["goku-ui"], ["saitama"]) === null);
-
+const goodUuid = "11111111-2222-3333-4444-555555555555";
+check("rpc: complete-auction-result accepts a win", validateCompleteAuctionResultArgs(goodUuid, "A", 87.5, 72.3, "goku-ui") === null);
+check("rpc: complete-auction-result accepts a draw", validateCompleteAuctionResultArgs(goodUuid, "D", 80, 80, "goku-ui") === null);
+check("rpc: complete-auction-result rejects a bad winner", validateCompleteAuctionResultArgs(goodUuid, "X", 80, 80, null) === "invalid-winner");
+check("rpc: complete-auction-result rejects out-of-range scores", validateCompleteAuctionResultArgs(goodUuid, "A", 101, 80, null) === "invalid-points");
+check("rpc: complete-auction-result rejects a bad battle id", validateCompleteAuctionResultArgs("not-a-uuid", "A", 80, 80, null) === "invalid-battle-id");
 // 11. Small fixes (2026-12-08) — room search + lot countdown
 // Room search matches name, form and universe — the live bug was searching
 // "Goku Ultra Instinct" (the form) and finding nothing.
@@ -439,12 +514,13 @@ const oct9 = new Date(2026, 9, 9, 12); // Friday 2026-10-09, Season 1 day 1
 check("daily: Season 1 starts 2026-10-09 (day 1)", dailyDayNumber(oct9) === 1, String(dailyDayNumber(oct9)));
 check("daily: 2026-12-08 is day #61", dailyDayNumber(dec8) === 61, String(dailyDayNumber(dec8)));
 check("daily: 2026-12-07 is day #60", dailyDayNumber(new Date(2026, 11, 7, 12)) === 60);
-check("daily: day 61 rotates to Naruto", dailyUniverse(61).id === "naruto", dailyUniverse(61).id);
-check("daily: day 62 rotates to Dragon Ball", dailyUniverse(62).id === "dragon-ball", dailyUniverse(62).id);
+check("daily: day 61 rotates to My Hero Academia (29-universe rotation)", dailyUniverse(61).id === "my-hero-academia", dailyUniverse(61).id);
+check("daily: day 62 rotates to Hunter x Hunter", dailyUniverse(62).id === "hunter-x-hunter", dailyUniverse(62).id);
 check("daily: day 1 rotates to Attack on Titan", dailyUniverse(1).id === "attack-on-titan", dailyUniverse(1).id);
-check("daily: rotation wraps every 22 days (day 17 = Naruto again)", dailyUniverse(17).id === "naruto" && dailyUniverse(39).id === "naruto");
-const d61a = dailyInfo(dec8);
-const d61b = dailyInfo(new Date(2026, 11, 8, 18));
+check("daily: rotation wraps every 29 days (day 17 = Boruto, day 46 = Boruto again)", dailyUniverse(17).id === "boruto" && dailyUniverse(46).id === "boruto");
+check("daily: day 53 rotates to Naruto", dailyUniverse(53).id === "naruto", dailyUniverse(53).id);
+const d61a = dailyInfo(new Date(2026, 10, 30, 12)); // Monday 2026-11-30, day #53 = Naruto
+const d61b = dailyInfo(new Date(2026, 10, 30, 18));
 check("daily: same date => same 9-card deck, same order", d61a.deck.map((d) => d.character.id).join(",") === d61b.deck.map((d) => d.character.id).join(","));
 check("daily: deck is 9 cards", d61a.deck.length === DAILY_DECK_SIZE, String(d61a.deck.length));
 check("daily: today's deck is pure Naruto (9/9, no guest cards)", d61a.universe.id === "naruto" && d61a.deck.every((d) => d.character.universe === "naruto" && !d.isGuest));
@@ -457,7 +533,7 @@ check("daily: short universe fills with 6 guest cards (3 + 6 = 9)", d10.deck.len
 check("daily: deck characters are distinct", new Set(d61a.deck.map((d) => d.character.id)).size === 9);
 // Rival: 5 characters, deterministic per date, same universe.
 check("daily: rival is 5 characters", d61a.rival.length === DAILY_TEAM_SIZE, String(d61a.rival.length));
-check("daily: rival is deterministic per date", dailyInfo(dec8).rival.map((c) => c.id).join(",") === d61a.rival.map((c) => c.id).join(","));
+check("daily: rival is deterministic per date", dailyInfo(new Date(2026, 10, 30, 12)).rival.map((c) => c.id).join(",") === d61a.rival.map((c) => c.id).join(","));
 check("daily: rival comes from the day's universe", d61a.rival.every((c) => c.universe === "naruto"));
 // Score: Captain x3, Vice Captain x2, the rest x1 (ratings from data.ts).
 const scoreTeam = ["madara", "kakashi", "sakura-haruno", "jiraiya", "itachi"].map((id) => CHARACTERS.find((c) => c.id === id)!);
@@ -483,7 +559,7 @@ const sakura = CHARACTERS.find((c) => c.id === "sakura-haruno")!;
 const jiraiya = CHARACTERS.find((c) => c.id === "jiraiya")!;
 check("daily: Sakura Haruno exists, $3, portrait wired", sakura.price === 3 && sakura.image === "/characters/sakura-haruno.jpg", `${sakura.price} ${sakura.image}`);
 check("daily: Jiraiya exists, $5, portrait wired", jiraiya.price === 5 && jiraiya.image === "/characters/jiraiya.jpg", `${jiraiya.price} ${jiraiya.image}`);
-check("daily: Naruto now has 9 characters (83 total)", CHARACTERS.filter((c) => c.universe === "naruto").length === 9 && CHARACTERS.length === 83, `${CHARACTERS.filter((c) => c.universe === "naruto").length}/${CHARACTERS.length}`);
+check("daily: Naruto now has 9 characters (92 total)", CHARACTERS.filter((c) => c.universe === "naruto").length === 9 && CHARACTERS.length === 92, `${CHARACTERS.filter((c) => c.universe === "naruto").length}/${CHARACTERS.length}`);
 // One-try key + season strip.
 check("daily: attempt key is per-date", dailyAttemptKey("2026-12-08") === "sdx_daily_2026-12-08");
 const strip = dailySeasonStrip(dec8);
@@ -528,19 +604,20 @@ check("collection: same character on two teams counts once (Set size 5)", coll.s
 check("collection: no battles => empty set", collectedCharacterIds([], "demo-user").size === 0);
 check("collection: no user id => empty set", collectedCharacterIds(collBattles, "").size === 0);
 
-// Per-universe counts use the real roster (83 total, 22 universes).
+// Per-universe counts use the real roster (92 total, 29 universes —
+// §18 expansion added 7 universes + 9 characters, 2026-12-10).
 const allCounts = perUniverseCounts(new Set(CHARACTERS.map((c) => c.id)));
-check("collection: 22 universe pills, totals sum to 83", allCounts.length === 22 && allCounts.reduce((a, u) => a + u.total, 0) === 83, `${allCounts.length} / ${allCounts.reduce((a, u) => a + u.total, 0)}`);
+check("collection: 29 universe pills, totals sum to 92", allCounts.length === 29 && allCounts.reduce((a, u) => a + u.total, 0) === 92, `${allCounts.length} / ${allCounts.reduce((a, u) => a + u.total, 0)}`);
 check("collection: Naruto is 9/9 when all collected", allCounts.find((u) => u.universe.id === "naruto")?.collected === 9 && allCounts.find((u) => u.universe.id === "naruto")?.total === 9);
 const partialCounts = perUniverseCounts(coll);
 check("collection: Dragon Ball is 1/7 for the demo battles (Goku UI only)", partialCounts.find((u) => u.universe.id === "dragon-ball")?.collected === 1 && partialCounts.find((u) => u.universe.id === "dragon-ball")?.total === 7, `${partialCounts.find((u) => u.universe.id === "dragon-ball")?.collected}/${partialCounts.find((u) => u.universe.id === "dragon-ball")?.total}`);
 check("collection: empty collection => every universe 0/N", perUniverseCounts(new Set()).every((u) => u.collected === 0));
 
-// Marquee rows: 22 universes split 11/11, order preserved.
+// Marquee rows: 29 universes split 15/14, order preserved.
 const [rowA, rowB] = splitMarqueeRows(allCounts.map((u) => u.universe.id));
-check("collection: marquee splits 22 universes 11/11", rowA.length === 11 && rowB.length === 11, `${rowA.length}/${rowB.length}`);
-check("collection: marquee rows preserve order (Naruto first, JoJo last)", rowA[0] === "naruto" && rowB[rowB.length - 1] === "jojos-bizarre-adventure");
-check("collection: marquee split is lossless (no universe twice, none lost)", new Set([...rowA, ...rowB]).size === 22);
+check("collection: marquee splits 29 universes 15/14", rowA.length === 15 && rowB.length === 14, `${rowA.length}/${rowB.length}`);
+check("collection: marquee rows preserve order (Naruto first, Mob Psycho 100 last)", rowA[0] === "naruto" && rowB[rowB.length - 1] === "mob-psycho-100");
+check("collection: marquee split is lossless (no universe twice, none lost)", new Set([...rowA, ...rowB]).size === 29);
 const [oddA, oddB] = splitMarqueeRows([1, 2, 3, 4, 5]);
 check("collection: odd split puts the extra item in the first row (3/2)", oddA.length === 3 && oddB.length === 2);
 
@@ -551,7 +628,7 @@ check("collection: wider track => longer duration, same speed", marqueeDurationS
 check("collection: px/s is identical for both widths", 800 / marqueeDurationSec(800, MARQUEE_SPEED_PX_PER_SEC) === 400 / marqueeDurationSec(400, MARQUEE_SPEED_PX_PER_SEC));
 check("collection: nonsense input => 0 (caller falls back)", marqueeDurationSec(0) === 0 && marqueeDurationSec(-5) === 0 && marqueeDurationSec(400, 0) === 0);
 // Roster sanity the page header depends on.
-check("collection: every character has a portrait (83/83)", CHARACTERS.length === 83 && CHARACTERS.every((c) => c.image === `/characters/${c.id}.jpg`), `${CHARACTERS.filter((c) => c.image).length}/${CHARACTERS.length}`);
+check("collection: every character has a portrait (92/92)", CHARACTERS.length === 92 && CHARACTERS.every((c) => c.image === `/characters/${c.id}.jpg`), `${CHARACTERS.filter((c) => c.image).length}/${CHARACTERS.length}`);
 
 // 14. Solo Role Draft — themes, tiers, pools, boss rule, offers, scoring.
 // Themes: exact titles/subtitles, 10 themes, 6 roles each, all ids real
@@ -601,7 +678,7 @@ check("role-draft: mix = union of the picked universes", (() => {
   const p = poolForSelection({ kind: "anime", universeIds: ["naruto", "one-piece"] });
   return p.length > 0 && p.every((c) => c.universe === "naruto" || c.universe === "one-piece");
 })());
-check("role-draft: 22 universes available (not 33)", UNIVERSES.length === 22, String(UNIVERSES.length));
+check("role-draft: 29 universes available (§18 expansion added 7)", UNIVERSES.length === 29, String(UNIVERSES.length));
 check("role-draft: theme label is the theme title", selectionLabel(antiHeroes) === "Anti-Heroes");
 check("role-draft: All anime label", selectionLabel({ kind: "anime", universeIds: [] }) === "All anime");
 check("role-draft: mix label joins universe names", selectionLabel({ kind: "anime", universeIds: ["naruto", "one-piece"] }) === "Naruto + One Piece");
@@ -934,6 +1011,169 @@ check("featured: balanced spread reads All-Rounder", roleOf(CHARACTERS.find((c) 
 // subprocesses and their tallies folded into this suite's total — the rule
 // logic lives in exactly one place, the mode test file, never duplicated).
 import { execFileSync } from "node:child_process";
+// 11. Anime Auction modes (Worker 3, spec §27–§28): every mode is a real
+// configuration of the same engine — budget / lots / timer / pool /
+// abilities / result method. Default stays Classic ($20 / 9 / 20 s).
+import {
+  DEFAULT_CUSTOM_CONFIG,
+  resolveAuctionConfig, selectAuctionPool, validateCustomConfig,
+  type AuctionCustomConfig,
+} from "../src/lib/auction-modes";
+import { abilitiesForMode } from "../src/lib/auction-abilities";
+import {
+  applySteal, applyPlus5, applyInteraction, usesLeftFor, activeInteractionEffects, pruneInteractionEffects,
+  interactionUsesLeftFor, INTERACTION_COOLDOWN_MS,
+} from "../src/lib/auction-abilities-engine";
+import { lotSecondsOf } from "../src/lib/auction";
+import {
+  resolvePlayerVoting, castPlayerVote, validateHostJudgement,
+} from "../src/lib/auction-result-methods";
+import { isPracticeMatch, practiceResultText } from "../src/lib/auction-practice";
+import { defenseOf, haxOf, powerTierOf, resolvedRarity } from "../src/lib/data";
+
+check("modes: classic resolves to $20 / 9 lots / 20 s / no abilities / power-scaling", (() => { const c = resolveAuctionConfig("classic"); return c.budget === 20 && c.lots === 9 && c.lotSeconds === 20 && !c.abilitiesEnabled && !c.interactionsEnabled && c.resultMethod === "power-scaling" && !c.ranked && !c.practice; })());
+check("modes: chaos enables abilities + interactions, same $20/9/20s", (() => { const c = resolveAuctionConfig("chaos"); return c.abilitiesEnabled && c.interactionsEnabled && c.budget === 20 && c.lots === 9 && c.lotSeconds === 20; })());
+check("modes: speed is a 5 s decision timer (everything else classic)", (() => { const c = resolveAuctionConfig("speed"); return c.lotSeconds === 5 && c.budget === 20 && c.lots === 9 && !c.abilitiesEnabled; })());
+check("modes: mega is $50 / 15 lots", (() => { const c = resolveAuctionConfig("mega"); return c.budget === 50 && c.lots === 15 && c.lotSeconds === 20; })());
+check("modes: legendary uses the high power-tier pool only", (() => { const c = resolveAuctionConfig("legendary"); return c.poolKind === "legendary" && c.budget === 20 && c.lots === 9; })());
+check("modes: ranked is standardized, no abilities, power-scaling", (() => { const c = resolveAuctionConfig("ranked"); return c.ranked && !c.abilitiesEnabled && !c.interactionsEnabled && c.resultMethod === "power-scaling"; })());
+check("modes: practice is a bot match (practice flag)", (() => { const c = resolveAuctionConfig("practice"); return c.practice && !c.ranked; })());
+check("modes: single needs a universe, then resolves to it", (() => { let threw = false; try { resolveAuctionConfig("single"); } catch { threw = true; } const c = resolveAuctionConfig("single", null, "dragon-ball"); return threw && c.poolKind === "single" && c.singleUniverse === "dragon-ball"; })());
+check("modes: unknown mode id cannot start", (() => { try { resolveAuctionConfig("nope"); return false; } catch { return true; } })());
+check("modes: spectator voting cannot start (no spectator role yet)", (() => { try { resolveAuctionConfig("custom", { ...DEFAULT_CUSTOM_CONFIG, resultMethod: "spectator-voting" }); return false; } catch (e) { return String((e as Error).message).includes("Spectator Voting"); } })());
+check("modes: custom resolves host settings ($50 / 15 lots / 5 s / host judging / abilities on)", (() => { const c = resolveAuctionConfig("custom", { budget: 50, lots: 15, lotSeconds: 5, animePool: "all", singleUniverse: null, characterPool: "random", abilitiesEnabled: true, interactionsEnabled: false, resultMethod: "host-judging" }); return c.budget === 50 && c.lots === 15 && c.lotSeconds === 5 && c.abilitiesEnabled && c.resultMethod === "host-judging" && c.mode === "custom"; })());
+check("modes: custom validation rejects out-of-range budget/lots/timer", (() => { const bad: AuctionCustomConfig = { budget: 200, lots: 0, lotSeconds: 3, animePool: "all", singleUniverse: null, characterPool: "random", abilitiesEnabled: false, interactionsEnabled: false, resultMethod: "power-scaling" }; return validateCustomConfig(bad).length === 3; })());
+check("modes: custom validation accepts the §28 presets", (() => { const ok: AuctionCustomConfig = { budget: 100, lots: 20, lotSeconds: 60, animePool: "all", singleUniverse: null, characterPool: "legendary", abilitiesEnabled: false, interactionsEnabled: true, resultMethod: "player-voting" }; return validateCustomConfig(ok).length === 0; })());
+check("modes: custom defaults ARE classic ($20 / 9 / 20 s)", DEFAULT_CUSTOM_CONFIG.budget === 20 && DEFAULT_CUSTOM_CONFIG.lots === 9 && DEFAULT_CUSTOM_CONFIG.lotSeconds === 20);
+const poolChars = CHARACTERS.map((c) => ({ id: c.id, universe: c.universe, overall: ratingOf(c) }));
+const detRandom = () => 0.5;
+check("modes: legendary pool is all overall >= 90, 9 unique", (() => { const p = selectAuctionPool(poolChars, resolveAuctionConfig("legendary"), detRandom); return p.length === 9 && new Set(p).size === 9 && p.every((id) => ratingOf(getCharacter(id)!) >= 90); })());
+check("modes: single-anime pool is all Dragon Ball (7 characters — the whole series)", (() => { const p = selectAuctionPool(poolChars, resolveAuctionConfig("single", null, "dragon-ball"), detRandom); return p.length === 7 && new Set(p).size === 7 && p.every((id) => getCharacter(id)!.universe === "dragon-ball"); })());
+check("modes: single-anime pool with a 3-character series auctions all 3 (no padding)", (() => { const p = selectAuctionPool(poolChars, resolveAuctionConfig("single", null, "pokemon"), detRandom); return p.length === 3 && p.every((id) => getCharacter(id)!.universe === "pokemon"); })());
+check("modes: balanced pool is 9 unique characters", (() => { const p = selectAuctionPool(poolChars, resolveAuctionConfig("classic"), detRandom); return p.length === 9 && new Set(p).size === 9; })());
+check("modes: mega pool is 15 unique characters", (() => { const p = selectAuctionPool(poolChars, resolveAuctionConfig("mega"), detRandom); return p.length === 15 && new Set(p).size === 15; })());
+check("modes: abilitiesForMode enables chaos, disables classic + ranked", (() => { const ch = abilitiesForMode("chaos", { steal: 1, plus5: 1, flashbang: 3, tomato: 3, "fat-seal": 3, filter: 3 }); const cl = abilitiesForMode("classic"); const rk = abilitiesForMode("ranked"); return ch.every((a) => a.enabled) && cl.every((a) => !a.enabled) && rk.every((a) => !a.enabled); })());
+check("modes: abilitiesForMode disables a used-up ability in chaos", abilitiesForMode("chaos", { steal: 0 }).find((a) => a.def.id === "steal")?.enabled === false);
+
+// Mode-aware engine: starting balances, timers, rematch carry-over.
+const chaosCfg = resolveAuctionConfig("chaos");
+const speedCfg = resolveAuctionConfig("speed");
+const megaCfg = resolveAuctionConfig("mega");
+const chaos0 = startAuction(["p1", "p2"], aPool, 1000, chaosCfg);
+check("modes: chaos auction starts with Steal 1 / +5 Cash 1 / items 3 each", usesLeftFor(chaos0, "p1", "steal") === 1 && usesLeftFor(chaos0, "p1", "plus5") === 1 && usesLeftFor(chaos0, "p1", "tomato") === 3);
+check("modes: classic auction starts with 0 uses of everything", usesLeftFor(a0, "p1", "steal") === 0 && usesLeftFor(a0, "p1", "tomato") === 0);
+check("modes: speed auction lots are 5 s (endsAt +5000, lotSeconds 5)", lotSecondsOf(startAuction(["p1", "p2"], aPool, 1000, speedCfg)) === 5 && startAuction(["p1", "p2"], aPool, 1000, speedCfg).endsAt === 6000);
+check("modes: speed bid resets the timer to 5 s (not 20 s)", (() => { const s = startAuction(["p1", "p2"], aPool, 1000, speedCfg); const b = placeBid(s, "p1", 1, 2000); return !("error" in b) && b.endsAt === 7000; })());
+check("modes: mega auction starts at $50 each with 15 lots", (() => { const m = startAuction(["p1", "p2"], selectAuctionPool(poolChars, megaCfg, detRandom), 1000, megaCfg); return m.balances.p1 === 50 && m.poolSize === 15 && m.lotSeconds === 20; })());
+check("modes: rematch keeps the mode config (chaos rematch is chaos again, uses reset)", (() => { const r = rematchAuction(chaos0, aPool, 5000); return r.config?.mode === "chaos" && usesLeftFor(r, "p1", "steal") === 1 && r.balances.p1 === 20; })());
+
+// 12. Chaos abilities (Worker 3, spec §12–§17) — server-validated in the
+// TS mirror; the SQL mirror (0030) enforces the same rules.
+const giveWins = (s: ReturnType<typeof startAuction>) => {
+  // Lot 0: p1 bids $1, p2 passes → p1 wins beerus for $1.
+  const cur = placeBid(s, "p1", 1, 1500);
+  if ("error" in cur) throw new Error("setup bid failed");
+  const passed = passLot(cur, "p2", 2000);
+  if ("error" in passed) throw new Error("setup pass failed");
+  // Lot 1 (opener alternates to p2): p2 bids $1, p1 passes → p2 wins goku-ui for $1.
+  const b2 = placeBid(passed.state, "p2", 1, 2500);
+  if ("error" in b2) throw new Error("setup bid 2 failed");
+  const p2 = passLot(b2, "p1", 3000);
+  if ("error" in p2) throw new Error("setup pass 2 failed");
+  return p2.state;
+};
+const chaosWins = giveWins(chaos0);
+check("abilities: setup — p1 won lot 0, p2 won lot 1, both paid $1", winsOf(chaosWins, "p1").length === 1 && winsOf(chaosWins, "p2").length === 1 && chaosWins.balances.p1 === 19 && chaosWins.balances.p2 === 19);
+const stealRes = applySteal(chaosWins, "p1", "goku-ui", 4000);
+check("abilities: steal transfers the character (p2 → p1) and consumes the use", !("error" in stealRes) && winsOf(stealRes.state, "p1").includes("goku-ui") && !winsOf(stealRes.state, "p2").includes("goku-ui") && usesLeftFor(stealRes.state, "p1", "steal") === 0);
+check("abilities: steal does not move any cash", !("error" in stealRes) && stealRes.state.balances.p1 === 19 && stealRes.state.balances.p2 === 19);
+check("abilities: steal keeps the original purchase in history (p2 won goku-ui for $1)", !("error" in stealRes) && stealRes.state.history.some((h) => h.characterId === "goku-ui" && h.winnerId === "p2" && h.amount === 1) && stealRes.state.abilities!.steals[0].originalPrice === 1);
+check("abilities: second steal is rejected (1 per match)", !("error" in stealRes) && validateStealShim(stealRes.state, "p1", "beerus") === "already-used");
+function validateStealShim(s: ReturnType<typeof startAuction>, p: string, c: string) {
+  const r = applySteal(s, p, c, 5000);
+  return "error" in r ? r.error : null;
+}
+check("abilities: steal of a character the opponent never drafted is invalid", validateStealShim(chaosWins, "p1", "saitama") === "invalid-target");
+check("abilities: steal is disabled in classic", (() => { const r = applySteal(giveWins(startAuction(["p1", "p2"], aPool, 1000)), "p1", "goku-ui", 4000); return "error" in r && r.error === "abilities-disabled"; })());
+const plusRes = applyPlus5(chaosWins, "p1", 4000);
+check("abilities: +5 cash grants exactly $5 ($19 → $24 after a $1 win) and disables after use", !("error" in plusRes) && plusRes.granted === 5 && plusRes.state.balances.p1 === 24 && usesLeftFor(plusRes.state, "p1", "plus5") === 0);
+check("abilities: second +5 cash is rejected (1 per match)", !("error" in plusRes) && (() => { const r = applyPlus5(plusRes.state, "p1", 5000); return "error" in r && r.error === "already-used"; })());
+check("abilities: +5 cash is disabled in classic", (() => { const r = applyPlus5(a0, "p1", 4000); return "error" in r && r.error === "abilities-disabled"; })());
+check("abilities: +5 cash caps total cash at starting budget + $5 ($25 max)", (() => {
+  const capped = { ...chaosWins, balances: { p1: 24, p2: 20 } };
+  const r = applyPlus5(capped, "p1", 4000);
+  // p1 already spent $1 (won beerus) and holds $24 → total $25, so the cap leaves $0 to grant.
+  return !("error" in r) && r.granted === 0 && r.state.balances.p1 === 24;
+})());
+check("abilities: +5 cash on a fresh chaos match grants the full $5 ($20 → $25)", (() => { const r = applyPlus5(chaos0, "p2", 4000); return !("error" in r) && r.granted === 5 && r.state.balances.p2 === 25; })());
+// Cosmetic interactions: cooldown, 3-use limit, auto-expiry, cosmetic-only.
+const inter1 = applyInteraction(chaosWins, "p1", "tomato", 4000);
+check("abilities: tomato records a 4 s effect and leaves 2 uses", !("error" in inter1) && inter1.effect.expiresAt === 8000 && interactionUsesLeftFor(inter1.state, "p1", "tomato") === 2);
+check("abilities: tomato is on cooldown for 15 s (immediate reuse rejected)", !("error" in inter1) && (() => { const r = applyInteraction(inter1.state, "p1", "tomato", 5000); return "error" in r && r.error === "cooldown"; })());
+check("abilities: prune does not crash on a state whose interactions lack `active` (old/seeded rooms)", (() => { const s = { ...chaosWins, interactions: { uses: {} } }; try { const p = pruneInteractionEffects(s as never, 5000); return Array.isArray(p.interactions?.active); } catch { return false; } })());
+check("abilities: tomato works again after the 15 s cooldown", !("error" in inter1) && (() => { const r = applyInteraction(inter1.state, "p1", "tomato", 4000 + INTERACTION_COOLDOWN_MS + 1000); return !("error" in r); })());
+check("abilities: third tomato use is the last (usage limit 3 per match)", (() => {
+  let s = chaosWins;
+  for (let i = 0; i < 3; i++) { const r = applyInteraction(s, "p1", "tomato", 4000 + i * (INTERACTION_COOLDOWN_MS + 1000)); if ("error" in r) return false; s = r.state; }
+  const fourth = applyInteraction(s, "p1", "tomato", 4000 + 3 * (INTERACTION_COOLDOWN_MS + 1000));
+  return "error" in fourth && fourth.error === "usage-limit";
+})());
+check("abilities: interactions are disabled in classic", (() => { const r = applyInteraction(a0, "p1", "tomato", 4000); return "error" in r && r.error === "interactions-disabled"; })());
+check("abilities: interaction never touches timer, balances, wins or history (cosmetic only)", !("error" in inter1) && inter1.state.endsAt === chaosWins.endsAt && inter1.state.balances.p1 === chaosWins.balances.p1 && JSON.stringify(inter1.state.wins) === JSON.stringify(chaosWins.wins) && inter1.state.history.length === chaosWins.history.length);
+check("abilities: active effects auto-expire after 4 s", !("error" in inter1) && activeInteractionEffects(inter1.state, 7999).length === 1 && activeInteractionEffects(inter1.state, 8000).length === 0);
+
+// 13. Alternative result methods (§21): Host Judging + Player Voting.
+// Spectator Voting is deferred (no spectator role) — see modes checks.
+check("results: player voting with no votes is still open (null)", resolvePlayerVoting({ votes: {} }, "A", 80, 70) === null);
+check("results: unanimous player vote for A wins", resolvePlayerVoting({ votes: { p1: "A", p2: "A" } }, "B", 80, 70)?.winner === "A");
+check("results: unanimous player vote for B wins", resolvePlayerVoting({ votes: { p1: "B", p2: "B" } }, "A", 80, 70)?.winner === "B");
+check("results: a single vote decides (other player abstains)", resolvePlayerVoting({ votes: { p1: "A" } }, "B", 80, 70)?.winner === "A" && resolvePlayerVoting({ votes: { p1: "A" } }, "B", 80, 70)?.decidedBy === "single-vote");
+check("results: split 1–1 falls back to the §20 score", resolvePlayerVoting({ votes: { p1: "A", p2: "B" } }, "B", 80, 70)?.winner === "B" && resolvePlayerVoting({ votes: { p1: "A", p2: "B" } }, "B", 80, 70)?.decidedBy === "tie-power-scaling");
+check("results: split 1–1 with a tied §20 score is a DRAW", resolvePlayerVoting({ votes: { p1: "A", p2: "B" } }, "DRAW", 75, 75)?.winner === "DRAW");
+check("results: a player votes once (second vote rejected)", castPlayerVote({ votes: { p1: "A" } }, "p1", "B", ["p1", "p2"]) && "error" in castPlayerVote({ votes: { p1: "A" } }, "p1", "B", ["p1", "p2"]) && (castPlayerVote({ votes: { p1: "A" } }, "p1", "B", ["p1", "p2"]) as { error: string }).error === "already-voted");
+check("results: a non-player cannot vote", "error" in castPlayerVote({ votes: {} }, "p3", "A", ["p1", "p2"]));
+check("results: host judging — only the host may judge", validateHostJudgement("p2", "p1", true, "A") === "not-host" && validateHostJudgement("p1", "p1", true, "A") === null);
+check("results: host judging — cannot judge before the auction is done", validateHostJudgement("p1", "p1", false, "A") === "auction-not-done");
+
+// 14. Practice Auction (§27): bot opponent, clearly labelled, never ranked.
+check("practice: practice config is a bot match", resolveAuctionConfig("practice").practice === true);
+check("practice: practice auction state is flagged practice", startAuction(["p1", "bot-1"], aPool, 1000, resolveAuctionConfig("practice")).isPractice === true);
+check("practice: isPracticeMatch is true only for practice", isPracticeMatch(true) && !isPracticeMatch(false) && !isPracticeMatch(undefined));
+check("practice: result text says no XP for a win and for a draw", practiceResultText("A", 80, 70, true).includes("No XP") && practiceResultText("DRAW", 75, 75, true).includes("No XP"));
+
+// 15. Character DB expansion (§18): 7 missing universes + 9 characters,
+// real defense/hax/tier/rarity/synergy, wired into §20 scoring.
+check("chardb: roster is now 92 characters across 29 universes", CHARACTERS.length === 92 && UNIVERSES.length === 29, `${CHARACTERS.length} chars / ${UNIVERSES.length} universes`);
+check("chardb: all 7 missing spec universes now exist", ["boruto", "fate", "magi", "umineko", "re-zero", "overlord", "mob-psycho-100"].every((id) => UNIVERSES.some((u) => u.id === id)));
+check("chardb: the 5 reference-video characters exist with portraits", ["sinbad", "featherine", "artoria", "chrollo", "ichibe"].every((id) => { const c = getCharacter(id); return !!c && !!c.image && c.image === `/characters/${id}.jpg`; }));
+check("chardb: one anchor character per remaining missing universe", ["boruto", "emilia", "ainz", "mob"].every((id) => !!getCharacter(id)));
+check("chardb: new characters have §18 defense + hax ratings", getCharacter("sinbad")!.defense === 88 && getCharacter("sinbad")!.hax === 90 && getCharacter("featherine")!.hax === 100 && getCharacter("ainz")!.defense === 94);
+check("chardb: new characters have power tier + rarity + synergy + thumbnail", getCharacter("featherine")!.powerTier === "Mythic" && getCharacter("featherine")!.rarity === "Mythic" && getCharacter("sinbad")!.synergy!.includes("Wind Magic") && getCharacter("artoria")!.thumbnail === "/characters/artoria.jpg");
+check("chardb: draft prices still follow rating tiers ($2–$9, no auction prices)", ["sinbad", "featherine", "artoria", "chrollo", "ichibe", "boruto", "emilia", "ainz", "mob"].every((id) => { const c = getCharacter(id)!; return c.price >= 2 && c.price <= 9; }) && getCharacter("featherine")!.price === 9 && getCharacter("boruto")!.price === 3 && getCharacter("mob")!.price === 5);
+check("chardb: defense falls back to durability for the original 83", defenseOf(getCharacter("goku-ui")!) === 93 && defenseOf(getCharacter("goku-ui")!) === getCharacter("goku-ui")!.stats.durability);
+check("chardb: hax falls back to abilities for the original 83", haxOf(getCharacter("gojo")!) === 99 && haxOf(getCharacter("gojo")!) === getCharacter("gojo")!.stats.abilities);
+check("chardb: tier/rarity derive from the overall rating", powerTierOf(97.8) === "Mythic" && powerTierOf(92.8) === "Legendary" && powerTierOf(84.1) === "Rare" && resolvedRarity(getCharacter("boruto")!) === "Epic");
+check("chardb: §20 score uses real defense when present (defense 100 vs durability 80)", (() => {
+  const base = { attack: 90, speed: 90, durability: 80, abilities: 90, intelligence: 90, experience: 90 };
+  const withDefense = { ...base, defense: 100 };
+  return auctionCharacterScore(base) === 79.5 && auctionCharacterScore(withDefense) === 82.5;
+})());
+check("chardb: §20 score averages abilities + hax when hax is present", (() => {
+  const base = { attack: 90, speed: 90, durability: 80, abilities: 90, intelligence: 90, experience: 90 };
+  const withHax = { ...base, hax: 70 };
+  return auctionCharacterScore(withHax) === 77;
+})());
+check("chardb: §20 score is unchanged for characters without defense/hax (fallback = old formula)", (() => {
+  const s = getCharacter("goku-ui")!.stats;
+  const old = Math.round((s.attack * 0.25 + s.abilities * 0.25 + s.durability * 0.15 + s.speed * 0.15 + s.intelligence * 0.10) * 10) / 10;
+  return auctionCharacterScore(s) === old;
+})());
+check("chardb: new characters score in the §20 result path (sinbad team vs goku team)", (() => {
+  const toF = (id: string) => { const c = getCharacter(id)!; return { id: c.id, stats: c.stats, universe: c.universe }; };
+  const r = computeAuctionResult([toF("sinbad"), toF("featherine")], [toF("goku-base"), toF("gon")]);
+  return r.scoreA > 0 && r.scoreB > 0 && (r.winner === "A" || r.winner === "B" || r.winner === "DRAW") && r.mvpId !== null;
+})());
+
 {
   const modeSuites = [
     { name: "role-draft", file: "scripts/test-14g-role-draft.ts", expected: 77 },
@@ -963,3 +1203,4 @@ import { execFileSync } from "node:child_process";
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
+

@@ -88,8 +88,8 @@ export default function ResultsPage() {
       <h1 className="text-3xl font-black">Battle Results</h1>
       {mode === "supabase" && <p className="text-xs text-green-300 mt-2">● Live from Supabase — votes are enforced server-side (cast_vote RPC).</p>}
       <div className="glass rounded-2xl p-6 mt-6 text-center">
-        <p className="text-sm text-muted">Simulator winner (official result)</p>
-        <p className="text-2xl font-black mt-1">Team {battle.winner} — {battle.winner === "A" ? battle.teamA.name : battle.teamB.name} <span className="gradient-text">({battle.aPoints}–{battle.bPoints})</span></p>
+        <p className="text-sm text-muted">{battle.winner === "D" ? "Draw (official result)" : battle.mode === "auction" ? "Power Scaling winner (official result)" : "Simulator winner (official result)"}</p>
+        <p className="text-2xl font-black mt-1">{battle.winner === "D" ? <>Draw — {battle.teamA.name} vs {battle.teamB.name} <span className="gradient-text">({battle.aPoints}–{battle.bPoints})</span></> : <>Team {battle.winner} — {battle.winner === "A" ? battle.teamA.name : battle.teamB.name} <span className="gradient-text">({battle.aPoints}–{battle.bPoints})</span></>}</p>
         <p className="text-sm text-muted mt-2">MVP: <b className="text-white">{battle.mvp}</b></p>
         <p className="text-sm text-muted mt-3">{battle.explanation}</p>
         <Link href={`/battle/${battle.id}`} className="text-accent font-bold text-sm mt-3 inline-block">Replay the battle arena →</Link>

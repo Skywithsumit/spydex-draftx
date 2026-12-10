@@ -51,8 +51,8 @@ export default function ProfilePage() {
   const battles = mode === "supabase" ? sbBattles : localBattles;
   if (!user) return <div className="mx-auto max-w-3xl px-4 py-20 text-center"><h1 className="text-2xl font-black">Player not found</h1><p className="text-muted mt-2">{mode === "supabase" ? "No profile with that username or id exists in the database." : "This profile only exists in this browser in local mode."}</p><Link href="/leaderboard" className="text-accent font-bold">Leaderboard →</Link></div>;
   const stats = mode === "supabase"
-    ? sbStats || { battles: 0, wins: 0, losses: 0, xp: 0 }
-    : computeStats().find((s) => s.userId === user.id) || { battles: 0, wins: 0, losses: 0, xp: 0 };
+    ? sbStats || { battles: 0, wins: 0, losses: 0, draws: 0, xp: 0 }
+    : computeStats().find((s) => s.userId === user.id) || { battles: 0, wins: 0, losses: 0, draws: 0, xp: 0 };
   const lvl = user.isGuest ? null : levelForXp(stats.xp);
   const myBattles = battles.filter((b) => [...b.teamA.playerIds, ...b.teamB.playerIds].includes(user.id));
   const earned = mode === "supabase" ? earnedAchievementsFor(battles, user.id, allCharacters()) : earnedAchievements(user.id);
@@ -84,8 +84,8 @@ export default function ProfilePage() {
       <div className="flex flex-wrap gap-2 mt-3">{ACHIEVEMENTS.map((a) => <span key={a.id} className={`rounded-full px-4 py-2 text-sm font-bold ${earned.includes(a.id) ? "bg-[#f2a0bc]/25 text-accent" : "bg-white/5 text-muted opacity-60"}`}>{earned.includes(a.id) ? "✓ " : ""}{a.name}</span>)}</div>
       <h2 className="font-black text-xl mt-8">Recent Battles</h2>
       {myBattles.length === 0 ? <p className="text-sm text-muted mt-2">No battles yet.</p> :
-        <div className="space-y-2 mt-3">{myBattles.slice(0, 8).map((b) => { const won = (b.winner === "A" ? b.teamA : b.teamB).playerIds.includes(user.id); return (
-          <Link key={b.id} href={`/results/${b.id}`} className="flex justify-between bg-white/5 rounded-xl px-4 py-3 hover:bg-white/10 text-sm"><span className="font-bold">{b.teamA.name} vs {b.teamB.name}</span><span className={`font-black ${won ? "text-[#86efac]" : "text-[#fecaca]"}`}>{won ? "WIN" : "LOSS"} {b.aPoints}–{b.bPoints}</span></Link>); })}</div>}
+        <div className="space-y-2 mt-3">{myBattles.slice(0, 8).map((b) => { const isDraw = b.winner === "D"; const won = !isDraw && (b.winner === "A" ? b.teamA : b.teamB).playerIds.includes(user.id); return (
+          <Link key={b.id} href={`/results/${b.id}`} className="flex justify-between bg-white/5 rounded-xl px-4 py-3 hover:bg-white/10 text-sm"><span className="font-bold">{b.teamA.name} vs {b.teamB.name}</span><span className={`font-black ${isDraw ? "text-[#fcd34d]" : won ? "text-[#86efac]" : "text-[#fecaca]"}`}>{isDraw ? "DRAW" : won ? "WIN" : "LOSS"} {b.aPoints}–{b.bPoints}</span></Link>); })}</div>}
     </div>
   );
 }

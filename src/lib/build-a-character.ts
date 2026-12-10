@@ -107,7 +107,10 @@ export interface TraitOption {
 // ---------- Percentile pricing (computed from the real roster) ----------
 
 export function valuePercentile(dimension: keyof Character["stats"], value: number): number {
-  const values = CHARACTERS.map((c) => c.stats[dimension]).sort((a, b) => a - b);
+  // ?? 0 is a type-level guard only: defense/hax are optional on Stats
+  // (§18), so stats[dimension] is number | undefined; the six core stats
+  // this is called with are always present.
+  const values = CHARACTERS.map((c) => c.stats[dimension] ?? 0).sort((a, b) => a - b);
   if (values.length < 2) return 0;
   const below = values.filter((v) => v < value).length;
   return below / (values.length - 1);

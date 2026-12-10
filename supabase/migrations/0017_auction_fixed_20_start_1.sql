@@ -1,6 +1,6 @@
 -- SPYDEX DRAFTX — 0017: Auction fixed $20 balance + $1 starting bid
 -- Run AFTER 0001–0016 in the Supabase SQL editor. Idempotent: safe to re-run.
--- LOCAL FILE ONLY — not run live yet.
+-- RAN LIVE 2026-12-08 21:42–21:47 IST ("Success. No rows returned", Supabase SQL Editor; 2 legacy rooms fixed 30 -> 20 first).
 --
 -- Rule change confirmed by Sumit 2026-12-08 (supersedes the 0009 design):
 --   1. Fixed $20 starting balance per player. The balance picker is gone

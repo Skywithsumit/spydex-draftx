@@ -171,7 +171,9 @@ export function roleScoreFor(character: Character, role: RoomRole): number {
   if (role.weights === "overall") return ratingOf(character);
   let v = 0;
   for (const [dim, w] of Object.entries(role.weights) as [keyof Stats, number][]) {
-    v += character.stats[dim] * w;
+    // ?? 0 is a type-level guard only: defense/hax are optional on Stats
+    // (§18); role weights use the six core stats, always present.
+    v += (character.stats[dim] ?? 0) * w;
   }
   return Math.round(v * 10) / 10;
 }

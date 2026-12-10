@@ -32,7 +32,11 @@ export default function HistoryPage() {
       ) : (
         <div className="space-y-3 mt-6">{battles.map((b) => {
           const mine = userId ? [...b.teamA.playerIds, ...b.teamB.playerIds].includes(userId) : false;
-          const won = mine && (b.winner === "A" ? b.teamA : b.teamB).playerIds.includes(userId!);
+          // A draw (winner "D") is neither a win nor a loss — it used to
+          // render as a loss for team A members (the ternary fell through
+          // to team B). DRAW in amber, +50 XP each (§26).
+          const isDraw = b.winner === "D";
+          const won = mine && !isDraw && (b.winner === "A" ? b.teamA : b.teamB).playerIds.includes(userId!);
           return (
             <div key={b.id} className="glass rounded-2xl p-5 flex flex-wrap items-center gap-4">
               <div className="flex-1 min-w-52">
@@ -40,7 +44,7 @@ export default function HistoryPage() {
                 <div className="text-xs text-muted mt-1">{new Date(b.createdAt).toLocaleString()} · Room {b.roomCode} · MVP {mvpName(b)}</div>
               </div>
               <span className="font-black text-lg">{b.aPoints}–{b.bPoints}</span>
-              {mine && <span className={`text-sm font-black ${won ? "text-[#86efac]" : "text-[#fecaca]"}`}>{won ? "WIN" : "LOSS"}</span>}
+              {mine && <span className={`text-sm font-black ${isDraw ? "text-[#fcd34d]" : won ? "text-[#86efac]" : "text-[#fecaca]"}`}>{isDraw ? "DRAW" : won ? "WIN" : "LOSS"}</span>}
               <div className="flex gap-2"><Link href={`/battle/${b.id}`} className="bg-white/10 rounded-lg px-4 py-2 text-sm font-bold">Arena</Link><Link href={`/results/${b.id}`} className="gradient-bg rounded-lg px-4 py-2 text-sm font-bold">Results</Link></div>
             </div>
           );

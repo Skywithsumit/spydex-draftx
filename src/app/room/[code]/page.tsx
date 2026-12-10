@@ -4,20 +4,27 @@ import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { Copy, Check, Play, Pause, Swords, Bot, Search, Users, Gavel, Timer, Crown, Coins, Star, Radio, Sparkles, Zap, Volume2, VolumeX, Share2, ArrowLeft, Layers, LogOut, Plus, QrCode, Settings, Info, X } from "lucide-react";
+import { Copy, Check, Play, Pause, Swords, Bot, Search, Users, Timer, Crown, Coins, Star, Radio, Sparkles, Zap, Volume2, VolumeX, Share2, ArrowLeft, Layers, LogOut, Plus, QrCode, Settings, Info, X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "framer-motion";
 import { getRoom, getRooms, saveRooms, getSession, upsertRoom, saveBattles, getBattles, statsForUser, detectLevelUp, allCharacters, useBrowserValue, refreshStore, AVATAR_COLORS, initials, type Room, type User } from "@/lib/store";
 import { useAuth, playAsGuest } from "@/lib/auth";
-import { fetchRoomByCode, dbRoomToRoom, updateRoomInDb, getSupabase, rpcMakeDraftPick, rpcCreateBattle, rpcRecordBattleRounds, rpcCompleteBattle, fetchAuctionState, rpcStartAuction, rpcPlaceAuctionBid, rpcCloseAuctionLot, fetchServerNowMs, fetchPlayerXp, type DbRoomRow, type DbRoomPlayerRow, type DbPickRow } from "@/lib/supabase";
+import { fetchRoomByCode, dbRoomToRoom, updateRoomInDb, getSupabase, rpcMakeDraftPick, rpcCreateBattle, rpcRecordBattleRounds, rpcCompleteBattle, rpcCompleteAuctionResult, rpcRematchAuction, fetchAuctionState, rpcStartAuction, rpcPlaceAuctionBid, rpcPassAuctionLot, rpcCloseAuctionLot, rpcUseAuctionAbility, rpcLogAuctionInteraction, rpcSubmitAuctionVote, rpcCompleteAuctionResultAlternate, rpcGetAuctionVotes, fetchServerNowMs, fetchPlayerXp, type DbRoomRow, type DbRoomPlayerRow, type DbPickRow } from "@/lib/supabase";
 import { subscribeToRoom, trackRoomPresence } from "@/lib/realtime";
 import { buildDraftStateFromDb } from "@/lib/mode";
-import { startDraft, activePlayer, applyPick, roundOrder, validatePick, affordablePicks, spentFor, remainingBudgetFor, seededShuffle } from "@/lib/draft";
-import { startAuction, placeBid, closeLot, minBid, balanceOf, winsOf, botNextBid, auctionSecondsLeft as calcAuctionSecondsLeft, serverClockOffsetMs, AUCTION_BALANCE, AUCTION_STARTING_BID, AUCTION_POOL_SIZE, AUCTION_TEAM_SIZE, AUCTION_LOT_SECONDS, type AuctionState } from "@/lib/auction";
+import { startDraft, activePlayer, applyPick, roundOrder, validatePick, affordablePicks, spentFor, remainingBudgetFor } from "@/lib/draft";
+import { startAuction, placeBid, passLot, closeLot, minBid, balanceOf, winsOf, botNextBid, auctionTeams, auctionSecondsLeft as calcAuctionSecondsLeft, serverClockOffsetMs, normalizeAuctionState, lotSecondsOf, AUCTION_STARTING_BID, AUCTION_FIRST_BID, AUCTION_INSUFFICIENT_CASH_WARNING, type AuctionState } from "@/lib/auction";
+import { computeAuctionResult } from "@/lib/auction-result";
+import { CLASSIC_AUCTION_CONFIG, resolveAuctionConfig, selectAuctionPool, type AuctionModeConfig } from "@/lib/auction-modes";
+import { applySteal, applyPlus5, applyInteraction, activeInteractionEffects, type InteractionId } from "@/lib/auction-abilities-engine";
+import type { AuctionAbilityDef } from "@/lib/auction-abilities";
+import { resolvePlayerVoting, castPlayerVote, validateHostJudgement, hostJudgementExplanation } from "@/lib/auction-result-methods";
+import { isPracticeMatch, practiceResultText } from "@/lib/auction-practice";
 import { simulateBattle, type SimFighter } from "@/lib/simulator";
 import { overallRating, teamAverage, teamSynergy, BUDGET_AMOUNT } from "@/lib/rating";
-import { getCharacter, universeName, universeColor, matchesCharacterSearch, UNIVERSES } from "@/lib/data";
+import { getCharacter, universeName, universeColor, matchesCharacterSearch, UNIVERSES, ratingOf } from "@/lib/data";
 import CharacterCard, { StatBar, initialsTextColor } from "@/components/CharacterCard";
 import LevelUpModal from "@/components/LevelUpModal";
+import AuctionAbilities from "@/components/AuctionAbilities";
 import YouGotModal from "@/components/YouGotModal";
 import SoldStamp from "@/components/SoldStamp";
 import InviteFriendsModal from "@/components/qr/InviteFriendsModal";
@@ -70,6 +77,22 @@ function TeamSlots({ ids, size, accent, amounts }: { ids: string[]; size: number
     state when nobody is drafted yet. A win with no recorded price shows
     no price pill — the draft price is NOT the price paid, so it is never
     substituted. */
+/* +$1 / PASS bid buttons, rendered in TWO places: inside the bid box
+   (desktop + the in-flow mobile layout) and inside the mobile sticky bar
+   (a direct child of .sdx-auction, so it sticks while scrolling the whole
+   lot section). Exactly one copy is visible at any width — the in-flow
+   copy is display:none on mobile (≤650px) and the sticky bar is
+   display:none on desktop — so getByRole("+ $1") never sees two matches.
+   Same handlers, same disabled logic in both copies. */
+function AuctionBidButtons({ canBid, canPass, auctionMin, onBid, onPass }: { canBid: boolean; canPass: boolean; auctionMin: number; onBid: () => void; onPass: () => void }) {
+  return (
+    <div className="sdx-auc-actions">
+      <button type="button" onClick={onBid} disabled={!canBid} className="sdx-auc-raise" title={`Bid the minimum — $${auctionMin}`}>+${1}</button>
+      <button type="button" onClick={onPass} disabled={!canPass} className="sdx-auc-pass" title="Pass now — the lot settles at once: the highest bidder wins, or your opponent takes it for $0 if nobody has bid">PASS</button>
+    </div>
+  );
+}
+
 function AuctionDraftedList({ ids, amounts }: { ids: string[]; amounts: (id: string) => number | null }) {
   if (ids.length === 0) {
     return (
@@ -144,8 +167,9 @@ export default function RoomPage() {
   // dismiss (the battle is already recorded by then).
   const [levelUp, setLevelUp] = useState<{ level: number; xp: number; battleId: string } | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
-  // Auction UI state: bid input + a ticking clock for the lot countdown.
-  const [bidAmount, setBidAmount] = useState("");
+  // Auction UI state: a ticking clock for the lot countdown. There is no
+  // bid-amount input any more — bids are always exactly +$1 (the only
+  // legal bid), so there is nothing to type.
   const [nowMs, setNowMs] = useState(() => Date.now());
   // Server/client clock offset (ms) for the lot countdown — measured per
   // lot in Supabase mode via server_now (migration 0012). 0 in local mode,
@@ -160,6 +184,18 @@ export default function RoomPage() {
   const reduceMotion = useReducedMotion();
   const reduce = reduceMotion || prefs.reduce;
   const [celebration, setCelebration] = useState<{ kind: "you-got" | "sold"; characterId: string; amount: number; winnerName?: string; lotIndex: number } | null>(null);
+  // Purchase-result banner (§11): the video-verified message for the lot
+  // that just closed — "You bought it for $X!" / "{name} bought it for $X".
+  // Shown for ~2.8 s (the spec's 2–3 s), then it clears on its own; the
+  // next lot is already revealed by the engine at settlement, so the
+  // banner never blocks play. Set from the same history-growth detection
+  // as the celebration below (never on first sighting of old lots).
+  const [settlement, setSettlement] = useState<{ winnerId: string; amount: number; winnerName: string; lotIndex: number } | null>(null);
+  useEffect(() => {
+    if (!settlement) return;
+    const t = setTimeout(() => setSettlement(null), 2800);
+    return () => clearTimeout(t);
+  }, [settlement]);
   // Defect 8: SoldStamp / YouGotModal auto-dismiss on a timer keyed by
   // their onClose prop — an inline arrow is a new function every render,
   // and this page re-renders every 500 ms while a lot ticks, so the timer
@@ -167,6 +203,16 @@ export default function RoomPage() {
   // lets the timer actually fire.
   const dismissCelebration = useCallback(() => setCelebration(null), []);
   const [outbidNotice, setOutbidNotice] = useState<{ amount: number; by: string } | null>(null);
+  // Modes + abilities (Worker 3, spec §12–§17, §21, §27): Steal target
+  // picker + confirmation, visual-effects toggle (interactions are
+  // disable-able), practice result (in-room, no battle record, no XP),
+  // Player Voting votes (local mode; Supabase votes live in auction_votes
+  // and are read back via rpcGetAuctionVotes).
+  const [stealPicking, setStealPicking] = useState(false);
+  const [stealConfirm, setStealConfirm] = useState<string | null>(null);
+  const [effectsOn, setEffectsOn] = useState(true);
+  const [practiceResult, setPracticeResult] = useState<{ winner: "A" | "B" | "DRAW"; scoreA: number; scoreB: number } | null>(null);
+  const [playerVotes, setPlayerVotes] = useState<Record<string, "A" | "B">>({});
   const prevHistoryLenRef = useRef<number | null>(null);
   const prevHighBidRef = useRef<{ playerId: string; amount: number } | null>(null);
   const lastTickedSecondRef = useRef(-1);
@@ -235,7 +281,9 @@ export default function RoomPage() {
 
   const draft = room?.draft;
   // Auction state: the DB row in Supabase mode, the room object in local mode.
-  const auctionRaw: AuctionState | null = mode === "supabase" ? sbAuction : (room?.auction ?? null);
+  // Local rows may predate the Classic engine (no turn/version fields) —
+  // normalizeAuctionState fills the defaults so an old room stays playable.
+  const auctionRaw: AuctionState | null = mode === "supabase" ? sbAuction : (room?.auction ? normalizeAuctionState(room.auction) : null);
   // Defect 7 (optimistic bid): while the bid RPC is in flight, the lot
   // already shows the user's bid as the high bid + in the live feed, so
   // the page never sits on "No bids yet" after a BID click. The merge
@@ -271,23 +319,45 @@ export default function RoomPage() {
     if (mode === "supabase") for (const o of sbOnline) if (!byId.has(o.userId)) byId.set(o.userId, o);
     return [...byId.values()];
   }, [mode, sbOnline, room?.players]);
-  // Starting balance is the fixed $20 (room.auctionBalance is a legacy
-  // field — rooms created before the rule change stored a chosen balance;
-  // the engine ignores it and always starts at $20).
-  const auctionStartBalance = AUCTION_BALANCE;
+  // Starting balance is the MODE's budget (Classic $20, Mega $50, Custom
+  // as configured). room.auctionBalance is a legacy field — rooms created
+  // before the rule change stored a chosen balance; the engine ignores it.
+  // Resolved mode config for this match: the live auction state's config
+  // wins (Supabase mode), else the room's mode + host settings, else
+  // Classic. A bad stored config can never break the page (Classic fallback).
+  const auctionConfig: AuctionModeConfig = useMemo(() => {
+    if (auction?.config) return auction.config;
+    try {
+      return resolveAuctionConfig(room?.auctionMode ?? "classic", room?.auctionConfig ?? null, room?.auctionConfig?.singleUniverse ?? null);
+    } catch {
+      return CLASSIC_AUCTION_CONFIG;
+    }
+  }, [auction?.config, room?.auctionMode, room?.auctionConfig]);
+  const auctionStartBalance = auctionConfig.budget;
+  /** Practice match: the opponent is a bot, clearly labelled, and the
+   * match awards no XP and creates no battle record (auction-practice.ts). */
+  const isPracticeAuction = isPracticeMatch(room?.isPractice || auction?.isPractice);
+  /** Remaining ability uses for the current player (AuctionAbilities). */
+  const abilityUsesLeft = auction?.abilities?.usesLeft?.[user?.id || ""];
+  /** Active cosmetic effects for display (honours the effects toggle). */
+  const visibleInteractionEffects = auction && effectsOn ? activeInteractionEffects(auction, nowMs) : [];
   // No turn order in auction rooms — the "drafting…" tag and the draft
   // auto-pick effects below must stay off while an auction runs.
   const activeId = room?.mode === "auction" ? null : (draft ? activePlayer(draft) : null);
   const isHost = user && room?.hostId === user.id;
   const isMyTurn = activeId === user?.id;
   // Both teams must hold at least one character before the battle can run
-  // (an auction can end with an empty team when nobody bids). The RUN
-  // BATTLE buttons disable on this instead of silently doing nothing.
+  // (a draft can end with an empty team). AUCTION is different: every lot
+  // awards a character, so at most one team can be empty (one player wins
+  // all 9 lots) — and the empty team simply scores 0 under §20 Power
+  // Scaling. An auction is battle-ready the moment it is done.
   const battlePicksMap = room?.mode === "auction" ? auction?.wins : draft?.picks;
   const battleHalf = room ? Math.ceil(room.players.length / 2) : 0;
-  const battleReady = !!room && !!battlePicksMap &&
-    room.players.slice(0, battleHalf).some((p) => (battlePicksMap[p.id] || []).length > 0) &&
-    room.players.slice(battleHalf).some((p) => (battlePicksMap[p.id] || []).length > 0);
+  const battleReady = room?.mode === "auction"
+    ? !!auction && auction.status === "done"
+    : !!room && !!battlePicksMap &&
+      room.players.slice(0, battleHalf).some((p) => (battlePicksMap[p.id] || []).length > 0) &&
+      room.players.slice(battleHalf).some((p) => (battlePicksMap[p.id] || []).length > 0);
 
   // Auction countdown clock: ticks while a lot is open. The close is
   // server-validated (the RPC rejects 'lot-open'), so the countdown is
@@ -297,8 +367,6 @@ export default function RoomPage() {
   // via server_now) corrects that.
   const auctionSecondsLeft = auction && auction.status === "running" ? calcAuctionSecondsLeft(auction.endsAt, nowMs, clockOffsetMs) : 0;
   const auctionLotKey = auction ? `${auction.index}-${auction.endsAt}-${auction.status}` : "none";
-  // Lot identity for the bid-input reset + the celebration clear (defect 8).
-  const auctionBidKey = auction ? `${auction.index}-${auction.status}` : "none";
   useEffect(() => {
     if (auction?.status !== "running") return;
     // Tick immediately (so the first displayed second is fresh) and then
@@ -434,12 +502,13 @@ export default function RoomPage() {
     return () => clearTimeout(timer);
   }, [draftKey, code, refresh, mode, room?.mode]);
 
-  // Bot bidding (local-mode auction rooms only). Whenever the lot or the
-  // high bid changes, the bot re-evaluates: if the lot is still below what
-  // it's worth to it, it bids the minimum after a human-like 1.5–4s pause.
-  // botNextBid returns null when the bot is already winning, its team is
-  // full, or it can't afford / doesn't want the lot — then it stays out.
-  const auctionBotKey = auction ? `${auction.index}-${auction.highBid?.playerId || ""}-${auction.highBid?.amount || 0}-${auction.status}` : "";
+  // Bot bidding (local-mode auction rooms only). The bot acts ONLY on its
+  // own turn: when the lot or the turn changes, it re-evaluates — if the
+  // lot is still below what it's worth to it, it bids the minimum after a
+  // human-like 1.5–4s pause; if it doesn't want the lot (or can't afford
+  // the minimum) it PASSES, settling the lot (with no bids the human takes
+  // the character for $0 — the correct Classic behaviour).
+  const auctionBotKey = auction ? `${auction.index}-${auction.turnPlayerId || ""}-${auction.highBid?.amount || 0}-${auction.status}` : "";
   useEffect(() => {
     if (mode !== "local" || !auction || auction.status !== "running" || !auction.current) return;
     const r0 = getRoom(code);
@@ -447,22 +516,28 @@ export default function RoomPage() {
     if (!bot || !r0?.auction) return;
     const currentId = r0.auction.current;
     if (!currentId) return;
+    // Turns: the bot only acts when the turn is its own.
+    if (r0.auction.turnPlayerId !== bot.id) return;
     const char = getCharacter(currentId);
     if (!char) return;
     const amount = botNextBid(r0.auction, bot.id, char.price, Math.random);
-    if (amount === null) return;
-    const highAtSchedule = r0.auction.highBid?.amount ?? null;
     const timer = setTimeout(() => {
       const r = getRoom(code); if (!r?.auction) return;
-      // The high bid moved since scheduling (the human outbid) — skip and
-      // let the effect re-run with the new state instead of bidding stale.
-      if ((r.auction.highBid?.amount ?? null) !== highAtSchedule) return;
-      const next = placeBid(r.auction, bot.id, amount, Date.now());
-      if (!("error" in next)) upsertRoom({ ...r, auction: next });
+      // The turn or the lot moved since scheduling (timer expiry settled
+      // the lot, or the state changed) — skip and let the effect re-run
+      // with the new state instead of acting stale.
+      if (r.auction.turnPlayerId !== bot.id || r.auction.current !== currentId) return;
+      if (amount !== null) {
+        const next = placeBid(r.auction, bot.id, amount, Date.now());
+        if (!("error" in next)) upsertRoom({ ...r, auction: next });
+      } else {
+        const passed = passLot(r.auction, bot.id, Date.now());
+        if (!("error" in passed)) upsertRoom({ ...r, auction: passed.state });
+      }
       refresh();
     }, 1500 + Math.random() * 2500);
     return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the lot/high-bid, not the whole auction object
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the lot/turn/high-bid, not the whole auction object
   }, [auctionBotKey, code, refresh, mode]);
 
   // ---------- Auction animation + sound effects (presentation only) ----------
@@ -525,6 +600,12 @@ export default function RoomPage() {
         const cue = cueForLotResult(last.winnerId, user.id);
         if (cue === "win") setCelebration({ kind: "you-got", characterId: last.characterId, amount: last.amount ?? 0, lotIndex: auction.index });
         else if (cue === "lost") setCelebration({ kind: "sold", characterId: last.characterId, amount: last.amount ?? 0, winnerName: room?.players.find((p) => p.id === last.winnerId)?.name || "Opponent", lotIndex: auction.index });
+        // §11 purchase-result banner (2.8 s, see the settlement state
+        // above). A $0 win is a real win — the check is winnerId + amount
+        // !== null, never amount truthiness, so $0 is never misread.
+        if (last.winnerId && last.amount !== null && last.amount !== undefined) {
+          setSettlement({ winnerId: last.winnerId, amount: last.amount, winnerName: room?.players.find((p) => p.id === last.winnerId)?.name || "Opponent", lotIndex: auction.index });
+        }
       }
     }
   }
@@ -570,26 +651,61 @@ export default function RoomPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the countdown value, not the auction object
   }, [auctionSecondsLeft, auction?.status]);
 
-  // Reset the bid input to the new lot's minimum whenever a new lot starts
-  // (adjusting state during render — the React-recommended pattern for
-  // derived state, same as the turn timer above; keyed on the lot index
-  // only, so an anti-snipe extension doesn't wipe what the user is
-  // typing mid-lot).
-  const [prevAuctionBidKey, setPrevAuctionBidKey] = useState("");
-  if (prevAuctionBidKey !== auctionBidKey) { setPrevAuctionBidKey(auctionBidKey); if (auction && auction.status === "running") setBidAmount(String(minBid(auction))); }
+  const myAuctionBalance = user && auction ? balanceOf(auction, user.id) : 0;
+  const auctionMin = auction ? minBid(auction) : 0;
+  const auctionOpponent = room?.players.find((p) => p.id !== user?.id);
+  // My / the opponent's latest bid on THIS lot (the live feed, reversed) —
+  // the side panels' CURRENT BID / LEADING figures.
+  const myLatestBid = user && auction ? [...auction.bids].reverse().find((b) => b.playerId === user.id)?.amount ?? null : null;
+  const oppLatestBid = auctionOpponent && auction ? [...auction.bids].reverse().find((b) => b.playerId === auctionOpponent.id)?.amount ?? null : null;
+  // Turns (Classic): only the active player may act. No team cap — a
+  // player may win any number of the 9 lots.
+  const isMyAuctionTurn = Boolean(user && auction && auction.status === "running" && auction.turnPlayerId === user.id);
+  // Insufficient cash: the minimum legal bid (+$1) is more than my balance,
+  // so no bid I could place would be legal — the warning shows and only
+  // PASS stays open (the server would reject such a bid anyway).
+  const insufficientCash = Boolean(auction && auction.status === "running" && isMyAuctionTurn && auctionMin > myAuctionBalance);
+  const canBid = Boolean(isMyAuctionTurn && auctionSecondsLeft > 0 && !bidBusy && !insufficientCash);
+  // PASS stays open exactly when a bid could still be placed — including
+  // when cash is short (passing is the only move left then). PASS settles
+  // the lot at once (highest bidder wins, or the opponent takes it for
+  // $0 with no bids) — it is a real game action, not a sit-out.
+  const canPass = Boolean(isMyAuctionTurn && auctionSecondsLeft > 0 && !bidBusy);
 
-  // PASS (auction redesign): sits the local player out for THIS lot only.
-  // Purely local UI state — it never touches the auction engine, the
-  // server, or the lot outcome: the lot still closes on its timer and the
-  // high bidder still wins. It clears automatically when the next lot
-  // starts (keyed on the lot, like the bid-input reset above).
-  const [passedLotIndex, setPassedLotIndex] = useState<number | null>(null);
-  // Reset on the lot change (adjusting state during render — the
-  // React-recommended pattern for derived state, same as the bid-input
-  // reset above).
-  const [prevPassedLotKey, setPrevPassedLotKey] = useState("");
-  if (prevPassedLotKey !== auctionBidKey) { setPrevPassedLotKey(auctionBidKey); setPassedLotIndex(null); }
-  const passedThisLot = passedLotIndex !== null && auction?.index === passedLotIndex;
+  // Lot status line — the video-verified texts, now turn-aware. "Your
+  // call" means it is YOUR turn; otherwise the named player is deciding.
+  // The insufficient-cash warning is the same red verbatim text from the
+  // video; the +$1 button is grey/disabled with it (canBid) while PASS
+  // stays open (canPass).
+  const oppName = auctionOpponent?.name || "Opponent";
+  const lotStatus: { text: string; warn: boolean } = bidBusy
+    ? { text: "Raising...", warn: false }
+    : insufficientCash
+      ? { text: AUCTION_INSUFFICIENT_CASH_WARNING, warn: true }
+      : !auction?.highBid
+        ? isMyAuctionTurn
+          ? { text: "NO BIDS — Opening bid, your call", warn: false }
+          : { text: `${oppName} is deciding...`, warn: false }
+        : auction.highBid.playerId === user?.id
+          ? { text: `${oppName} is deciding...`, warn: false }
+          : isMyAuctionTurn
+            ? { text: `Price is $${auctionMin} — your call`, warn: false }
+            : { text: `${oppName} leads $${auction.highBid.amount}`, warn: false };
+
+  // §20 Power Scaling result for a finished auction (auction-only path —
+  // never the simulator). Computed from the real drafted teams + the
+  // prices actually paid, so the panel shows honest scores. NOTE: this
+  // hook sits above the early returns below — hooks must run in the same
+  // order on every render.
+  const auctionFinalResult = useMemo(() => {
+    if (room?.mode !== "auction" || !auction || auction.status !== "done") return null;
+    const teams = auctionTeams(auction);
+    const toF = (ids: string[]) => ids.map((id) => allCharacters().find((c) => c.id === id)).filter((c): c is NonNullable<typeof c> => Boolean(c)).map((c) => ({ id: c.id, stats: c.stats, universe: c.universe }));
+    const prices: Record<string, number> = {};
+    for (const h of auction.history) if (h.winnerId && h.amount !== null && h.amount !== undefined) prices[h.characterId] = h.amount;
+    return computeAuctionResult(toF(teams.teamA.characterIds), toF(teams.teamB.characterIds), prices);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- auction object identity changes on every poll; the result only depends on the finished state
+  }, [room?.mode, auction?.status, auction?.history.length]);
 
   const roomUniverse = room?.universe;
   const pool = useMemo(() => allCharacters().filter((c) => (roomUniverse === undefined || roomUniverse === "all" || c.universe === roomUniverse) && (universe === "all" || c.universe === universe) && matchesCharacterSearch(c, search)), [roomUniverse, universe, search]);
@@ -633,45 +749,6 @@ export default function RoomPage() {
    * app's universes carry only id/name/color/tagline, so chips use the
    * real color + initials — never the reference's copyrighted emblems. */
   const universeChips = room.universe === "all" ? UNIVERSES.slice(0, 6) : UNIVERSES.filter((u) => u.id === room.universe);
-  const myAuctionBalance = user && auction ? balanceOf(auction, user.id) : 0;
-  const auctionMin = auction ? minBid(auction) : 0;
-  const auctionOpponent = room?.players.find((p) => p.id !== user?.id);
-  // My / the opponent's latest bid on THIS lot (the live feed, reversed) —
-  // the side panels' CURRENT BID / LEADING figures.
-  const myLatestBid = user && auction ? [...auction.bids].reverse().find((b) => b.playerId === user.id)?.amount ?? null : null;
-  const oppLatestBid = auctionOpponent && auction ? [...auction.bids].reverse().find((b) => b.playerId === auctionOpponent.id)?.amount ?? null : null;
-  // Insufficient cash: the minimum legal bid is more than my balance, so
-  // no bid I could place would be legal — the warning shows and only PASS
-  // stays open (the server would reject such a bid anyway).
-  const insufficientCash = Boolean(auction && auction.status === "running" && auctionMin > myAuctionBalance);
-  const canBid = Boolean(user && auction && auction.status === "running" && auctionSecondsLeft > 0 && myAuctionWins.length < AUCTION_TEAM_SIZE && auction.highBid?.playerId !== user.id && !bidBusy && !passedThisLot && !insufficientCash);
-  // PASS stays open exactly when a bid could still be placed — including
-  // when cash is short (passing is the only move left then). It never
-  // settles the lot; it only disables my own controls for this lot.
-  const canPass = Boolean(user && auction && auction.status === "running" && auctionSecondsLeft > 0 && myAuctionWins.length < AUCTION_TEAM_SIZE && auction.highBid?.playerId !== user?.id && !passedThisLot);
-
-  // Lot status line — the video-verified texts, mapped to SPYDEX's
-  // free-for-all bidding (there is NO turn order here, so "your call"
-  // means "you CAN bid right now"; the opponent is "deciding" only when
-  // you cannot act: you already lead, you passed this lot, or your raise
-  // is in flight — "Raising..." while the bid RPC runs). The
-  // insufficient-cash warning is the same red verbatim text from the
-  // video; the +$1 button is grey/disabled with it (canBid) while PASS
-  // stays open (canPass).
-  const oppName = auctionOpponent?.name || "Opponent";
-  const lotStatus: { text: string; warn: boolean } = bidBusy
-    ? { text: "Raising...", warn: false }
-    : passedThisLot
-      ? { text: `${oppName} is deciding...`, warn: false }
-      : insufficientCash && auction?.highBid?.playerId !== user?.id && myAuctionWins.length < AUCTION_TEAM_SIZE
-        ? { text: "Not enough cash to raise — you can only pass.", warn: true }
-        : !auction?.highBid
-          ? { text: canBid ? "NO BIDS — Opening bid, your call" : "NO BIDS", warn: false }
-          : auction.highBid.playerId === user?.id
-            ? { text: `${oppName} is deciding...`, warn: false }
-            : canBid
-              ? { text: `Price is $${auctionMin} — your call`, warn: false }
-              : { text: `${oppName} leads $${auction.highBid.amount}`, warn: false };
 
   const addBot = () => {
     if (room.players.length >= room.playerLimit) { setError("Room is full."); return; }
@@ -768,19 +845,23 @@ export default function RoomPage() {
   const start = async () => {
     if (room.players.length < 2) { setError("Need at least 2 players — add an AI opponent or invite a friend."); return; }
     if (room.mode === "auction") {
-      // The host shuffles the 10-character pool; in Supabase mode the RPC
-      // creates the auction row + sets the room drafting atomically.
-      const pool = seededShuffle(allCharacters().map((c) => c.id), `auction-${room.code}-${Date.now()}`).slice(0, AUCTION_POOL_SIZE);
+      // Supabase mode: the SERVER picks the 9-character sequence
+      // (migration 0029) — the client never supplies or sees the pool.
+      // Local mode: shuffle here (single-browser demo, no secrecy need).
       if (mode === "supabase") {
         setBusy(true);
-        const res = await rpcStartAuction(room.code, pool);
+        const res = await rpcStartAuction(room.code);
         setBusy(false);
         if (!res.ok) { setError(`Could not start the auction: ${res.error || "unknown error"}`); return; }
         setError("");
         void loadSbRoom(); void loadSbAuction();
         return;
       }
-      const a = startAuction(room.players.map((p) => p.id), pool, Date.now());
+      // Local mode: the pool is picked here from the MODE's config
+      // (legendary / single / balanced / random — selectAuctionPool) and
+      // the auction starts with the mode's budget / lots / timer.
+      const pool = selectAuctionPool(allCharacters().map((c) => ({ id: c.id, universe: c.universe, overall: ratingOf(c) })), auctionConfig, Math.random);
+      const a = startAuction(room.players.map((p) => p.id), pool, Date.now(), auctionConfig);
       upsertRoom({ ...room, auction: a, status: "drafting" }); refresh();
       return;
     }
@@ -818,25 +899,32 @@ export default function RoomPage() {
     upsertRoom({ ...room, draft: { ...room.draft, paused: !room.draft.paused } }); refresh();
   };
 
-  /** Plain-language auction bid errors (the server/local validator is the authority). */
-  const bidErrorText = (err: string | null | undefined): string => {
+  /** Plain-language auction bid/pass errors (the server/local validator is the authority). */
+  const auctionActionErrorText = (err: string | null | undefined): string => {
     const min = auction ? minBid(auction) : 0;
     switch (err) {
-      case "too-low": return `That bid is below the minimum — bid at least $${min}.`;
+      case "too-low": return `That bid is below the minimum — bid exactly $${min}.`;
+      case "too-high": return `Bids rise by exactly $1 — bid exactly $${min}, no more.`;
+      case "not-your-turn": return "It's not your turn — wait for your opponent to act.";
       case "insufficient-balance": return "That bid is more than your remaining balance.";
       case "already-highest": return "You are already the highest bidder on this lot.";
-      case "team-full": return "Your team is full (5 characters) — you can't bid any more.";
       case "lot-closed": return "This lot already closed — the next one is starting.";
+      case "stale-lot": return "That lot already moved on — your action was for the previous lot.";
+      case "stale-state": return "The auction moved on — refreshing to the latest state.";
+      case "rate-limited": return "Too many bids too fast — wait a moment and try again.";
       case "auction-done": return "The auction is over.";
       case "not-a-member": return "You are not a member of this room.";
-      default: return `Bid rejected: ${err || "unknown error"}`;
+      default: return `Action rejected: ${err || "unknown error"}`;
     }
   };
 
-  /** Place a bid on the current lot (both modes go through the same
-   * validation — the RPC server-side, placeBid locally). The bid does NOT
-   * deduct anything yet: money only leaves the winner's balance when the
-   * lot closes.
+  /** Place a bid on the current lot — always exactly +$1 (the only legal
+   * bid). Both modes go through the same validation — the RPC server-side,
+   * placeBid locally. The bid does NOT deduct anything yet: money only
+   * leaves the winner's balance when the lot closes (settlement-only).
+   * A fresh idempotency key per click makes a retried request a replay,
+   * not a second bid; the lot index + version guard it against a lot
+   * that already moved on.
    *
    * Defect 7: the bid shows at once (optimistic — high bid + live feed +
    * "You are winning") instead of waiting for the RPC round trip + the
@@ -855,27 +943,151 @@ export default function RoomPage() {
       setError("");
       const at = Date.now();
       setOptimisticBid({ lotIndex: auction.index, playerId: user.id, amount, at });
-      const res = await rpcPlaceAuctionBid(room.code, amount);
+      const res = await rpcPlaceAuctionBid(room.code, amount, crypto.randomUUID(), auction.index, auction.version);
       setBidBusy(false);
       if (!res.ok) {
         setOptimisticBid(null);
-        setError(bidErrorText(res.error));
+        setError(auctionActionErrorText(res.error));
         void loadSbAuction(); // roll back to server truth
         return;
       }
       setError("");
-      setBidAmount(String(amount + 1));
       playCue("bid");
       void loadSbAuction(); // reconcile: server state replaces the optimistic bid
       return;
     }
     const r = getRoom(code); if (!r?.auction) return;
     const next = placeBid(r.auction, user.id, amount, Date.now());
-    if ("error" in next) { setError(bidErrorText(next.error)); return; }
+    if ("error" in next) { setError(auctionActionErrorText(next.error)); return; }
     setError("");
-    setBidAmount(String(amount + 1));
     playCue("bid");
     upsertRoom({ ...r, auction: next }); refresh();
+  };
+
+  /** PASS — settles the current lot at once: the highest bidder wins, or
+   * the opponent takes the character for $0 when nobody has bid. Only the
+   * active player may pass (the server enforces the turn). Same
+   * idempotency / lot-index / version guards as a bid. */
+  const passAuctionLot = async () => {
+    if (!user || !auction || !room) return;
+    setCelebration(null);
+    if (mode === "supabase") {
+      setBidBusy(true);
+      setError("");
+      const res = await rpcPassAuctionLot(room.code, crypto.randomUUID(), auction.index, auction.version);
+      setBidBusy(false);
+      if (!res.ok) {
+        setError(auctionActionErrorText(res.error));
+        void loadSbAuction();
+        return;
+      }
+      setError("");
+      playCue("click");
+      void loadSbAuction();
+      return;
+    }
+    const r = getRoom(code); if (!r?.auction) return;
+    const next = passLot(r.auction, user.id, Date.now());
+    if ("error" in next) { setError(auctionActionErrorText(next.error)); return; }
+    setError("");
+    playCue("click");
+    upsertRoom({ ...r, auction: next.state }); refresh();
+  };
+
+  /** Plain-language ability / interaction errors (the engine/RPC is the authority). */
+  const abilityErrorText = (err: string | null | undefined): string => {
+    switch (err) {
+      case "abilities-disabled": return "Abilities are disabled in this mode — they unlock in Chaos Auction.";
+      case "interactions-disabled": return "Interactions are disabled in this mode — they unlock in Chaos Auction.";
+      case "already-used": return "That ability was already used this match.";
+      case "invalid-target": return "Pick a character from your opponent's drafted team.";
+      case "duplicate-ownership": return "You already own that character.";
+      case "usage-limit": return "That item is used up for this match (3 uses).";
+      case "cooldown": return "That item is on cooldown — wait a moment.";
+      case "auction-done": return "The auction is over — abilities can't be used now.";
+      case "not-a-member": return "You are not a member of this room.";
+      default: return `Ability rejected: ${err || "unknown error"}`;
+    }
+  };
+
+  /** Use a special ability or cosmetic interaction (§12–§17). Steal with
+   * no target opens the target picker instead of acting (the player picks
+   * one eligible character from the opponent's team and confirms). Local
+   * mode applies the pure engine functions; Supabase mode calls the
+   * server-validated RPCs (use_auction_ability / log_auction_interaction)
+   * and reconciles from server truth. The bot never uses abilities. */
+  const applyAuctionAbility = async (id: AuctionAbilityDef["id"], targetCharacterId?: string | null) => {
+    if (!user || !auction || !room) return;
+    if (id === "steal" && !targetCharacterId) { setStealPicking(true); return; }
+    if (mode === "supabase") {
+      setBidBusy(true);
+      setError("");
+      if (id === "steal" || id === "plus5") {
+        const res = await rpcUseAuctionAbility(room.code, id, id === "steal" ? targetCharacterId ?? null : null, crypto.randomUUID(), auction.version);
+        setBidBusy(false);
+        if (!res.ok) { setError(abilityErrorText(res.error)); void loadSbAuction(); return; }
+        setError("");
+        playCue("click");
+        void loadSbAuction();
+      } else {
+        const res = await rpcLogAuctionInteraction(room.code, id as InteractionId, crypto.randomUUID());
+        setBidBusy(false);
+        if (!res.ok) { setError(abilityErrorText(res.error)); void loadSbAuction(); return; }
+        setError("");
+        playCue("click");
+        void loadSbAuction();
+      }
+      setStealPicking(false);
+      setStealConfirm(null);
+      return;
+    }
+    const r = getRoom(code); if (!r?.auction) return;
+    if (id === "steal") {
+      const next = applySteal(r.auction, user.id, targetCharacterId!, Date.now());
+      if ("error" in next) { setError(abilityErrorText(next.error)); return; }
+      setError("");
+      playCue("click");
+      upsertRoom({ ...r, auction: next.state });
+    } else if (id === "plus5") {
+      const next = applyPlus5(r.auction, user.id, Date.now());
+      if ("error" in next) { setError(abilityErrorText(next.error)); return; }
+      setError("");
+      playCue("click");
+      upsertRoom({ ...r, auction: next.state });
+    } else {
+      const next = applyInteraction(r.auction, user.id, id as InteractionId, Date.now());
+      if ("error" in next) { setError(abilityErrorText(next.error)); return; }
+      setError("");
+      playCue("click");
+      upsertRoom({ ...r, auction: next.state });
+    }
+    setStealPicking(false);
+    setStealConfirm(null);
+    refresh();
+  };
+
+  /** Rematch — a fresh match session (new match ID, reset budgets/teams/
+   * lots/timers, fresh character sequence, previous history preserved in
+   * the old room + battle record). Supabase: the server creates a fresh
+   * room and the page navigates to it; the other player finds it via the
+   * rematch code on the old room. Local: the same room restarts with a
+   * fresh auction state (single-browser demo). */
+  const rematchAuctionMatch = async () => {
+    if (!room || !auction) return;
+    if (mode === "supabase") {
+      setBusy(true);
+      const res = await rpcRematchAuction(room.code);
+      setBusy(false);
+      if (!res.ok || !res.data?.new_code) { setError(`Could not start a rematch: ${res.error || "unknown error"}`); return; }
+      setError("");
+      router.push(`/room/${res.data.new_code}`);
+      return;
+    }
+    const pool = selectAuctionPool(allCharacters().map((c) => ({ id: c.id, universe: c.universe, overall: ratingOf(c) })), auctionConfig, Math.random);
+    const a = startAuction(room.players.map((p) => p.id), pool, Date.now(), auctionConfig);
+    upsertRoom({ ...room, auction: a, status: "drafting", rematchCode: null });
+    setError("");
+    refresh();
   };
 
   const runBattle = async () => {
@@ -888,9 +1100,6 @@ export default function RoomPage() {
     const teamAPlayers = players.slice(0, half), teamBPlayers = players.slice(half);
     const toFighters = (ps: typeof players): SimFighter[] => ps.flatMap((p) => (picksMap[p.id] || []).map((id) => { const c = getCharacter(id) || allCharacters().find((x) => x.id === id)!; return { id: c.id, name: c.name, universe: c.universe, stats: c.stats, abilities: c.abilities }; }));
     const teamA = toFighters(teamAPlayers), teamB = toFighters(teamBPlayers);
-    if (!teamA.length || !teamB.length) { setError("Both teams need at least one character."); return; }
-    const result = simulateBattle(teamA, teamB);
-    const mvpId = [...teamA, ...teamB].find((f) => f.name === result.mvp.name)?.id || null;
     // Level-up detection: the current user's XP before the battle, so the
     // modal can fire when this battle pushes them over a level boundary.
     // Guests have no level — skip the check for them.
@@ -911,6 +1120,59 @@ export default function RoomPage() {
       const existing = getBattles().find((b) => b.roomCode === room.code);
       if (existing) { await goToBattle(existing.id); return; }
     }
+    // ---------- Auction: §20 Power Scaling result (auction-only path) ----------
+    // Never the simulator: the winner is the §20 weighted score, computed
+    // here and RECOMPUTED server-side by complete_auction_result (the
+    // server rejects a mismatch). Equal scores are a real DRAW. An empty
+    // team scores 0 (one player can win all 9 lots).
+    if (room.mode === "auction") {
+      // Practice Auction: NO battle record, NO XP, NO navigation — the
+      // result is shown in-room (practiceResult panel). A bot match must
+      // never count as a ranked multiplayer match.
+      if (isPracticeAuction) {
+        const pricesPaid: Record<string, number> = {};
+        for (const h of auction!.history) if (h.winnerId && h.amount !== null && h.amount !== undefined) pricesPaid[h.characterId] = h.amount;
+        const auc = computeAuctionResult(teamA, teamB, pricesPaid);
+        setPracticeResult({ winner: auc.winner, scoreA: auc.scoreA, scoreB: auc.scoreB });
+        return;
+      }
+      const pricesPaid: Record<string, number> = {};
+      for (const h of auction!.history) if (h.winnerId && h.amount !== null && h.amount !== undefined) pricesPaid[h.characterId] = h.amount;
+      const auc = computeAuctionResult(teamA, teamB, pricesPaid);
+      const mvpChar = [...teamA, ...teamB].find((f) => f.id === auc.mvpId);
+      const winnerLabel = auc.winner === "DRAW" ? "DRAW" : `Team ${auc.winner}`;
+      const explanation = `Power Scaling result — Team A ${auc.scoreA} vs Team B ${auc.scoreB}. ${auc.winner === "DRAW" ? "Equal scores — the match is a draw." : `${winnerLabel} wins on Power Scaling.`}${mvpChar ? ` MVP: ${mvpChar.name}.` : ""}`;
+      const seed = `sdx-auction-${teamA.map((f) => f.id).join("-")}-vs-${teamB.map((f) => f.id).join("-")}`;
+      // One summary round — NOT a simulated round: the §20 score record,
+      // so the battle has a rounds row (record_battle_rounds requires a
+      // non-empty list) and the battle page has something real to show.
+      const summaryRounds = [{ round: 1, text: explanation, aScore: auc.scoreA, bScore: auc.scoreB }];
+      if (mode === "supabase") {
+        setBusy(true);
+        const created = await rpcCreateBattle(room.code, room.mode, seed, teamAPlayers.map((p) => p.id), teamBPlayers.map((p) => p.id), teamA.map((f) => f.id), teamB.map((f) => f.id));
+        if (!created.ok || !created.data?.battle_id) { setBusy(false); setError(`Could not create the battle in Supabase: ${created.error || "unknown error"}`); return; }
+        const createdData = created.data as { battle_id?: string; already_exists?: boolean };
+        const battleId = createdData.battle_id!;
+        const reusedExistingBattle = createdData.already_exists === true;
+        const recorded = await rpcRecordBattleRounds(battleId, summaryRounds.map((r) => ({ round: r.round, text: r.text, aScore: r.aScore, bScore: r.bScore })));
+        if (!recorded.ok && recorded.error !== "rounds-already-recorded") { setBusy(false); setError(`Battle created but rounds could not be stored: ${recorded.error}${reusedExistingBattle ? " (reusing the existing battle for this room)" : ""}`); return; }
+        const done = await rpcCompleteAuctionResult(battleId, auc.winner === "DRAW" ? "D" : auc.winner, auc.scoreA, auc.scoreB, auc.mvpId, explanation);
+        setBusy(false);
+        if (!done.ok && done.error !== "already-complete") { setError(`Battle result could not be recorded: ${done.error}`); return; }
+        await updateRoomInDb(room.code, { status: "finished" });
+        await goToBattle(battleId);
+        return;
+      }
+      const battle = { id: `battle-${Date.now().toString(36)}`, roomCode: room.code, mode: room.mode, createdAt: new Date().toISOString(), teamA: { name: teamAPlayers.map((p) => p.name).join(" & "), playerIds: teamAPlayers.map((p) => p.id), characterIds: teamA.map((f) => f.id) }, teamB: { name: teamBPlayers.map((p) => p.name).join(" & "), playerIds: teamBPlayers.map((p) => p.id), characterIds: teamB.map((f) => f.id) }, winner: auc.winner === "DRAW" ? "D" as const : auc.winner, aPoints: Math.round(auc.scoreA * 10), bPoints: Math.round(auc.scoreB * 10), mvp: mvpChar?.name || "", seed, rounds: summaryRounds.map((r) => ({ round: r.round, text: r.text })), explanation, auctionScores: { a: auc.scoreA, b: auc.scoreB } };
+      saveBattles([battle, ...getBattles()]);
+      upsertRoom({ ...room, status: "finished" });
+      await goToBattle(battle.id);
+      return;
+    }
+    // ---------- Draft / 1v1 / team / budget: the seeded simulator ----------
+    if (!teamA.length || !teamB.length) { setError("Both teams need at least one character."); return; }
+    const result = simulateBattle(teamA, teamB);
+    const mvpId = [...teamA, ...teamB].find((f) => f.name === result.mvp.name)?.id || null;
     if (mode === "supabase") {
       setBusy(true);
       const created = await rpcCreateBattle(room.code, room.mode, result.seed, teamAPlayers.map((p) => p.id), teamBPlayers.map((p) => p.id), teamA.map((f) => f.id), teamB.map((f) => f.id));
@@ -936,6 +1198,136 @@ export default function RoomPage() {
     saveBattles([battle, ...getBattles()]);
     upsertRoom({ ...room, status: "finished" });
     await goToBattle(battle.id);
+  };
+
+  /** Record an auction result decided by Host Judging or Player Voting
+   * (§21). The §20 scores are still computed (and, in Supabase mode,
+   * recomputed server-side) — the method only decides the WINNER. Local
+   * mode records a battle like the Power Scaling path (XP flows from the
+   * record, exactly once per room); Supabase mode goes through
+   * complete_auction_result_alternate, which validates the winner against
+   * the method's rule (host must be host; votes must match). */
+  const runBattleAlternate = async (method: "host-judging" | "player-voting", winner: "A" | "B" | "DRAW") => {
+    if (!room || !auction || auction.status !== "done" || !user) return;
+    if (method === "host-judging") {
+      const err = validateHostJudgement(user.id, room.hostId, true, winner);
+      if (err) { setError(err === "not-host" ? "Only the host can judge this match." : "Invalid judgement."); return; }
+    }
+    const players = room.players;
+    const half = Math.ceil(players.length / 2);
+    const teamAPlayers = players.slice(0, half), teamBPlayers = players.slice(half);
+    const picksMap = auction.wins;
+    const toFighters = (ps: typeof players): SimFighter[] => ps.flatMap((p) => (picksMap[p.id] || []).map((id) => { const c = getCharacter(id) || allCharacters().find((x) => x.id === id)!; return { id: c.id, name: c.name, universe: c.universe, stats: c.stats, abilities: c.abilities }; }));
+    const teamA = toFighters(teamAPlayers), teamB = toFighters(teamBPlayers);
+    const pricesPaid: Record<string, number> = {};
+    for (const h of auction.history) if (h.winnerId && h.amount !== null && h.amount !== undefined) pricesPaid[h.characterId] = h.amount;
+    const auc = computeAuctionResult(teamA, teamB, pricesPaid);
+    const mvpChar = [...teamA, ...teamB].find((f) => f.id === auc.mvpId);
+    const explanation = method === "host-judging"
+      ? hostJudgementExplanation(winner, auc.scoreA, auc.scoreB)
+      : (resolvePlayerVoting({ votes: playerVotes }, auc.winner, auc.scoreA, auc.scoreB)?.explanation
+        || `Player Voting — Team ${winner} wins (Power Scaling was Team A ${auc.scoreA} vs Team B ${auc.scoreB}).`);
+    const seed = `sdx-auction-${method}-${teamA.map((f) => f.id).join("-")}-vs-${teamB.map((f) => f.id).join("-")}`;
+    const summaryRounds = [{ round: 1, text: explanation, aScore: auc.scoreA, bScore: auc.scoreB }];
+    const beforeXp = !user.isGuest
+      ? mode === "supabase" ? (await fetchPlayerXp(user.id)) ?? 0 : statsForUser(user.id).xp
+      : null;
+    const goToBattleAlt = async (battleId: string) => {
+      if (beforeXp === null || !user) { router.push(`/battle/${battleId}`); return; }
+      const afterXp = mode === "supabase" ? (await fetchPlayerXp(user.id)) ?? beforeXp : statsForUser(user.id).xp;
+      const lvl = detectLevelUp(beforeXp, afterXp);
+      if (lvl) setLevelUp({ level: lvl, xp: afterXp, battleId });
+      else router.push(`/battle/${battleId}`);
+    };
+    if (mode === "local") {
+      const existing = getBattles().find((b) => b.roomCode === room.code);
+      if (existing) { await goToBattleAlt(existing.id); return; }
+    }
+    if (mode === "supabase") {
+      setBusy(true);
+      const created = await rpcCreateBattle(room.code, room.mode, seed, teamAPlayers.map((p) => p.id), teamBPlayers.map((p) => p.id), teamA.map((f) => f.id), teamB.map((f) => f.id));
+      if (!created.ok || !created.data?.battle_id) { setBusy(false); setError(`Could not create the battle in Supabase: ${created.error || "unknown error"}`); return; }
+      const battleId = (created.data as { battle_id?: string }).battle_id!;
+      const recorded = await rpcRecordBattleRounds(battleId, summaryRounds.map((r) => ({ round: r.round, text: r.text, aScore: r.aScore, bScore: r.bScore })));
+      if (!recorded.ok && recorded.error !== "rounds-already-recorded") { setBusy(false); setError(`Battle created but rounds could not be stored: ${recorded.error}`); return; }
+      const done = await rpcCompleteAuctionResultAlternate(battleId, method, winner === "DRAW" ? "D" : winner, explanation);
+      setBusy(false);
+      if (!done.ok && done.error !== "already-complete") { setError(`Battle result could not be recorded: ${done.error}`); return; }
+      await updateRoomInDb(room.code, { status: "finished" });
+      await goToBattleAlt(battleId);
+      return;
+    }
+    const battle = { id: `battle-${Date.now().toString(36)}`, roomCode: room.code, mode: room.mode, createdAt: new Date().toISOString(), teamA: { name: teamAPlayers.map((p) => p.name).join(" & "), playerIds: teamAPlayers.map((p) => p.id), characterIds: teamA.map((f) => f.id) }, teamB: { name: teamBPlayers.map((p) => p.name).join(" & "), playerIds: teamBPlayers.map((p) => p.id), characterIds: teamB.map((f) => f.id) }, winner: winner === "DRAW" ? "D" as const : winner, aPoints: Math.round(auc.scoreA * 10), bPoints: Math.round(auc.scoreB * 10), mvp: mvpChar?.name || "", seed, rounds: summaryRounds.map((r) => ({ round: r.round, text: r.text })), explanation, auctionScores: { a: auc.scoreA, b: auc.scoreB } };
+    saveBattles([battle, ...getBattles()]);
+    upsertRoom({ ...room, status: "finished" });
+    await goToBattleAlt(battle.id);
+  };
+
+  /** Cast a Player Voting vote (§21). Local mode keeps votes in state;
+   * Supabase mode records the vote server-side (one vote per player) and
+   * reads the votes back so both players' votes are visible. */
+  const castVote = async (choice: "A" | "B") => {
+    if (!user || !room || !auction || auction.status !== "done") return;
+    if (mode === "supabase") {
+      setBusy(true);
+      // The battle must exist before votes can be recorded: create it
+      // (idempotent — a second caller reuses the first battle).
+      const players = room.players;
+      const half = Math.ceil(players.length / 2);
+      const teamAPlayers = players.slice(0, half), teamBPlayers = players.slice(half);
+      const toF = (ps: typeof players): SimFighter[] => ps.flatMap((p) => (auction.wins[p.id] || []).map((id) => { const c = getCharacter(id) || allCharacters().find((x) => x.id === id)!; return { id: c.id, name: c.name, universe: c.universe, stats: c.stats, abilities: c.abilities }; }));
+      const teamA = toF(teamAPlayers), teamB = toF(teamBPlayers);
+      const seed = `sdx-auction-vote-${teamA.map((f) => f.id).join("-")}-vs-${teamB.map((f) => f.id).join("-")}`;
+      const created = await rpcCreateBattle(room.code, room.mode, seed, teamAPlayers.map((p) => p.id), teamBPlayers.map((p) => p.id), teamA.map((f) => f.id), teamB.map((f) => f.id));
+      if (!created.ok || !created.data?.battle_id) { setBusy(false); setError(`Could not start voting: ${created.error || "unknown error"}`); return; }
+      const battleId = (created.data as { battle_id?: string }).battle_id!;
+      const voted = await rpcSubmitAuctionVote(battleId, choice);
+      if (!voted.ok) { setBusy(false); setError(voted.error === "already-voted" ? "You already voted — one vote per player." : `Vote rejected: ${voted.error}`); return; }
+      const votes = await rpcGetAuctionVotes(battleId);
+      setBusy(false);
+      if (votes.ok && votes.data?.votes) {
+        setPlayerVotes(Object.fromEntries(votes.data.votes.filter((v) => v.voter_id && v.choice).map((v) => [v.voter_id!, v.choice as "A" | "B"])));
+      } else {
+        setPlayerVotes({ ...playerVotes, [user.id]: choice });
+      }
+      setError("");
+      return;
+    }
+    const next = castPlayerVote({ votes: playerVotes }, user.id, choice, room.players.map((p) => p.id));
+    if ("error" in next) { setError(next.error === "already-voted" ? "You already voted — one vote per player." : "Vote rejected."); return; }
+    setPlayerVotes(next.votes.votes);
+    setError("");
+  };
+
+  /** Resolve Player Voting from the votes cast so far and record the
+   * result. A split 1–1 falls back to the §20 Power Scaling score; a
+   * single vote decides; no votes yet cannot be recorded. */
+  const recordVotedResult = async () => {
+    if (!room || !auction || auction.status !== "done" || !auctionFinalResult) return;
+    let votes = playerVotes;
+    if (mode === "supabase") {
+      // Re-read the server votes first — the opponent may have voted
+      // from their own browser since this page last polled.
+      setBusy(true);
+      const players = room.players;
+      const half = Math.ceil(players.length / 2);
+      const teamAPlayers = players.slice(0, half), teamBPlayers = players.slice(half);
+      const toF = (ps: typeof players): SimFighter[] => ps.flatMap((p) => (auction.wins[p.id] || []).map((id) => { const c = getCharacter(id) || allCharacters().find((x) => x.id === id)!; return { id: c.id, name: c.name, universe: c.universe, stats: c.stats, abilities: c.abilities }; }));
+      const seed = `sdx-auction-vote-${toF(teamAPlayers).map((f) => f.id).join("-")}-vs-${toF(teamBPlayers).map((f) => f.id).join("-")}`;
+      const created = await rpcCreateBattle(room.code, room.mode, seed, teamAPlayers.map((p) => p.id), teamBPlayers.map((p) => p.id), toF(teamAPlayers).map((f) => f.id), toF(teamBPlayers).map((f) => f.id));
+      setBusy(false);
+      if (!created.ok || !created.data?.battle_id) { setError(`Could not read the votes: ${created.error || "unknown error"}`); return; }
+      const battleId = (created.data as { battle_id?: string }).battle_id!;
+      const res = await rpcGetAuctionVotes(battleId);
+      if (res.ok && res.data?.votes) {
+        votes = Object.fromEntries(res.data.votes.filter((v) => v.voter_id && v.choice).map((v) => [v.voter_id!, v.choice as "A" | "B"]));
+        setPlayerVotes(votes);
+      }
+    }
+    const outcome = resolvePlayerVoting({ votes }, auctionFinalResult.winner, auctionFinalResult.scoreA, auctionFinalResult.scoreB);
+    if (!outcome) { setError("No votes yet — vote for a team first."); return; }
+    setError("");
+    await runBattleAlternate("player-voting", outcome.winner);
   };
 
   const teamStats = (playerIds: string[], picksMap: Record<string, string[]> | undefined = draft?.picks) => {
@@ -1358,16 +1750,21 @@ export default function RoomPage() {
       {/* Character Auction — live lot (redesign, 2026-12-10): the supplied
           sakura reference layout — season pill, ANIME AUCTION title, lot
           pill + timer, 3-column grid (YOU / lot portrait / OPPONENT) — wired
-          to the REAL auction state. Mechanics untouched: $20, $1 start,
-          +$1 min raise, 20s lots, anti-snipe, unsold on no bids. Demo-only
-          elements are NOT here: no Steal / +5 Draft Cash / Flashbang /
-          Tomato / Fat Seal / Filter, no chat bar, no coins. PASS is a
-          local-only sit-out for this lot (never settles the lot).
-          Preserved strings the E2E suites check: "Lot n/10", "YOUR AUCTION
-          BALANCE", "$20"/"$19", "Minimum bid", bid input defaulting to
-          "1", "LIVE BIDS" feed with name + amount, team "1/5", history
-          chips with character + winner + amount, "Starting bid",
-          "You are winning this lot at $X.", "Min $X" chips. */}
+          to the REAL auction state. Classic mechanics (Sumit-approved
+          2026-12-10): $20, $0 start, exactly +$1 per bid, alternating
+          turns with a 20 s reset per bid, PASS settles the lot at once,
+          $0 rule (every lot awards a character — no unsold lots), no team
+          cap. The purchase message shows for ~2.8 s after each settlement
+          (§11), then clears; the next lot is already revealed. The
+          starting-bid chip is REMOVED (the bid pill already says UP FOR
+          AUCTION $0); the portrait is fitted whole (object-fit: contain)
+          on an aura backdrop, never cropped. Abilities / items (§12–§17)
+          are shown DISABLED in Classic via AuctionAbilities. Demo-only
+          elements still NOT here: no chat bar, no coins. Preserved
+          strings the E2E suites check: "Lot n/9", "YOUR AUCTION
+          BALANCE", "$20"/"$19", "Minimum bid", "LIVE BIDS" feed with name
+          + amount, history chips with character + winner + amount,
+          "You are winning this lot at $X." */}
       {room.mode === "auction" && auction && auction.status === "running" && lotChar && (
         <div className="sdx-auction mt-6">
           <div className="sdx-auc-head">
@@ -1378,8 +1775,15 @@ export default function RoomPage() {
                 <p className="sdx-auc-sub">— POWER SCALING —</p>
               </div>
               <div className="sdx-auc-lotpill">
-                <span>🌸 Lot {auction.index + 1}/{auction.pool.length} • POWER SCALING</span>
-                <span className={`sdx-auc-timer${auctionSecondsLeft <= 5 ? " sdx-auc-timer-urgent" : ""}`}>{String(Math.floor(auctionSecondsLeft / 60)).padStart(2, "0")}:{String(auctionSecondsLeft % 60).padStart(2, "0")}</span>
+                <span>🌸 Lot {auction.index + 1}/{auction.poolSize} • POWER SCALING</span>
+                {/* Hydration: the MM:SS text is derived from Date.now() at
+                    render, so the server's value and the client's value can
+                    differ by a second — suppressHydrationWarning on this
+                    span (and the progress bar below) is the targeted fix
+                    for the intermittent React #418 hydration pageerror;
+                    the 500 ms tick corrects the display right after mount,
+                    and no game behaviour changes. */}
+                <span suppressHydrationWarning className={`sdx-auc-timer${auctionSecondsLeft <= 5 ? " sdx-auc-timer-urgent" : ""}`}>{String(Math.floor(auctionSecondsLeft / 60)).padStart(2, "0")}:{String(auctionSecondsLeft % 60).padStart(2, "0")}</span>
                 <button
                   type="button"
                   onClick={() => { const next = !prefs.sound; setSound(next); if (next) playCue("click"); }}
@@ -1392,26 +1796,28 @@ export default function RoomPage() {
                 </button>
               </div>
             </div>
+            {/* Practice Auction: the bot opponent is CLEARLY labelled here
+                (and in the lobby player list + the opponent panel + the
+                result) — never a fake human opponent. Practice matches
+                award no XP and never count as ranked matches. */}
+            {isPracticeAuction && (
+              <p className="sdx-auc-practice" role="status">🤖 BOT OPPONENT — Practice match · No XP · Never ranked</p>
+            )}
             {/* Countdown progress: drains as the lot runs; red pulse under 5s. */}
-            <div aria-hidden className={`sdx-auc-progress${auctionSecondsLeft <= 5 ? " sdx-auc-progress-urgent" : ""}`}>
-              <i style={{ width: `${Math.max(0, Math.min(100, (auctionSecondsLeft / AUCTION_LOT_SECONDS) * 100))}%` }} />
+            <div aria-hidden suppressHydrationWarning className={`sdx-auc-progress${auctionSecondsLeft <= 5 ? " sdx-auc-progress-urgent" : ""}`}>
+              <i suppressHydrationWarning style={{ width: `${Math.max(0, Math.min(100, (auctionSecondsLeft / lotSecondsOf(auction)) * 100))}%` }} />
             </div>
             {/* Settlement notice — the video-verified purchase message for
-                the lot that just closed. Winner-only: an unsold lot shows
-                nothing here (the history chip below already says "unsold").
-                A $0 win renders as a win ("You bought it for $0!") — the
-                check is winnerId + amount !== null, never amount truthiness,
-                so $0 is never misread as unsold. */}
-            {(() => {
-              const last = auction.history[auction.history.length - 1];
-              if (!last || !last.winnerId || last.amount === null || last.amount === undefined) return null;
-              const winnerName = room.players.find((p) => p.id === last.winnerId)?.name || "Player";
-              return (
-                <p className="sdx-auc-settlement" role="status">
-                  {last.winnerId === user?.id ? `You bought it for $${last.amount}!` : `${winnerName} bought it for $${last.amount}`}
-                </p>
-              );
-            })()}
+                the lot that just closed ("You bought it for $X!" /
+                "{name} bought it for $X"). Transient: it shows for ~2.8 s
+                after the lot settles, then clears on its own (the next lot
+                is already revealed — see the `settlement` state above). A
+                $0 win renders as a win ("You bought it for $0!"). */}
+            {settlement && settlement.lotIndex === auction.index && (
+              <p className="sdx-auc-settlement" role="status">
+                {settlement.winnerId === user?.id ? `You bought it for $${settlement.amount}!` : `${settlement.winnerName} bought it for $${settlement.amount}`}
+              </p>
+            )}
           </div>
           {/* Lot reveal: the whole lot slides/fades in when a new lot starts
               (keyed on the lot index — a fresh mount per lot). Reduced motion
@@ -1432,7 +1838,7 @@ export default function RoomPage() {
                 <div className="sdx-auc-stat"><small>CURRENT BID</small><b>{myLatestBid !== null ? `$${myLatestBid}` : "—"}</b></div>
               </div>
               <p className="sdx-auc-minbid">Minimum bid <b>${auctionMin}</b></p>
-              <div className="sdx-auc-drafted">DRAFTED ({myAuctionWins.length}/{AUCTION_TEAM_SIZE})</div>
+              <div className="sdx-auc-drafted">DRAFTED ({myAuctionWins.length})</div>
               <AuctionDraftedList ids={myAuctionWins} amounts={auctionAmountFor} />
             </div>
             {/* CENTER — the lot: large portrait, bid status, bid controls, live feed. */}
@@ -1444,7 +1850,7 @@ export default function RoomPage() {
                     wrapper remounts per lot, so the animation replays).
                     Presentation only. */}
                 <div className="sdx-auc-starburst" aria-hidden><span>✦</span></div>
-                <div className="sdx-auc-char-img">
+                <div className="sdx-auc-char-img" style={{ background: `radial-gradient(circle at 50% 42%, ${auraColor}59, transparent 68%), linear-gradient(180deg, ${auraColor}40, var(--color-surface))` }}>
                   {lotChar.image ? (
                     <Image src={lotChar.image} alt={lotChar.name} fill sizes="(max-width: 650px) 100vw, 560px" priority />
                   ) : (
@@ -1456,7 +1862,6 @@ export default function RoomPage() {
                   <p>{universeName(lotChar.universe)}{lotChar.form ? ` · ${lotChar.form}` : ""}</p>
                   <div className="sdx-auc-chips">
                     <span className="sdx-auc-chip"><Star size={13} /> Rating <b>{overallRating(lotChar.stats)}</b></span>
-                    <span className="sdx-auc-chip"><Coins size={13} /> Starting bid <b>${AUCTION_STARTING_BID}</b></span>
                   </div>
                 </div>
               </div>
@@ -1469,20 +1874,7 @@ export default function RoomPage() {
                   (the insufficient-cash warning renders here, red). */}
               <div className={lotStatus.warn ? "sdx-auc-notice" : "sdx-auc-status"} role={lotStatus.warn ? "alert" : "status"}>{lotStatus.warn ? "⚠ " : ""}{lotStatus.text}</div>
               <div className="glass sdx-auc-bidbox">
-                <div className="sdx-auc-actions">
-                  <button type="button" onClick={() => void placeAuctionBid(auctionMin)} disabled={!canBid} className="sdx-auc-raise" title={`Bid the minimum — $${auctionMin}`}>+${1}</button>
-                  <button type="button" onClick={() => { playCue("click"); setPassedLotIndex(auction.index); }} disabled={!canPass} className="sdx-auc-pass" title="Sit out this lot only — the lot still closes on its timer and the high bidder still wins">PASS</button>
-                </div>
-                {passedThisLot && <p className="sdx-auc-passed">Passed this lot — your bid controls return on the next lot.</p>}
-                <div className="sdx-auc-bidrow">
-                  <input type="number" min={auctionMin} max={myAuctionBalance} value={bidAmount} onChange={(e) => setBidAmount(e.target.value)} placeholder={`Min $${auctionMin}`} aria-label="Bid amount" disabled={passedThisLot} className="font-num" />
-                  <motion.button whileTap={{ scale: 0.94 }} onClick={() => void placeAuctionBid(Number(bidAmount) || auctionMin)} disabled={!canBid} className="sdx-auc-bidbtn"><Gavel size={16} /> {bidBusy ? "BIDDING…" : "BID"}</motion.button>
-                </div>
-                <div className="sdx-auc-quick">
-                  <button type="button" onClick={() => { playCue("click"); setBidAmount(String(auctionMin)); }} disabled={passedThisLot}>Min ${auctionMin}</button>
-                  <button type="button" onClick={() => { playCue("click"); setBidAmount(String(auctionMin + 5)); }} disabled={passedThisLot}>+ $5 (${auctionMin + 5})</button>
-                  <button type="button" onClick={() => { playCue("click"); setBidAmount(String(auctionMin + 10)); }} disabled={passedThisLot}>+ $10 (${auctionMin + 10})</button>
-                </div>
+                <AuctionBidButtons canBid={canBid} canPass={canPass} auctionMin={auctionMin} onBid={() => void placeAuctionBid(auctionMin)} onPass={() => void passAuctionLot()} />
                 {error && <p role="alert" className="sdx-auc-msg sdx-auc-msg-err">{error}</p>}
                 {auction.highBid && auction.highBid.playerId === user?.id && <p className="sdx-auc-msg sdx-auc-msg-win">You are winning this lot at ${auction.highBid.amount}.</p>}
                 <AnimatePresence>
@@ -1499,10 +1891,9 @@ export default function RoomPage() {
                     </motion.p>
                   )}
                 </AnimatePresence>
-                {myAuctionWins.length >= AUCTION_TEAM_SIZE && <p className="sdx-auc-msg sdx-auc-msg-gold">Your team is full — you can&apos;t bid any more.</p>}
                 <div className="sdx-auc-feed">
                   <h4><Radio size={13} /> LIVE BIDS</h4>
-                  {auction.bids.length === 0 ? <p className="text-sm text-muted mt-2">No bids yet — the opening bid is ${AUCTION_STARTING_BID}.</p> : (
+                  {auction.bids.length === 0 ? <p className="text-sm text-muted mt-2">No bids yet — the opening bid is ${AUCTION_FIRST_BID}.</p> : (
                     <div className="sdx-auc-feed-list">
                       {[...auction.bids].reverse().slice(0, 6).map((b) => (
                         <div key={`${b.playerId}-${b.amount}-${b.at}`} className="sdx-auc-feed-row"><span>{room.players.find((p) => p.id === b.playerId)?.name || "Player"}{b.playerId === user?.id ? " (you)" : ""}</span><b>${b.amount}</b></div>
@@ -1510,6 +1901,52 @@ export default function RoomPage() {
                     </div>
                   )}
                 </div>
+              </div>
+              {/* Special abilities + cosmetic items (§12–§17): enabled in
+                  Chaos (and custom rooms with abilities on) with real
+                  effects via applyAuctionAbility; DISABLED in Classic and
+                  Ranked with the reason shown. The bot never uses them. */}
+              <AuctionAbilities mode={auctionConfig.mode} usesLeft={abilityUsesLeft} onUse={(id) => void applyAuctionAbility(id)} />
+              {stealPicking && auctionOpponent && (
+                <div className="sdx-auc-steal" data-testid="steal-picker" role="dialog" aria-label="Choose a character to steal">
+                  <p className="font-bold">Steal one character from {auctionOpponent.name}&apos;s team (1 per match):</p>
+                  {winsOf(auction, auctionOpponent.id).length === 0 ? (
+                    <p className="text-sm text-muted mt-1">{auctionOpponent.name} hasn&apos;t drafted anyone yet — nothing to steal.</p>
+                  ) : (
+                    <div className="flex flex-wrap gap-2 mt-2">
+                      {winsOf(auction, auctionOpponent.id).map((id) => {
+                        const c = allCharacters().find((x) => x.id === id);
+                        return (
+                          <button key={id} type="button" onClick={() => setStealConfirm(id)} className={`rounded-lg border px-3 py-2 text-sm font-bold ${stealConfirm === id ? "border-[#f2a0bc] bg-[#f2a0bc]/20" : "border-white/20 bg-white/5"}`}>
+                            {c?.name || id}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {stealConfirm && (
+                    <p className="text-sm mt-2" role="status">
+                      Steal {allCharacters().find((x) => x.id === stealConfirm)?.name}? The original purchase stays recorded.
+                      <button type="button" onClick={() => void applyAuctionAbility("steal", stealConfirm)} className="ml-2 rounded-lg bg-[#f2a0bc] text-[#2b1d22] px-3 py-1.5 font-black">Confirm steal</button>
+                      <button type="button" onClick={() => setStealConfirm(null)} className="ml-2 rounded-lg bg-white/10 px-3 py-1.5 font-bold">Cancel</button>
+                    </p>
+                  )}
+                  <button type="button" onClick={() => { setStealPicking(false); setStealConfirm(null); }} className="mt-2 text-sm font-bold text-muted">Close</button>
+                </div>
+              )}
+              {/* Cosmetic interaction effects (§14–§17): the active effects
+                  on this match, auto-removed after 4 s. The toggle disables
+                  their display (the effects are cosmetic only — they never
+                  touch the timer, budgets, teams or result). */}
+              <div className="sdx-auc-effects mt-2 flex flex-wrap items-center gap-2">
+                <button type="button" onClick={() => setEffectsOn(!effectsOn)} aria-pressed={effectsOn} className="rounded-lg bg-white/10 px-3 py-1.5 text-xs font-bold">
+                  Visual effects: {effectsOn ? "On" : "Off"}
+                </button>
+                {visibleInteractionEffects.map((e) => (
+                  <span key={e.id} data-interaction={e.kind} role="status" className="rounded-lg bg-white/10 px-3 py-1.5 text-xs font-bold">
+                    {{ flashbang: "✨ Flashbang!", tomato: "🍅 Tomato splat!", "fat-seal": "🦭 Fat Seal!", filter: "🎭 Funny filter!" }[e.kind]} {e.fromPlayerId === user?.id ? "(you)" : `from ${room.players.find((p) => p.id === e.fromPlayerId)?.name || "opponent"}`}
+                  </span>
+                ))}
               </div>
             </div>
             {/* RIGHT — OPPONENT: their balance, leading bid, drafted list. */}
@@ -1520,17 +1957,26 @@ export default function RoomPage() {
               {celebration?.kind === "sold" && celebration.lotIndex === auction?.index && (
                 <div className="sdx-auc-ha" aria-hidden>HA</div>
               )}
-              <h3 className="sdx-auc-panel-head"><Users size={20} /> OPPONENT{auctionOpponent ? <small>· {auctionOpponent.name}</small> : null}</h3>
+              <h3 className="sdx-auc-panel-head"><Users size={20} /> OPPONENT{auctionOpponent ? <small>· {auctionOpponent.name}</small> : null}{auctionOpponent?.isBot ? <small> · 🤖 BOT</small> : null}</h3>
               <p className="sdx-auc-balance-label">OPPONENT BALANCE</p>
               <div className="sdx-auc-stats">
                 <div className="sdx-auc-stat"><small>BUDGET</small><b>{auctionOpponent ? `$${balanceOf(auction, auctionOpponent.id)}` : "—"}</b></div>
                 <div className="sdx-auc-stat"><small>LEADING</small><b>{oppLatestBid !== null ? `$${oppLatestBid}` : "—"}</b></div>
               </div>
               <p className="sdx-auc-minbid">{auctionOpponent ? <>Spent <b>${auctionStartBalance - balanceOf(auction, auctionOpponent.id)}</b> of ${auctionStartBalance}</> : "No opponent in the room yet"}</p>
-              <div className="sdx-auc-drafted">DRAFTED ({auctionOpponent ? winsOf(auction, auctionOpponent.id).length : 0}/{AUCTION_TEAM_SIZE})</div>
+              <div className="sdx-auc-drafted">DRAFTED ({auctionOpponent ? winsOf(auction, auctionOpponent.id).length : 0})</div>
               <AuctionDraftedList ids={auctionOpponent ? winsOf(auction, auctionOpponent.id) : []} amounts={auctionAmountFor} />
             </div>
           </motion.div>
+          {/* Mobile sticky bidding bar (§34): a direct child of
+              .sdx-auction (after the grid), so it sticks to the viewport
+              bottom while the player scrolls the whole lot section — team
+              panels included. Mobile-only (display:none on desktop); the
+              in-flow copy in the bid box is hidden on mobile, so the two
+              never show at once. */}
+          <div className="sdx-auc-stickybar">
+            <AuctionBidButtons canBid={canBid} canPass={canPass} auctionMin={auctionMin} onBid={() => void placeAuctionBid(auctionMin)} onPass={() => void passAuctionLot()} />
+          </div>
           {auction.history.length > 0 && (
             <div className="glass rounded-2xl p-5 sdx-auc-history">
               <h3 className="font-black">Auction history</h3>
@@ -1544,7 +1990,17 @@ export default function RoomPage() {
       {room.mode === "auction" && auction && auction.status === "done" && (
         <div className="mt-6">
           <h2 className="text-2xl font-black">Auction Complete — Team Power Analysis</h2>
-          <p className="text-sm text-muted mt-1">{auction.history.filter((h) => h.winnerId).length} characters sold · {auction.unsold.length} unsold{auction.unsold.length ? ` (${auction.unsold.map((id) => allCharacters().find((c) => c.id === id)?.name || id).join(", ")})` : ""}</p>
+          <p className="text-sm text-muted mt-1">{auction.history.filter((h) => h.winnerId).length} of {auction.poolSize} characters awarded · 0 unsold — every lot goes to a player.</p>
+          {/* §20 Power Scaling result (auction-only path — never the
+              simulator). Real scores from the real drafted teams. */}
+          {auctionFinalResult && (
+            <p className="text-sm font-bold mt-2" role="status">
+              Power Scaling — Team A {auctionFinalResult.scoreA} vs Team B {auctionFinalResult.scoreB} · {auctionFinalResult.winner === "DRAW" ? "DRAW — equal scores" : `Team ${auctionFinalResult.winner} wins`}
+            </p>
+          )}
+          {room.rematchCode && (
+            <p className="text-sm font-bold mt-2">A rematch room was created: <Link href={`/room/${room.rematchCode}`} className="text-accent font-bold">Join room {room.rematchCode}</Link> — a fresh match with new characters.</p>
+          )}
           <div className="grid md:grid-cols-2 gap-4 mt-4">
             {[room.players.slice(0, Math.ceil(room.players.length / 2)), room.players.slice(Math.ceil(room.players.length / 2))].map((group, gi) => {
               const s = teamStats(group.map((p) => p.id), auction.wins);
@@ -1566,8 +2022,54 @@ export default function RoomPage() {
           </div>
           {error && <p className="text-sm text-[#fecaca] mt-4">{error}</p>}
           {!battleReady && <p className="text-sm text-[#fecaca] mt-4">Both teams need at least one character to battle.</p>}
-          <button onClick={runBattle} disabled={busy || !battleReady} className="mt-6 gradient-bg glow rounded-xl px-8 py-3.5 font-black flex items-center gap-2 disabled:opacity-50"><Swords size={18} /> {busy ? "RECORDING BATTLE…" : "RUN BATTLE SIMULATION"}</button>
-          <p className="text-xs text-muted mt-3">The simulator uses seeded rounds, speed edges, ability counters and synergy — the higher-rated team does not automatically win.{mode === "supabase" ? " The result is recorded in Supabase (create_battle → record_battle_rounds → complete_battle) and XP is awarded server-side, exactly once." : ""}</p>
+          {/* Practice result (§27): shown in-room, never a battle record —
+              practice matches award no XP and never count as ranked. */}
+          {isPracticeAuction && practiceResult && auctionFinalResult && (
+            <div className="mt-6 rounded-2xl border border-[#f2a0bc]/50 bg-white/5 p-5" data-testid="practice-result" role="status">
+              <h3 className="font-black text-lg">🤖 Practice Result — {practiceResult.winner === "DRAW" ? "DRAW" : practiceResult.winner === "A" ? "Team A wins" : "Team B wins"}</h3>
+              <p className="text-sm mt-1">{practiceResultText(practiceResult.winner, practiceResult.scoreA, practiceResult.scoreB, true)}</p>
+              <p className="text-sm text-muted mt-1">Power Scaling — Team A {practiceResult.scoreA} vs Team B {practiceResult.scoreB}. The bot opponent is labelled BOT everywhere; no battle was recorded and no XP was awarded.</p>
+            </div>
+          )}
+          {/* Alternative result methods (§21): Host Judging (host picks the
+              winner) and Player Voting (both players vote; a split 1–1
+              falls back to the §20 Power Scaling score). Power Scaling
+              rooms keep the RUN BATTLE button below. */}
+          {!isPracticeAuction && auctionConfig.resultMethod === "host-judging" && (
+            <div className="mt-6 rounded-2xl border border-white/10 bg-white/5 p-5" data-testid="host-judging">
+              <h3 className="font-black">Host Judging — the host picks the winner</h3>
+              {isHost ? (
+                <div className="flex flex-wrap gap-2 mt-3">
+                  <button type="button" onClick={() => void runBattleAlternate("host-judging", "A")} disabled={busy} className="rounded-xl bg-[#f2a0bc] text-[#2b1d22] px-5 py-2.5 font-black disabled:opacity-50">Team A wins</button>
+                  <button type="button" onClick={() => void runBattleAlternate("host-judging", "B")} disabled={busy} className="rounded-xl bg-[#f2a0bc] text-[#2b1d22] px-5 py-2.5 font-black disabled:opacity-50">Team B wins</button>
+                  <button type="button" onClick={() => void runBattleAlternate("host-judging", "DRAW")} disabled={busy} className="rounded-xl bg-white/10 px-5 py-2.5 font-black disabled:opacity-50">Draw</button>
+                </div>
+              ) : (
+                <p className="text-sm text-muted mt-2">Waiting for the host ({room.hostName}) to judge the match…</p>
+              )}
+            </div>
+          )}
+          {!isPracticeAuction && auctionConfig.resultMethod === "player-voting" && (
+            <div className="mt-6 rounded-2xl border border-white/10 bg-white/5 p-5" data-testid="player-voting">
+              <h3 className="font-black">Player Voting — vote for the stronger team</h3>
+              <p className="text-sm text-muted mt-1">One vote each. Both votes for the same team decide it; a split 1–1 falls back to the Power Scaling score; a single vote decides if the other player abstains.</p>
+              <div className="flex flex-wrap gap-2 mt-3">
+                <button type="button" onClick={() => void castVote("A")} disabled={busy || Boolean(user && playerVotes[user.id])} className="rounded-xl bg-[#f2a0bc] text-[#2b1d22] px-5 py-2.5 font-black disabled:opacity-50">Vote Team A</button>
+                <button type="button" onClick={() => void castVote("B")} disabled={busy || Boolean(user && playerVotes[user.id])} className="rounded-xl bg-[#f2a0bc] text-[#2b1d22] px-5 py-2.5 font-black disabled:opacity-50">Vote Team B</button>
+                <button type="button" onClick={() => void recordVotedResult()} disabled={busy || Object.keys(playerVotes).length === 0} className="rounded-xl bg-white/10 px-5 py-2.5 font-black disabled:opacity-50">Record result</button>
+              </div>
+              <p className="text-sm mt-2" role="status">
+                Votes cast: {Object.keys(playerVotes).length} of 2
+                {user && playerVotes[user.id] ? ` · You voted Team ${playerVotes[user.id]}` : ""}
+                {Object.keys(playerVotes).length === 2 ? ` · ${room.players.filter((p) => playerVotes[p.id] === "A").length} for A, ${room.players.filter((p) => playerVotes[p.id] === "B").length} for B` : ""}
+              </p>
+            </div>
+          )}
+          {(!isPracticeAuction || !practiceResult) && auctionConfig.resultMethod === "power-scaling" && (
+            <button onClick={runBattle} disabled={busy || !battleReady} className="mt-6 gradient-bg glow rounded-xl px-8 py-3.5 font-black flex items-center gap-2 disabled:opacity-50"><Swords size={18} /> {busy ? "RECORDING BATTLE…" : "RUN BATTLE SIMULATION"}</button>
+          )}
+          <button onClick={() => void rematchAuctionMatch()} disabled={busy} className="mt-6 ml-3 bg-white/10 rounded-xl px-8 py-3.5 font-black flex items-center gap-2 disabled:opacity-50"><Swords size={18} /> {busy ? "STARTING REMATCH…" : "REMATCH"}</button>
+          <p className="text-xs text-muted mt-3">{auctionConfig.resultMethod === "power-scaling" ? "The result uses the §20 Power Scaling score (Attack 25 / Abilities 25 / Durability 15 / Speed 15 / Intelligence 10 / Synergy 10) — not the battle simulator. Equal scores are a draw (+50 XP each)." : auctionConfig.resultMethod === "host-judging" ? "The result is decided by Host Judging — the host picks the winner. Power Scaling scores are still shown above for reference." : "The result is decided by Player Voting — both players vote; a split 1–1 falls back to the Power Scaling score. Power Scaling scores are still shown above for reference."}{mode === "supabase" ? " The result is recorded in Supabase and XP is awarded server-side, exactly once." : ""}</p>
         </div>
       )}
 

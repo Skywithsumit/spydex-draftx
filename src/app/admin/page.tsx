@@ -163,7 +163,7 @@ export default function AdminPage() {
               users.length === 0 ? <p className="text-sm text-muted mt-2">No local users yet.</p> : <div className="space-y-1 mt-2 text-sm">{users.map((u) => <div key={u.id} className="flex justify-between bg-white/5 rounded-lg px-3 py-2"><span>{u.username}</span><span className="text-muted">{u.email}</span></div>)}</div>
             )}
             <h2 className="font-black mt-5">Recent Battles</h2>
-            {shownBattles.length === 0 ? <p className="text-sm text-muted mt-2">No battles yet.</p> : <div className="space-y-1 mt-2 text-sm">{shownBattles.slice(0, 5).map((b) => <div key={b.id} className="bg-white/5 rounded-lg px-3 py-2">{b.teamA.name} vs {b.teamB.name} — Team {b.winner} won {b.aPoints}–{b.bPoints}</div>)}</div>}
+            {shownBattles.length === 0 ? <p className="text-sm text-muted mt-2">No battles yet.</p> : <div className="space-y-1 mt-2 text-sm">{shownBattles.slice(0, 5).map((b) => <div key={b.id} className="bg-white/5 rounded-lg px-3 py-2">{b.teamA.name} vs {b.teamB.name} — {b.winner === "D" ? <>drew {b.aPoints}–{b.bPoints}</> : <>Team {b.winner} won {b.aPoints}–{b.bPoints}</>}</div>)}</div>}
           </div>
         </div>
       </div>

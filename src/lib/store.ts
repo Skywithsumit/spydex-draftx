@@ -4,6 +4,7 @@ import type { Character } from "./data";
 import { CHARACTERS } from "./data";
 import type { DraftState } from "./draft";
 import type { AuctionState } from "./auction";
+import type { AuctionCustomConfig, AuctionModeId } from "./auction-modes";
 import { overallRating, teamSynergy } from "./rating";
 
 export interface User { id: string; username: string; email: string; password: string; avatarColor: string; createdAt: string; isAdmin?: boolean; favouriteAnime?: string; /** Guest player: plays locally with no account — no saved XP/levels, never on the leaderboard. */ isGuest?: boolean; /** Local-mode profile photo (resized data URL, see lib/avatar.ts). Supabase mode stores the photo in Storage and keeps only its public URL in profiles.avatar_url. */ avatarUrl?: string; }
@@ -16,18 +17,36 @@ export interface Room {
    * 0017). Kept on the room for legacy rows that stored a chosen balance;
    * the engine ignores anything but $20. Null = $20. */
   auctionBalance?: number | null;
+  /** Rematch room code (migration 0029): set on a finished auction room
+   * when either player starts a rematch — the new room's code, so the
+   * other player can join the fresh match session. */
+  rematchCode?: string | null;
   isPublic: boolean; status: "lobby" | "drafting" | "battle" | "finished";
   players: { id: string; name: string; isBot?: boolean }[];
   draft: DraftState | null; createdAt: string;
   /** Character Auction: live auction state (local mode). Absent = no auction running. */
   auction?: AuctionState | null;
+  /** Anime Auction game mode (§27: classic/chaos/speed/mega/legendary/
+   * single/custom/ranked/practice). Absent = classic. */
+  auctionMode?: AuctionModeId;
+  /** Host-configured Custom Auction settings (§28) + the Single Anime
+   * universe. Only meaningful when auctionMode is "custom" / "single". */
+  auctionConfig?: AuctionCustomConfig | null;
+  /** Practice Auction (§27): the opponent is a bot, clearly labelled, and
+   * the match awards no XP and creates no battle record. */
+  isPractice?: boolean;
 }
 export interface BattleRecord {
   id: string; roomCode: string; mode: string; createdAt: string;
   teamA: { name: string; playerIds: string[]; characterIds: string[] };
   teamB: { name: string; playerIds: string[]; characterIds: string[] };
-  winner: "A" | "B"; aPoints: number; bPoints: number; mvp: string; seed: string;
+  /** "D" = draw (Anime Auction §20 only — equal Power Scaling scores.
+   * The shared simulator never returns a draw; other modes stay A/B.) */
+  winner: "A" | "B" | "D"; aPoints: number; bPoints: number; mvp: string; seed: string;
   rounds: { round: number; text: string }[]; explanation: string; votesClosed?: boolean;
+  /** Auction §20 team scores (×1 decimal) — present only on auction
+   * results recorded through the auction-only result path. */
+  auctionScores?: { a: number; b: number };
 }
 export interface Vote { battleId: string; category: "team" | "strategy" | "pick"; voterId: string; choice: "A" | "B"; }
 
@@ -171,9 +190,11 @@ export function isAdmin(): boolean { return read<boolean>(K.admin, false); }
 export function setAdmin(v: boolean) { write(K.admin, v); }
 
 // --- Derived stats (computed from stored battles — the source of truth) ---
-export interface PlayerStats { userId: string; username: string; battles: number; wins: number; losses: number; xp: number; }
+export interface PlayerStats { userId: string; username: string; battles: number; wins: number; losses: number; draws: number; xp: number; }
 export const WIN_XP = 100;
 export const LOSS_XP = 25;
+/** Draw XP (Anime Auction §26): +50 per player on a drawn match. */
+export const DRAW_XP = 50;
 
 /** Resolve a display name: registered users win over the team name recorded on
  * the battle (a team name is shared by every player on that team, so using it
@@ -191,10 +212,20 @@ export function computeStatsForBattles(battles: BattleRecord[], names?: Map<stri
   const extraGuestIds = opts?.guestIds;
   const map = new Map<string, PlayerStats>();
   const ensure = (id: string, fallbackName: string) => {
-    if (!map.has(id)) map.set(id, { userId: id, username: names?.get(id) || playerName(id, fallbackName), battles: 0, wins: 0, losses: 0, xp: 0 });
+    if (!map.has(id)) map.set(id, { userId: id, username: names?.get(id) || playerName(id, fallbackName), battles: 0, wins: 0, losses: 0, draws: 0, xp: 0 });
     return map.get(id)!;
   };
   for (const b of battles) {
+    if (b.winner === "D") {
+      // Draw (auction §20 only): both teams played, neither won — +50 XP
+      // each, one draw each. No win/loss credited to either side.
+      for (const id of [...b.teamA.playerIds, ...b.teamB.playerIds]) {
+        if (guestIds?.has(id) || extraGuestIds?.has(id)) continue;
+        const s = ensure(id, b.teamA.playerIds.includes(id) ? b.teamA.name : b.teamB.name);
+        s.battles++; s.draws++; s.xp += DRAW_XP;
+      }
+      continue;
+    }
     const winnerIds = b.winner === "A" ? b.teamA.playerIds : b.teamB.playerIds;
     const loserIds = b.winner === "A" ? b.teamB.playerIds : b.teamA.playerIds;
     for (const id of winnerIds) { if (guestIds?.has(id) || extraGuestIds?.has(id)) continue; const s = ensure(id, b.winner === "A" ? b.teamA.name : b.teamB.name); s.battles++; s.wins++; s.xp += WIN_XP; }
@@ -207,7 +238,7 @@ export function computeStats(): PlayerStats[] {
   // Guests never appear on the leaderboard — only logged-in players climb it.
   const stats = computeStatsForBattles(getBattles(), undefined, { excludeGuests: true });
   const seen = new Set(stats.map((s) => s.userId));
-  for (const u of getUsers()) if (!u.isGuest && !seen.has(u.id)) stats.push({ userId: u.id, username: u.username, battles: 0, wins: 0, losses: 0, xp: 0 }); // include players with 0 battles
+  for (const u of getUsers()) if (!u.isGuest && !seen.has(u.id)) stats.push({ userId: u.id, username: u.username, battles: 0, wins: 0, losses: 0, draws: 0, xp: 0 }); // include players with 0 battles
   // Solo Role Draft XP counts on the leaderboard too (battles-only math
   // stays in computeStatsForBattles — this is the only place solo XP joins).
   for (const s of stats) s.xp += soloXpForUser(s.userId);
@@ -222,7 +253,7 @@ export function statsForUser(userId: string): PlayerStats {
   const soloXp = soloXpForUser(userId);
   if (found) return { ...found, xp: found.xp + soloXp };
   const u = getUsers().find((x) => x.id === userId);
-  return { userId, username: u?.username || playerName(userId, "Player"), battles: 0, wins: 0, losses: 0, xp: soloXp };
+  return { userId, username: u?.username || playerName(userId, "Player"), battles: 0, wins: 0, losses: 0, draws: 0, xp: soloXp };
 }
 
 // --- Voting (pure validation — the same rules the Supabase cast_vote RPC enforces) ---
@@ -299,7 +330,7 @@ export const ACHIEVEMENTS: Achievement[] = [
  * stored award to double-grant, and XP is only ever computed from battles. */
 export function earnedAchievementsFor(battles: BattleRecord[], userId: string, characters: Character[]): string[] {
   const myBattles = battles.filter((b) => [...b.teamA.playerIds, ...b.teamB.playerIds].includes(userId));
-  const myWins = myBattles.filter((b) => (b.winner === "A" ? b.teamA : b.teamB).playerIds.includes(userId));
+  const myWins = myBattles.filter((b) => b.winner !== "D" && (b.winner === "A" ? b.teamA : b.teamB).playerIds.includes(userId)); // a draw is not a win for either side
   const picked = new Set<string>(); const universes = new Set<string>();
   for (const b of myBattles) { const team = b.teamA.playerIds.includes(userId) ? b.teamA : b.teamB; team.characterIds.forEach((id) => { picked.add(id); const u = characters.find((c) => c.id === id)?.universe; if (u) universes.add(u); }); }
   const out: string[] = [];
@@ -333,7 +364,7 @@ export function achievementProgressFor(
   characters: Character[],
 ): Record<string, { current: number; target: number }> {
   const myBattles = battles.filter((b) => [...b.teamA.playerIds, ...b.teamB.playerIds].includes(userId));
-  const myWins = myBattles.filter((b) => (b.winner === "A" ? b.teamA : b.teamB).playerIds.includes(userId));
+  const myWins = myBattles.filter((b) => b.winner !== "D" && (b.winner === "A" ? b.teamA : b.teamB).playerIds.includes(userId)); // a draw is not a win for either side
   const picked = new Set<string>();
   const universes = new Set<string>();
   let bestSynergy = 0;

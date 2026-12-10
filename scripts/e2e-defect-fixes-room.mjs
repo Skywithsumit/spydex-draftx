@@ -32,7 +32,7 @@ const third = { id: "third-user", username: "ThirdPlayer", email: "third@sdx.gg"
 const bot1 = { id: "bot-1", name: "KiraBot", isBot: true };
 const users = [demo, friend, third];
 
-const POOL = ["beerus", "goku-ui", "gojo", "saitama", "sukuna", "naruto-kcm", "luffy-gear5", "ichigo-bankai", "goku-base", "light-yagami"];
+const POOL = ["beerus", "goku-ui", "gojo", "saitama", "sukuna", "naruto-kcm", "luffy-gear5", "ichigo-bankai", "goku-base"];
 
 function seedFor(sessionUser, rooms) {
   return `(() => {
@@ -73,7 +73,7 @@ const bidRoom = {
     players: ["demo-user"], pool: POOL, index: 0, status: "running", current: "beerus",
     endsAt: 0, highBid: null, bids: [],
     balances: { "demo-user": 20 }, wins: { "demo-user": [] }, unsold: [], history: [],
-    startedAt: 0,
+    startedAt: 0, poolSize: 9, turnPlayerId: "demo-user", openingPlayerId: "demo-user", version: 0,
   },
   createdAt: "2026-12-08T10:00:00.000Z",
 };
@@ -89,7 +89,7 @@ const soldRoom = {
     endsAt: 0, highBid: { playerId: "bot-1", amount: 1, at: 0 },
     bids: [{ playerId: "bot-1", amount: 1, at: 0 }],
     balances: { "demo-user": 20, "bot-1": 20 }, wins: { "demo-user": [], "bot-1": [] }, unsold: [], history: [],
-    startedAt: 0,
+    startedAt: 0, poolSize: 9, turnPlayerId: "demo-user", openingPlayerId: "demo-user", version: 0,
   },
 };
 const seedSoldRoom = seedFor(demo, [soldRoom]) +
@@ -103,13 +103,13 @@ const doneRoom = {
   players: [{ id: "demo-user", name: "DemoDrafter" }, bot1],
   draft: null,
   auction: {
-    players: ["demo-user", "bot-1"], pool: POOL, index: 10, status: "done", current: null,
+    players: ["demo-user", "bot-1"], pool: POOL, poolSize: 9, index: 9, status: "done", current: null,
     endsAt: 0, highBid: null, bids: [],
-    balances: { "demo-user": 5, "bot-1": 8 },
-    wins: { "demo-user": ["beerus", "goku-ui", "gojo", "saitama", "sukuna"], "bot-1": ["naruto-kcm", "luffy-gear5", "ichigo-bankai", "goku-base", "light-yagami"] },
+    balances: { "demo-user": 5, "bot-1": 9 },
+    wins: { "demo-user": ["beerus", "goku-ui", "gojo", "saitama", "sukuna"], "bot-1": ["naruto-kcm", "luffy-gear5", "ichigo-bankai", "goku-base"] },
     unsold: [],
-    history: POOL.map((id, i) => ({ characterId: id, winnerId: i < 5 ? "demo-user" : "bot-1", amount: i < 5 ? [5, 4, 3, 2, 1][i] : [4, 3, 2, 2, 1][i - 5] })),
-    startedAt: 0,
+    history: POOL.map((id, i) => ({ characterId: id, winnerId: i < 5 ? "demo-user" : "bot-1", amount: i < 5 ? [5, 4, 3, 2, 1][i] : [4, 3, 2, 2][i - 5] })),
+    startedAt: 0, turnPlayerId: null, openingPlayerId: "demo-user", version: 9,
   },
   createdAt: "2026-12-08T10:00:00.000Z",
 };
@@ -248,18 +248,19 @@ for (const vp of [{ width: 1440, height: 900, tag: "desktop" }, { width: 390, he
   page.on("console", (m) => { if (m.type() === "error") (isSandboxWssError(m.text()) ? wssNotes : log).push(`${vp.tag} bid console error: ${m.text()}`); });
   page.on("pageerror", (e) => log.push(`${vp.tag} bid pageerror: ${e.message}`));
   await page.goto(`${BASE}/room/BID01`, { waitUntil: "networkidle" });
-  await page.getByText(/Lot 1\/10/).waitFor({ timeout: 10000 });
+  await page.getByText(/Lot 1\/9/).waitFor({ timeout: 10000 });
   const t0 = Date.now();
-  await page.getByRole("button", { name: "BID", exact: true }).click();
+  await page.getByRole("button", { name: "+$1", exact: true }).click();
   // Immediate read — no waitFor: the bid must already be on screen.
   const winningNow = await page.getByText("You are winning this lot at $1.").count();
   const feedNow = await page.locator("div.glass", { hasText: "LIVE BIDS" }).textContent();
   check(`${vp.tag}: bid appears immediately after click (defect 7)`, winningNow > 0 && (feedNow || "").includes("DemoDrafter") && (feedNow || "").includes("$1"), `winning=${winningNow} feed=${(feedNow || "").slice(0, 120)}`);
   await page.screenshot({ path: path.join(OUT, `room-bid-optimistic-${vp.tag}.png`), fullPage: true });
-  // The seeded 8 s lot must advance promptly (defect 10: ~60 s stalls).
-  const lot2 = await soft(page.getByText(/Lot 2\/10/), 15000);
+  // The $1 bid resets the timer to 20 s, so the lot advances ~20 s after
+  // the bid — promptly (defect 10: ~60 s stalls), never a 60 s stall.
+  const lot2 = await soft(page.getByText(/Lot 2\/9/), 30000);
   const lotMs = Date.now() - t0;
-  check(`${vp.tag}: seeded 8 s lot advances in under 20 s (no 60 s stall)`, lot2 && lotMs < 20000, `${lotMs} ms`);
+  check(`${vp.tag}: lot advances in under 30 s after the bid (no 60 s stall)`, lot2 && lotMs < 30000, `${lotMs} ms`);
   const afterText = await page.locator("div.glass", { hasText: "YOUR AUCTION BALANCE" }).textContent();
   check(`${vp.tag}: after the close, balance is $19 (winner paid $1)`, (afterText || "").includes("$19"), afterText?.slice(0, 200) || "");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -275,8 +276,8 @@ for (const vp of [{ width: 1440, height: 900, tag: "desktop" }, { width: 390, he
   page.on("console", (m) => { if (m.type() === "error") (isSandboxWssError(m.text()) ? wssNotes : log).push(`sold console error: ${m.text()}`); });
   page.on("pageerror", (e) => log.push(`sold pageerror: ${e.message}`));
   await page.goto(`${BASE}/room/SOLD01`, { waitUntil: "networkidle" });
-  await page.getByText(/Lot 1\/10/).waitFor({ timeout: 10000 });
-  const lot2 = await soft(page.getByText(/Lot 2\/10/), 15000);
+  await page.getByText(/Lot 1\/9/).waitFor({ timeout: 10000 });
+  const lot2 = await soft(page.getByText(/Lot 2\/9/), 15000);
   const toast = page.getByRole("status", { name: /sold to/i });
   check("sold toast: SOLD stamp appears when the opponent wins lot 1", lot2 && await soft(toast, 5000));
   await page.screenshot({ path: path.join(OUT, "room-sold-toast-desktop.png"), fullPage: true });

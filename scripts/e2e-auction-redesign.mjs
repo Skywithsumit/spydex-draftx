@@ -5,12 +5,14 @@
 //   mv .env.local.keep .env.local && npm run build   (restore Supabase mode)
 // Verifies, in a real browser: the redesigned live-lot screen (season pill,
 // ANIME AUCTION title, lot pill + mm:ss timer, 3-column desktop / stacked
-// mobile, video-verified status texts, +$1 bidding the minimum, PASS sitting
-// out for the lot only, insufficient-cash warning, settlement-only budgets,
-// purchase messages, opponent-leads border, SOLD + HA taunt), the $0 display
-// path (a $0 win renders as a win, never as unsold), and the redesigned
-// victory screen (real totals, MVP strip, XP, Match Completed, all four
-// links) from a seeded auction-complete room.
+// mobile, video-verified status texts, +$1 bidding the minimum, PASS
+// settling the lot at once ($0 rule), insufficient-cash warning,
+// settlement-only budgets, purchase messages, opponent-leads border,
+// SOLD + HA taunt), the $0 display path (a $0 win renders as a win, never
+// as unsold), and the redesigned victory screen (real totals, MVP strip,
+// XP, Match Completed, all four links) from a seeded auction-complete room.
+// Classic rules (Sumit-approved 2026-12-10): 9 lots, $0 start, exactly
+// +$1 per bid, alternating turns, no team cap.
 import { chromium } from "playwright-core";
 import fs from "node:fs";
 import path from "node:path";
@@ -29,7 +31,7 @@ const seedUser = `(() => {
   localStorage.setItem("sdx_votes", "[]");
 })();`;
 
-const POOL = ["beerus", "goku-ui", "gojo", "saitama", "sukuna", "naruto-kcm", "luffy-gear5", "ichigo-bankai", "goku-base", "light-yagami"];
+const POOL = ["beerus", "goku-ui", "gojo", "saitama", "sukuna", "naruto-kcm", "luffy-gear5", "ichigo-bankai", "goku-base"];
 
 const exe = process.env.CHROMIUM_EXE || `${process.env.HOME}/.cache/ms-playwright/chromium_headless_shell-1187/chrome-linux/headless_shell`;
 const results = [];
@@ -62,6 +64,7 @@ const browser = await chromium.launch({ executablePath: exe });
       players: ["demo-user"], pool: POOL, index: 0, status: "running", current: "beerus",
       endsAt: 0, highBid: null, bids: [],
       balances: { "demo-user": 20 }, wins: { "demo-user": [] }, unsold: [], history: [], startedAt: 0,
+      poolSize: 9, turnPlayerId: "demo-user", openingPlayerId: "demo-user", version: 0,
     },
     createdAt: "2026-12-08T10:00:00.000Z",
   };
@@ -70,10 +73,10 @@ const browser = await chromium.launch({ executablePath: exe });
   const page = await ctx.newPage();
   trackErrors(page, "live-desktop");
   await page.goto(`${BASE}/room/RD01`, { waitUntil: "networkidle" });
-  await page.getByText(/Lot 1\/10/).waitFor({ timeout: 10000 });
+  await page.getByText(/Lot 1\/9/).waitFor({ timeout: 10000 });
   check("live: season pill shown", await page.getByText("SAKURA SEASON IN THE MULTIVERSE").count() > 0);
   check("live: ANIME AUCTION title + POWER SCALING subtitle", (await page.getByText("ANIME AUCTION").count()) > 0 && (await page.getByText("— POWER SCALING —").count()) > 0);
-  check("live: lot pill shows Lot 1/10", await page.getByText(/Lot 1\/10 • POWER SCALING/).count() > 0);
+  check("live: lot pill shows Lot 1/9", await page.getByText(/Lot 1\/9 • POWER SCALING/).count() > 0);
   const timerText = await page.locator(".sdx-auc-timer").first().textContent();
   check("live: timer in mm:ss format", /^\d{2}:\d{2}$/.test(timerText || ""), timerText || "");
   // 3-column desktop layout: YOU left, lot center, OPPONENT right.
@@ -98,24 +101,24 @@ await page.screenshot({ path: path.join(OUT, "01-gameplay-desktop.png") });
   // Settlement-only: leading a bid must NOT move the budget ($20 still).
   const balanceWhileLeading = await page.locator("div.glass", { hasText: "YOUR AUCTION BALANCE" }).textContent();
   check("live: budget stays $20 while merely leading (settlement-only)", (balanceWhileLeading || "").includes("$20"), balanceWhileLeading?.slice(0, 120) || "");
-  // Lot 1 closes (~25s after load): I win, pay $1, lot 2 starts.
-  await page.getByText(/Lot 2\/10/).waitFor({ timeout: 30000 });
+  // The $1 bid reset the timer to 20s, so lot 1 closes ~20s after the bid:
+  // I win, pay $1, lot 2 starts.
+  await page.getByText(/Lot 2\/9/).waitFor({ timeout: 30000 });
   check("live: purchase message You bought it for $1! shown after the win", await page.getByText("You bought it for $1!").count() > 0);
   const balanceAfter = await page.locator("div.glass", { hasText: "YOUR AUCTION BALANCE" }).textContent();
   check("live: budget drops to $19 only at settlement", (balanceAfter || "").includes("$19"), balanceAfter?.slice(0, 120) || "");
-  // PASS sits out for THIS lot only.
+  // PASS settles the lot AT ONCE (Classic — no sit-out any more): with no
+  // bids on lot 2, the human takes goku-ui for $0 and lot 3 starts at once.
   await page.getByRole("button", { name: "PASS", exact: true }).click();
-  await page.getByText("Passed this lot").waitFor({ timeout: 5000 });
-  check("live: PASS shows the passed-this-lot state", true);
-  check("live: +$1 and BID disabled after PASS", (await page.getByRole("button", { name: "+$1", exact: true }).isDisabled()) && (await page.getByRole("button", { name: "BID", exact: true }).isDisabled()));
-  check("live: status is Opponent is deciding... while passed", await page.getByText("Opponent is deciding...").count() > 0);
+  await page.getByText(/Lot 3\/9/).waitFor({ timeout: 10000 });
+  check("live: PASS settles lot 2 at once and lot 3 starts immediately", true);
+  check("live: purchase message You bought it for $0! shown after the $0 win", await page.getByText("You bought it for $0!").count() > 0);
+  check("live: +$1 is enabled on the new lot (my turn again)", !(await page.getByRole("button", { name: "+$1", exact: true }).isDisabled()));
+  check("live: status is NO BIDS — Opening bid, your call on lot 3", await page.getByText("NO BIDS — Opening bid, your call").count() > 0);
+  check("live: no 'Passed this lot' state any more (PASS settles, not sits out)", (await page.getByText("Passed this lot").count()) === 0);
     await page.locator(".sdx-auction").scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);
 await page.screenshot({ path: path.join(OUT, "02-gameplay-passed-desktop.png") });
-  // Lot 2 closes with no bids (unsold) — lot 3 re-enables my controls.
-  await page.getByText(/Lot 3\/10/).waitFor({ timeout: 30000 });
-  check("live: controls re-enable on the next lot after PASS", !(await page.getByRole("button", { name: "+$1", exact: true }).isDisabled()) && !(await page.getByRole("button", { name: "BID", exact: true }).isDisabled()));
-  check("live: passed state is gone on the next lot", (await page.getByText("Passed this lot").count()) === 0);
   check("live: no horizontal overflow (desktop)", await overflow(page));
   await ctx.close();
 }
@@ -131,6 +134,7 @@ await page.screenshot({ path: path.join(OUT, "02-gameplay-passed-desktop.png") }
       players: ["demo-user", "bot-1"], pool: POOL, index: 0, status: "running", current: "beerus",
       endsAt: 0, highBid: null, bids: [],
       balances: { "demo-user": 20, "bot-1": 20 }, wins: { "demo-user": [], "bot-1": [] }, unsold: [], history: [], startedAt: 0,
+      poolSize: 9, turnPlayerId: "demo-user", openingPlayerId: "demo-user", version: 0,
     },
     createdAt: "2026-12-08T10:00:00.000Z",
   };
@@ -139,19 +143,23 @@ await page.screenshot({ path: path.join(OUT, "02-gameplay-passed-desktop.png") }
   const page = await ctx.newPage();
   trackErrors(page, "opp-leads");
   await page.goto(`${BASE}/room/RD02`, { waitUntil: "networkidle" });
-  await page.getByText(/Lot 1\/10/).waitFor({ timeout: 10000 });
-  // The bot bids the $1 minimum within ~4s.
+  await page.getByText(/Lot 1\/9/).waitFor({ timeout: 10000 });
+  // Turns: the human opens lot 1, so the bot cannot bid first — the human
+  // bids $1, the turn passes, and the bot counters at $2 within ~4s.
+  await page.getByRole("button", { name: "+$1", exact: true }).click();
+  await page.getByText("You are winning this lot at $1.").waitFor({ timeout: 5000 });
   await page.locator("div.glass", { hasText: "LIVE BIDS" }).getByText("KiraBot", { exact: true }).waitFor({ timeout: 10000 });
-  check("opp: bot bids first, pill shows OPPONENT LEADS $1", await page.getByText("OPPONENT LEADS").count() > 0);
-  check("opp: status is Price is $2 — your call", await page.getByText("Price is $2 — your call").count() > 0);
+  check("opp: bot counters at $2 on its turn, pill shows OPPONENT LEADS $2", await page.getByText("OPPONENT LEADS").count() > 0);
+  check("opp: status is Price is $3 — your call", await page.getByText("Price is $3 — your call").count() > 0);
   check("opp: lot card has the red opponent-leads border", await page.locator(".sdx-auc-char-opp").count() === 1);
     await page.locator(".sdx-auction").scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);
 await page.screenshot({ path: path.join(OUT, "03-opponent-leads-desktop.png") });
-  // Outbid at $2 with +$1, then stay out — the bot counters at $3 and wins.
+  // Outbid at $3 with +$1, then stay out — the bot counters at $4 and the
+  // lot expires with the bot winning (timer expiry = auto-pass by the human).
   await page.getByRole("button", { name: "+$1", exact: true }).click();
-  await page.getByText("You are winning this lot at $2.").waitFor({ timeout: 5000 });
-  check("opp: +$1 outbids at $2", true);
+  await page.getByText("You are winning this lot at $3.").waitFor({ timeout: 5000 });
+  check("opp: +$1 outbids at $3", true);
   await page.getByText("SOLD").waitFor({ timeout: 30000 });
   check("opp: SOLD stamp appears when the opponent wins the lot", true);
   check("opp: HA taunt shows near the opponent panel with the SOLD celebration", await page.locator(".sdx-auc-ha").count() === 1);
@@ -177,6 +185,7 @@ await page.screenshot({ path: path.join(OUT, "04-sold-ha-desktop.png") });
       endsAt: 0, highBid: { playerId: "bot-1", amount: 5, at: 0 },
       bids: [{ playerId: "bot-1", amount: 5, at: 0 }],
       balances: { "demo-user": 1, "bot-1": 20 }, wins: { "demo-user": [], "bot-1": [] }, unsold: [], history: [], startedAt: 0,
+      poolSize: 9, turnPlayerId: "demo-user", openingPlayerId: "demo-user", version: 0,
     },
     createdAt: "2026-12-08T10:00:00.000Z",
   };
@@ -185,10 +194,10 @@ await page.screenshot({ path: path.join(OUT, "04-sold-ha-desktop.png") });
   const page = await ctx.newPage();
   trackErrors(page, "insufficient");
   await page.goto(`${BASE}/room/RD03`, { waitUntil: "networkidle" });
-  await page.getByText(/Lot 1\/10/).waitFor({ timeout: 10000 });
+  await page.getByText(/Lot 1\/9/).waitFor({ timeout: 10000 });
   check("poor: verbatim warning shown when minBid exceeds balance", await page.getByText("Not enough cash to raise — you can only pass.").count() > 0);
   check("poor: +$1 is grey/disabled", await page.getByRole("button", { name: "+$1", exact: true }).isDisabled());
-  check("poor: BID is disabled", await page.getByRole("button", { name: "BID", exact: true }).isDisabled());
+  check("poor: no bid-amount input (only +$1 and PASS exist)", (await page.locator('input[type="number"]').count()) === 0);
   check("poor: PASS stays available", !(await page.getByRole("button", { name: "PASS", exact: true }).isDisabled()));
   check("poor: budget shows the real $1", (await page.locator("div.glass", { hasText: "YOUR AUCTION BALANCE" }).textContent() || "").includes("$1"));
     await page.locator(".sdx-auction").scrollIntoViewIfNeeded();
@@ -205,13 +214,12 @@ const doneRoom = {
   budget: null, isPublic: true, status: "lobby",
   players: [{ id: "demo-user", name: "DemoDrafter" }, bot1], draft: null,
   auction: {
-    players: ["demo-user", "bot-1"], pool: POOL, index: 10, status: "done", current: null,
+    players: ["demo-user", "bot-1"], pool: POOL, poolSize: 9, index: 9, status: "done", current: null,
     endsAt: 0, highBid: null, bids: [],
-    // $0 rule display path (covered-by-construction — the current engine
-    // leaves no-bid lots unsold; the UI must still render a $0 win as a
-    // win when the state contains one): Beerus won for $0.
-    balances: { "demo-user": 6, "bot-1": 8 },
-    wins: { "demo-user": ["beerus", "goku-ui", "gojo", "saitama", "sukuna"], "bot-1": ["naruto-kcm", "luffy-gear5", "ichigo-bankai", "goku-base", "light-yagami"] },
+    // $0 rule display path — now REAL (every lot awards a character):
+    // Beerus won for $0 on an opening pass.
+    balances: { "demo-user": 6, "bot-1": 9 },
+    wins: { "demo-user": ["beerus", "goku-ui", "gojo", "saitama", "sukuna"], "bot-1": ["naruto-kcm", "luffy-gear5", "ichigo-bankai", "goku-base"] },
     unsold: [],
     history: [
       { characterId: "beerus", winnerId: "demo-user", amount: 0 },
@@ -223,9 +231,8 @@ const doneRoom = {
       { characterId: "luffy-gear5", winnerId: "bot-1", amount: 3 },
       { characterId: "ichigo-bankai", winnerId: "bot-1", amount: 2 },
       { characterId: "goku-base", winnerId: "bot-1", amount: 2 },
-      { characterId: "light-yagami", winnerId: "bot-1", amount: 1 },
     ],
-    startedAt: 0,
+    startedAt: 0, turnPlayerId: null, openingPlayerId: "demo-user", version: 9,
   },
   createdAt: "2026-12-08T10:00:00.000Z",
 };
@@ -259,13 +266,13 @@ const runBattleToVictory = async (page) => {
   check("victory: winner pill ❀ NAME WINS ❀", /❀ .* WINS ❀/.test(vText));
   check("victory: Team X Wins — line kept", /Wins —/.test(vText));
   check("victory: both teams drafted with real prices incl. the $0 win", vText.includes("Beerus") && vText.includes("$0") && vText.includes("$5"));
-  check("victory: TOTAL SPENT $14 / $12 from real prices", vText.includes("$14") && vText.includes("$12"));
-  check("victory: REMAINING CASH $6 / $8", vText.includes("$6") && vText.includes("$8"));
-  check("victory: MVP strip shows the simulator MVP", /MVP:/.test(vText));
+  check("victory: TOTAL SPENT $14 / $11 from real prices", vText.includes("$14") && vText.includes("$11"));
+  check("victory: REMAINING CASH $6 / $9", vText.includes("$6") && vText.includes("$9"));
+  check("victory: MVP strip shows the §20 Power Scaling MVP", /MVP:/.test(vText));
   check("victory: Best Value from real rating-per-dollar", /Best Value:/.test(vText));
   check("victory: Highest Purchase shown", /Highest Purchase:/.test(vText));
   check("victory: XP strip shows the real +100/+25 rule for the viewer", /XP \+100|XP \+25/.test(vText));
-  check("victory: Match Completed 10/10 from real lots closed", vText.includes("10/10"));
+  check("victory: Match Completed 9/9 from real lots closed", vText.includes("9/9"));
   check("victory: no Coins anywhere (SPYDEX has no coins)", !/Coins \+/.test(vText));
   check("victory: REMATCH link goes to /create", (await page.getByText("Rematch — New Room").getAttribute("href")) === "/create");
   check("victory: PLAY AGAIN link goes to /games", (await page.getByText("PLAY AGAIN").getAttribute("href")) === "/games");
@@ -294,13 +301,14 @@ const runBattleToVictory = async (page) => {
       players: ["demo-user"], pool: POOL, index: 0, status: "running", current: "beerus",
       endsAt: 0, highBid: null, bids: [],
       balances: { "demo-user": 20 }, wins: { "demo-user": [] }, unsold: [], history: [], startedAt: 0,
+      poolSize: 9, turnPlayerId: "demo-user", openingPlayerId: "demo-user", version: 0,
     },
     createdAt: "2026-12-08T10:00:00.000Z",
   }, withEndsAt(25000)));
   const page = await ctx.newPage();
   trackErrors(page, "live-mobile");
   await page.goto(`${BASE}/room/RD01`, { waitUntil: "networkidle" });
-  await page.getByText(/Lot 1\/10/).waitFor({ timeout: 10000 });
+  await page.getByText(/Lot 1\/9/).waitFor({ timeout: 10000 });
   const mBoxes = await page.evaluate(() => {
     const panels = [...document.querySelectorAll(".sdx-auc-panel")].map((el) => el.getBoundingClientRect());
     const center = document.querySelector(".sdx-auc-center")?.getBoundingClientRect();

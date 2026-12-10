@@ -67,7 +67,7 @@ export default function LeaderboardPage() {
         .filter((r) => !guestIds.has(r.userId))
         .map((r) => {
           const sb = sbAvatars.get(r.userId);
-          return { userId: r.userId, username: r.username, battles: r.battles, wins: r.wins, losses: r.losses, xp: r.xp, avatarUrl: r.avatarUrl ?? sb?.url ?? null, avatarColor: sb?.color ?? "#f2a0bc" };
+          return { userId: r.userId, username: r.username, battles: r.battles, wins: r.wins, losses: r.losses, draws: r.draws, xp: r.xp, avatarUrl: r.avatarUrl ?? sb?.url ?? null, avatarColor: sb?.color ?? "#f2a0bc" };
         });
     }
     const days = tab === "weekly" ? 7 : tab === "monthly" ? 30 : Infinity;

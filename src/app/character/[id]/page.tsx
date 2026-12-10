@@ -195,11 +195,14 @@ export default function CharacterDetailPage() {
           ) : (
             <div className="space-y-2 mt-4">{battles.map((b) => {
               const myTeam = b.teamA.characterIds.includes(c.id) ? "A" : "B";
-              const won = b.winner === myTeam;
+              // A draw (winner "D") is neither a win nor a loss for the
+              // character's team.
+              const isDraw = b.winner === "D";
+              const won = !isDraw && b.winner === myTeam;
               const opp = myTeam === "A" ? b.teamB : b.teamA;
               return (
                 <Link key={b.id} href={`/results/${b.id}`} className="flex items-center gap-3 bg-white/5 rounded-xl px-4 py-3 hover:bg-white/10 text-sm">
-                  <span className={`font-black ${won ? "text-[#86efac]" : "text-[#fecaca]"}`}>{won ? "WIN" : "LOSS"}</span>
+                  <span className={`font-black ${isDraw ? "text-[#fcd34d]" : won ? "text-[#86efac]" : "text-[#fecaca]"}`}>{isDraw ? "DRAW" : won ? "WIN" : "LOSS"}</span>
                   <span className="font-bold">vs {opp.name}</span>
                   <span className="text-muted">{b.aPoints}–{b.bPoints}</span>
                   <span className="ml-auto text-xs text-muted">{new Date(b.createdAt).toLocaleDateString()}</span>

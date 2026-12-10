@@ -77,14 +77,19 @@
 
 /* Settlement notice — the video-verified purchase message for the lot
    that just closed ("You bought it for $X!" / "{name} bought it for $X").
-   Renders only for a won lot; an unsold lot shows nothing here. */
+   Renders only for a won lot; an unsold lot shows nothing here. Transient:
+   the room page clears it after ~2.8 s (spec §11: display the result for
+   approximately 2–3 seconds, then the next character is revealed). */
 .sdx-auc-settlement {
   margin: 12px auto 0; display: table; text-align: center;
   border: 1px solid color-mix(in srgb, var(--color-primary) 65%, transparent);
   background: color-mix(in srgb, var(--color-primary) 12%, transparent);
   color: var(--color-text); border-radius: 999px; padding: 8px 18px;
   font-size: 14px; font-weight: 800;
+  animation: sdx-auc-settlement-in 0.35s ease-out, sdx-auc-settlement-out 0.4s ease-in 2.4s forwards;
 }
+@keyframes sdx-auc-settlement-in { 0% { opacity: 0; transform: translateY(-6px) scale(0.94); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes sdx-auc-settlement-out { 0% { opacity: 1; } 100% { opacity: 0; } }
 
 /* Lot status line — one video-verified status at a time under the bid
    pill ("NO BIDS — Opening bid, your call" / "Price is $N — your call" /
@@ -140,12 +145,23 @@
 }
 @keyframes sdx-auc-ha-pop { 0% { transform: scale(2.1) rotate(2deg); opacity: 0; } 100% { transform: scale(1) rotate(10deg); opacity: 1; } }
 
-/* ---------- Auction 3-column grid ---------- */
+/* ---------- Auction 3-column grid ----------
+   overflow-x: clip on the section (NOT hidden): the lot wrapper slides in
+   from x:60 on every new lot, and the translated grid briefly extends past
+   the viewport edge — without the clip that transiently grows the page's
+   scrollWidth (a mobile overflow check taken mid-animation saw 10–25px).
+   clip hides the overshoot without creating a scroll container, so the
+   sticky mobile bid box below keeps sticking to the viewport. */
+.sdx-auction { overflow-x: clip; }
 .sdx-auc-grid {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
   align-items: start; gap: clamp(14px, 2.5vw, 36px); margin-top: 18px;
 }
 .sdx-auc-panel {
+  /* Translucent SAGE-green panels (spec §33: Game Panels #344E3B) — the
+     shared .glass is grey (#3c4043), so the sage comes from the theme's
+     second surface token, not .glass. Higher specificity than .glass. */
+  background: linear-gradient(160deg, color-mix(in srgb, var(--color-surface2) 92%, transparent), color-mix(in srgb, var(--color-surface2) 80%, transparent)) !important;
   border: 2px solid var(--color-primary) !important;
   border-radius: 26px !important; padding: 16px !important;
   box-shadow: 0 0 19px color-mix(in srgb, var(--color-primary) 22%, transparent),
@@ -216,7 +232,11 @@
   box-shadow: 0 0 24px color-mix(in srgb, var(--color-primary) 45%, transparent);
 }
 .sdx-auc-char-img { position: relative; height: clamp(240px, 26vw, 390px); }
-.sdx-auc-char-img img { object-fit: cover; object-position: center 30%; }
+/* The whole portrait, never cropped: SPYDEX portraits are square
+   (800×800), so object-fit: contain shows the full artwork on the
+   character's aura-colour backdrop (set inline per lot) instead of
+   slicing the top and bottom off with cover. */
+.sdx-auc-char-img img { object-fit: contain; object-position: center; }
 .sdx-auc-char-img::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
   box-shadow: inset 0 0 70px color-mix(in srgb, var(--color-primary) 30%, transparent);
@@ -309,6 +329,47 @@
 }
 .sdx-auc-quick button:hover:not(:disabled) { filter: brightness(1.2); }
 .sdx-auc-quick button:disabled { opacity: 0.45; cursor: not-allowed; }
+/* ---------- Special abilities & cosmetic items (§12–§17) ----------
+   Visible buttons, disabled in Classic/Ranked with the reason on the
+   button itself. A disabled button is never fake-active: greyed, locked,
+   and unclickable (the component passes no handler in Classic). Cosmetic
+   items never affect timer, budget, or result — see the component. */
+.sdx-auc-abilities { margin-top: 12px; }
+.sdx-auc-abilities-title {
+  margin: 0 0 8px; font-size: 11px; font-weight: 900; letter-spacing: 0.14em;
+  color: var(--color-muted);
+}
+.sdx-auc-abilities-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sdx-auc-ability {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  border-radius: 14px; padding: 10px 6px; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 45%, transparent);
+  background: color-mix(in srgb, var(--color-primary) 10%, transparent);
+  color: var(--color-text); font-size: 13px; font-weight: 800;
+}
+.sdx-auc-ability svg { color: var(--color-primary); }
+.sdx-auc-ability small {
+  display: flex; align-items: center; gap: 3px;
+  font-size: 10px; font-weight: 700; color: var(--color-muted); text-align: center; line-height: 1.25;
+}
+.sdx-auc-ability:disabled {
+  cursor: not-allowed; opacity: 0.55; filter: grayscale(0.7);
+  border-style: dashed;
+  background: color-mix(in srgb, var(--color-text) 5%, transparent);
+}
+.sdx-auc-ability:not(:disabled):hover { filter: brightness(1.15); }
+.sdx-auc-abilities-note { margin: 8px 0 0; font-size: 11px; color: var(--color-muted); text-align: center; }
+/* Modes (Worker 3): Practice banner, Steal target picker, cosmetic-effect
+   row. Theme tokens only — no hard-coded palette, so the 16-theme system
+   keeps working (the game rules never change with the theme). */
+.sdx-auc-practice { margin: 8px 0 0; font-size: 12px; font-weight: 800; letter-spacing: .04em; color: var(--color-accent); }
+.sdx-auc-steal { margin-top: 12px; border: 1px solid var(--color-border); border-radius: 12px; padding: 12px; background: var(--color-surface); }
+.sdx-auc-effects { font-size: 12px; }
+
+/* The mobile sticky bar is hidden on desktop — the in-flow buttons in
+   the bid box are the controls there. */
+.sdx-auc-stickybar { display: none; }
+
 .sdx-auc-msg { font-size: 14px; margin: 12px 0 0; }
 .sdx-auc-msg-win { color: var(--color-success); font-weight: 700; }
 .sdx-auc-msg-err { color: var(--color-danger); font-weight: 700; }
@@ -335,11 +396,27 @@
   border-radius: 999px; padding: 6px 12px; font-size: 14px; font-weight: 700; color: var(--color-text);
 }
 
-/* ---------- Victory panel ---------- */
-.sdx-victory { text-align: center; }
+/* ---------- Victory panel ----------
+   Japanese Sakura garden background: SPYDEX's own original landing hero
+   (sakura + pagoda, public/images/landing-hero.jpg) under a heavy sage
+   overlay, so the panel reads as the reference's garden without copying
+   the supplied garden.webp crop. scroll-margin-top keeps the VICTORY
+   heading below the fixed 56px navbar whenever the panel is scrolled to
+   (the battle page scrolls it into view on the result reveal). */
+.sdx-victory { text-align: center; scroll-margin-top: 76px; }
+.sdx-victory.glass {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--color-surface) 86%, transparent), color-mix(in srgb, var(--color-surface) 90%, transparent)),
+    url(/images/landing-hero.jpg) center 18% / cover no-repeat;
+}
+.sdx-vic-title-row {
+  display: flex; align-items: center; justify-content: center; gap: clamp(4px, 2vw, 18px);
+  margin-top: 14px;
+}
+.sdx-vic-laurel { height: clamp(72px, 10vw, 118px); width: auto; flex-shrink: 0; opacity: 0.95; }
 .sdx-vic-title {
   font-family: Georgia, "Times New Roman", serif; font-style: italic; font-weight: 700;
-  font-size: clamp(48px, 8vw, 96px); line-height: 1; margin: 14px 0 0; color: var(--color-text);
+  font-size: clamp(48px, 8vw, 96px); line-height: 1; margin: 0; color: var(--color-text);
   text-shadow: 0 0 20px color-mix(in srgb, var(--color-primary) 65%, transparent),
     0 0 8px color-mix(in srgb, var(--color-primary) 55%, transparent);
 }
@@ -363,10 +440,26 @@
 }
 .sdx-vic-team {
   border: 2px solid var(--color-primary); border-radius: 26px; padding: 16px;
-  background: color-mix(in srgb, var(--color-surface) 88%, transparent);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--color-surface2) 92%, transparent), color-mix(in srgb, var(--color-surface2) 80%, transparent));
   box-shadow: 0 0 19px color-mix(in srgb, var(--color-primary) 22%, transparent),
     inset 0 0 12px color-mix(in srgb, var(--color-text) 5%, transparent);
   backdrop-filter: blur(10px); min-width: 0;
+}
+/* Winner panel — subtle golden highlighting (reference: the winning
+   side glows gold). Loser panel — muted. Draw — both panels equal,
+   neither gold nor muted. */
+.sdx-vic-team-winner {
+  border-color: color-mix(in srgb, var(--color-amber) 75%, transparent) !important;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--color-amber) 14%, transparent), color-mix(in srgb, var(--color-surface2) 88%, transparent));
+  box-shadow: 0 0 28px color-mix(in srgb, var(--color-amber) 38%, transparent),
+    inset 0 0 18px color-mix(in srgb, var(--color-amber) 14%, transparent);
+}
+.sdx-vic-team-muted { opacity: 0.82; border-color: color-mix(in srgb, var(--color-text) 30%, transparent); box-shadow: none; }
+.sdx-vic-draw-badge {
+  font-size: 11px; font-weight: 900; letter-spacing: 0.1em; white-space: nowrap;
+  color: var(--color-text); border: 1px solid color-mix(in srgb, var(--color-text) 55%, transparent);
+  border-radius: 999px; padding: 4px 10px;
+  background: color-mix(in srgb, var(--color-text) 10%, transparent);
 }
 .sdx-vic-team-head {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -396,11 +489,18 @@
   content: ""; position: absolute; inset: -30px; z-index: 0; pointer-events: none;
   background: radial-gradient(circle, color-mix(in srgb, var(--color-amber) 35%, transparent) 0%, transparent 65%);
 }
-.sdx-vic-trophy svg {
-  position: relative; z-index: 1; color: var(--color-amber);
+/* Original SVG Sakura trophy (src/components/SakuraTrophy.tsx) — gold
+   cup, sakura emblem, ribbon swirls, rocks/flowers base. Gentle bob;
+   the petals inside the SVG drift. */
+.sdx-vic-trophy-art {
+  position: relative; z-index: 1; width: min(100%, 300px); height: auto;
   filter: drop-shadow(0 0 18px color-mix(in srgb, var(--color-amber) 45%, transparent))
     drop-shadow(0 0 42px color-mix(in srgb, var(--color-amber) 25%, transparent));
+  animation: sdx-vic-trophy-bob 4s ease-in-out infinite;
 }
+@keyframes sdx-vic-trophy-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+.sdx-vic-trophy-art .sdx-trophy-petals { animation: sdx-vic-petals-drift 3.2s ease-in-out infinite; transform-origin: 160px 120px; }
+@keyframes sdx-vic-petals-drift { 0%, 100% { transform: rotate(-2deg) translateY(0); } 50% { transform: rotate(3deg) translateY(4px); } }
 .sdx-vic-strip {
   display: flex; justify-content: space-around; gap: 12px; flex-wrap: wrap;
   border: 1px solid var(--color-primary); border-radius: 18px;
@@ -442,6 +542,16 @@
   background: linear-gradient(145deg, var(--color-primary), var(--color-pink-deep));
   border-color: var(--color-pink-light); color: var(--color-on-primary);
 }
+/* REMATCH — dark green (reference: the darkest green button). Theme-bound:
+   the theme leaf darkened toward deep green, so it stays dark green under
+   every theme instead of hard-coding one hex. */
+.sdx-vic-btn-darkgreen {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--color-leaf) 58%, #14532d), color-mix(in srgb, var(--color-leaf) 38%, #14532d));
+  border-color: color-mix(in srgb, var(--color-leaf) 60%, #ffffff);
+  color: #f5f0e3;
+  box-shadow: inset 0 0 9px color-mix(in srgb, #ffffff 35%, transparent),
+    0 0 15px color-mix(in srgb, var(--color-leaf) 30%, transparent);
+}
 .sdx-vic-btn:hover { filter: brightness(1.12); }
 .sdx-vic-btn:active { transform: translateY(1px); }
 
@@ -451,7 +561,7 @@
   .sdx-auc-center { grid-column: 1 / -1; grid-row: 1; }
   .sdx-vic-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
   .sdx-vic-trophy { grid-column: 1 / -1; grid-row: 1; }
-  .sdx-vic-trophy svg { width: 84px; height: 84px; }
+  .sdx-vic-trophy-art { width: min(72%, 220px); }
 }
 @media (max-width: 650px) {
   .sdx-auc-title-row { flex-direction: column; align-items: stretch; }
@@ -461,6 +571,25 @@
   .sdx-auc-char-img { height: 290px; }
   .sdx-auc-actions { grid-template-columns: 1fr 1fr; gap: 6px; }
   .sdx-auc-raise, .sdx-auc-pass { padding: 10px 6px; }
+  /* Sticky bidding controls (§34, mobile portrait): a slim +$1 / PASS bar
+     that is a DIRECT child of .sdx-auction (after the grid), so it sticks
+     to the viewport bottom while the player scrolls the whole lot section
+     — team panels included. The in-flow buttons inside the bid box are
+     hidden on mobile, so there is exactly one +$1 and one PASS on screen
+     (no duplicate accessible buttons). The bar is mobile-only; desktop
+     keeps the in-flow buttons. (An earlier attempt made the bid box
+     itself sticky, but a sticky element cannot leave its containing block
+     — the centre column — so it scrolled away with the lot card.) */
+  .sdx-auc-bidbox .sdx-auc-actions { display: none; }
+  .sdx-auc-stickybar {
+    display: block; position: sticky; bottom: 8px; z-index: 5;
+    margin-top: 12px; padding: 10px;
+    border-radius: 22px;
+    border: 1px solid color-mix(in srgb, var(--color-primary) 55%, transparent);
+    background: linear-gradient(160deg, color-mix(in srgb, var(--color-surface2) 97%, transparent), color-mix(in srgb, var(--color-surface2) 94%, transparent));
+    box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.45), 0 0 18px color-mix(in srgb, var(--color-primary) 22%, transparent);
+  }
+  .sdx-auc-abilities-grid { grid-template-columns: repeat(2, 1fr); }
   .sdx-auc-fighter { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 6px; }
   .sdx-auc-thumb, .sdx-auc-thumb-fallback { width: 40px; height: 40px; }
   .sdx-auc-fighter small { display: none; }
@@ -476,6 +605,8 @@
   .sdx-auc-char { animation: none; }
   .sdx-auc-starburst, .sdx-auc-starburst span { animation: none; opacity: 0; }
   .sdx-auc-ha { animation: none; }
+  .sdx-auc-settlement { animation: none; }
+  .sdx-vic-trophy-art, .sdx-vic-trophy-art .sdx-trophy-petals { animation: none; }
 }
 
 /* Defeat screen (§24) — a softer, muted theme on the same Sakura panel:
@@ -487,4 +618,9 @@
 .sdx-vic-defeat .sdx-vic-trophy::before {
   background: radial-gradient(circle, color-mix(in srgb, var(--color-amber) 16%, transparent) 0%, transparent 65%);
 }
-.sdx-vic-defeat .sdx-vic-trophy svg { opacity: 0.85; }
+.sdx-vic-defeat .sdx-vic-trophy-art { opacity: 0.85; filter: saturate(0.75) drop-shadow(0 0 10px color-mix(in srgb, var(--color-amber) 25%, transparent)); }
+/* Draw — both teams equal: the trophy keeps its gold (it is the match
+   prize), but the panel glow is neutral, neither winner-gold nor muted. */
+.sdx-vic-draw .sdx-vic-trophy::before {
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-amber) 22%, transparent) 0%, transparent 65%);
+}

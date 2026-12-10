@@ -278,9 +278,12 @@ const STAT_LABELS: { key: keyof Character["stats"]; short: string; label: string
 export function lowestStatOf(c: Character): { key: string; short: string; label: string; value: number } {
   let lowest = STAT_LABELS[0];
   for (const s of STAT_LABELS) {
-    if (c.stats[s.key] < c.stats[lowest.key]) lowest = s;
+    // ?? 0 is a type-level guard only: defense/hax are optional on Stats
+    // (§18), so stats[key] is number | undefined; the six labels here are
+    // always present.
+    if ((c.stats[s.key] ?? 0) < (c.stats[lowest.key] ?? 0)) lowest = s;
   }
-  return { key: lowest.key, short: lowest.short, label: lowest.label, value: c.stats[lowest.key] };
+  return { key: lowest.key, short: lowest.short, label: lowest.label, value: c.stats[lowest.key] ?? 0 };
 }
 
 /** Mask the character's own name inside a text (case-sensitive, word

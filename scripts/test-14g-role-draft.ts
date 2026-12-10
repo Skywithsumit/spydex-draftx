@@ -109,7 +109,7 @@ check("config: a valid config has no errors", validateRoomConfig(cfg()).length =
 check("pool: Naruto pool has 9 characters (real roster)", poolForRoomAnime("naruto").length === 9, String(poolForRoomAnime("naruto").length));
 check("pool: One Piece pool has 7 characters", poolForRoomAnime("one-piece").length === 7);
 check("pool: JJK pool has 4 characters", poolForRoomAnime("jujutsu-kaisen").length === 4);
-check("pool: All Anime pool is the full 83-character roster", poolForRoomAnime("all").length === CHARACTERS.length && CHARACTERS.length === 83);
+check("pool: All Anime pool is the full 92-character roster (§18 expansion)", poolForRoomAnime("all").length === CHARACTERS.length && CHARACTERS.length === 92);
 
 // ---------- 6. Fair vs Chaos tiering ----------
 {

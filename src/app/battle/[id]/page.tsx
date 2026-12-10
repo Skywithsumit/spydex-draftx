@@ -9,11 +9,13 @@ import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Trophy, Swords, Crown, FastForward, Sparkles, Gem, Star, Check, RotateCcw, Gamepad2, Home, CircleDollarSign, Share2, ArrowLeft } from "lucide-react";
+import { Swords, Crown, FastForward, Sparkles, Gem, Star, Check, RotateCcw, Gamepad2, Home, CircleDollarSign, Share2, ArrowLeft } from "lucide-react";
+import { SakuraTrophy, Laurel } from "@/components/SakuraTrophy";
 import { getBattle, getRoom, allCharacters, useBrowserValue, type BattleRecord } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
 import { fetchBattleById, fetchAuctionState } from "@/lib/supabase";
 import { AUCTION_BALANCE, type AuctionState } from "@/lib/auction";
+import { computeAuctionResult, auctionTeamSynergy, AUCTION_WIN_XP, AUCTION_LOSS_XP, AUCTION_DRAW_XP } from "@/lib/auction-result";
 import { subscribeToBattle } from "@/lib/realtime";
 import { overallRating, rarityOf, teamSynergy } from "@/lib/rating";
 import type { Character } from "@/lib/data";
@@ -64,13 +66,15 @@ function TeamCol({ title, ids, winner, from, quality }: { title: string; ids: st
  * room's auction prices are known for every drafted character; the
  * character rating instead of a price otherwise (non-auction battles,
  * old battles). A partial price set shows no prices at all — a partial
- * total would be a lie. */
-function VictoryTeamPanel({ name, chars, prices, spent, isWinner, hasPrices }: { name: string; chars: Character[]; prices: (number | null)[]; spent: number; isWinner: boolean; hasPrices: boolean }) {
+ * total would be a lie. The winning side gets the golden highlight, the
+ * losing side is muted, and on a draw both sides are equal (DRAW badge). */
+function VictoryTeamPanel({ name, chars, prices, spent, isWinner, isDraw, hasPrices }: { name: string; chars: Character[]; prices: (number | null)[]; spent: number; isWinner: boolean; isDraw: boolean; hasPrices: boolean }) {
   return (
-    <div className="sdx-vic-team">
+    <div className={`sdx-vic-team${isWinner ? " sdx-vic-team-winner" : isDraw ? "" : " sdx-vic-team-muted"}`}>
       <div className="sdx-vic-team-head">
         <span className="sdx-vic-team-name"><Crown size={18} aria-hidden /><span>{name}</span></span>
         {isWinner && <span className="sdx-vic-winner-badge">❀ WINNER ❀</span>}
+        {isDraw && <span className="sdx-vic-draw-badge">DRAW</span>}
       </div>
       <div className="sdx-auc-drafted">DRAFTED ({chars.length})</div>
       <div className="sdx-auc-fighters">
@@ -178,7 +182,8 @@ export default function BattlePage() {
       const t = setTimeout(() => {
         if (!winPlayedRef.current) {
           winPlayedRef.current = true;
-          playCue(victoryCue(viewerTeam(battle.teamA.playerIds, battle.teamB.playerIds, user?.id), battle.winner));
+          // A draw has no victory cue (victoryCue only knows A/B winners).
+          if (battle.winner !== "D") playCue(victoryCue(viewerTeam(battle.teamA.playerIds, battle.teamB.playerIds, user?.id), battle.winner));
         }
         setPhase("victory");
       }, 600);
@@ -208,6 +213,19 @@ export default function BattlePage() {
 
   const skipIntro = () => setPhase("rounds");
   const skipAnimation = () => { if (battle) setRevealed(battle.rounds.length); };
+  const victoryRef = useRef<HTMLDivElement | null>(null);
+  // Navbar-overlap fix (Sumit-reported live bug): the site navbar is
+  // fixed (56px) and page content scrolls underneath it, so a victory
+  // heading scrolled to the viewport top ends up UNDER the navbar. When
+  // the auction result is revealed, scroll the panel into view at once —
+  // .sdx-victory's scroll-margin-top (76px) lands the heading below the
+  // navbar at desktop and mobile widths. Auction only: other modes keep
+  // their existing reveal behaviour.
+  useEffect(() => {
+    if (phase !== "victory" || !battle || battle.mode !== "auction") return;
+    victoryRef.current?.scrollIntoView({ block: "start" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the reveal itself is the trigger
+  }, [phase, battle?.mode]);
   const replay = () => {
     winPlayedRef.current = false;
     setRevealed(0);
@@ -218,7 +236,11 @@ export default function BattlePage() {
   if (mode === "supabase" && !sbLoaded) return <p className="text-center py-20 text-muted">Loading battle from Supabase…</p>;
   if (!battle) return <div className="mx-auto max-w-3xl px-4 py-20 text-center"><h1 className="text-2xl font-black">Battle not found</h1><Link href="/history" className="text-accent font-bold">View history →</Link></div>;
 
-  const winnerName = battle.winner === "A" ? battle.teamA.name : battle.teamB.name;
+  // A draw (winner "D") is a real outcome, not a loss for either side:
+  // no winner name, no loser message, +50 XP each (§26). A non-player
+  // viewer sees VICTORY for the winner, DRAW for a drawn match.
+  const isDraw = battle.winner === "D";
+  const winnerName = isDraw ? null : battle.winner === "A" ? battle.teamA.name : battle.teamB.name;
   // In Supabase mode mvp is a character id (battle_results.mvp_character_id);
   // in local mode it is the character name. Resolve both.
   const mvpName = allCharacters().find((c) => c.id === battle.mvp)?.name || battle.mvp;
@@ -234,7 +256,7 @@ export default function BattlePage() {
   const done = phase === "victory";
   const cum = cumulativePoints(battle.rounds, revealed);
   const viewedTeam = viewerTeam(battle.teamA.playerIds, battle.teamB.playerIds, user?.id);
-  const viewerLost = viewedTeam !== null && viewedTeam !== battle.winner;
+  const viewerLost = viewedTeam !== null && !isDraw && viewedTeam !== battle.winner;
 
   // Victory-panel auction figures (all from real state — never mock data).
   const priceFor = (id: string): number | null => auction?.history.find((h) => h.characterId === id)?.amount ?? null;
@@ -246,31 +268,63 @@ export default function BattlePage() {
   const sumPrices = (ps: (number | null)[]) => ps.reduce<number>((s, p) => s + (p ?? 0), 0);
   const aSpent = sumPrices(aPrices);
   const bSpent = sumPrices(bPrices);
-  // Best Value: highest rating-per-dollar on the WINNING team, from real
-  // prices paid + real ratings. Omitted when there is no price data. A $0
-  // price is the best possible value (infinite rating-per-dollar), never
-  // a divide-by-zero error.
+  // §20 Power Scaling result for AUCTION battles (auction-only path —
+  // never the simulator): recomputed from the real drafted teams + the
+  // prices actually paid, so MVP, Best Value, Team Power and Synergy are
+  // the §20 figures (§20 weights), not simulator points or rating sums.
+  // On a draw the MVP/Best Value pool is BOTH teams (the lib does that);
+  // prices are passed only when every price is known, so a partial set
+  // can never fake a Best Value. Non-auction battles keep the simulator
+  // record below (auctionResult stays null).
+  const auctionPrices: Record<string, number> = {};
+  if (hasAuctionPrices) {
+    for (const c of [...teamAChars, ...teamBChars]) { const p = priceFor(c.id); if (p !== null) auctionPrices[c.id] = p; }
+  }
+  const toResultFighter = (c: Character) => ({ id: c.id, stats: c.stats, universe: c.universe });
+  const auctionResult = battle.mode === "auction" && teamAChars.length + teamBChars.length > 0
+    ? computeAuctionResult(teamAChars.map(toResultFighter), teamBChars.map(toResultFighter), hasAuctionPrices ? auctionPrices : undefined)
+    : null;
+  const auctionMvp = auctionResult?.mvpId ? [...teamAChars, ...teamBChars].find((c) => c.id === auctionResult.mvpId) ?? null : null;
+  const auctionBestValue = auctionResult?.bestValueId
+    ? [...teamAChars, ...teamBChars].map((c, i) => ({ c, price: (i < teamAChars.length ? aPrices[i] : bPrices[i - teamAChars.length]) as number })).find((x) => x.c.id === auctionResult.bestValueId) ?? null
+    : null;
+  // MVP: the §20 MVP for auction battles (same source the room used to
+  // record the battle), the simulator MVP otherwise.
+  const displayMvpName = auctionMvp ? auctionMvp.name : mvpName;
+  // Best Value: highest rating-per-dollar — §20 Best Value for auction
+  // battles (draw pool = both teams), the winning-team rating-per-dollar
+  // otherwise. A $0 price is the best possible value (infinite
+  // rating-per-dollar), never a divide-by-zero error.
   const winnerChars = battle.winner === "A" ? teamAChars : teamBChars;
   const winnerPrices = battle.winner === "A" ? aPrices : bPrices;
-  const bestValue = hasAuctionPrices
+  const bestValue = auctionBestValue ?? (hasAuctionPrices && !isDraw
     ? winnerChars.map((c, i) => ({ c, price: winnerPrices[i] as number, value: (winnerPrices[i] as number) > 0 ? overallRating(c.stats) / (winnerPrices[i] as number) : Infinity })).sort((x, y) => y.value - x.value)[0] ?? null
-    : null;
+    : null);
   // Highest Purchase (§23): the single most expensive character bought
   // in the match, across both teams. Omitted with no price data.
   const highestPurchase = hasAuctionPrices
     ? [...teamAChars.map((c, i) => ({ c, price: aPrices[i] as number })), ...teamBChars.map((c, i) => ({ c, price: bPrices[i] as number }))].sort((x, y) => y.price - x.price)[0] ?? null
     : null;
-  // XP: the real rule — winner's team +100, loser's +25 — shown for the
-  // VIEWER's outcome, signed-in players only. Guests earn no XP, so no XP
-  // value is shown for them (nor for a non-player viewer).
-  const viewerXp = user && !user.isGuest && viewedTeam !== null ? (viewedTeam === battle.winner ? 100 : 25) : null;
+  // XP: the real rule — winner's team +100, loser's +25, draw +50 each
+  // (§26) — shown for the VIEWER's outcome, signed-in players only.
+  // Guests earn no XP, so no XP value is shown for them (nor for a
+  // non-player viewer). No "Coins" — SPYDEX has no coins system.
+  const viewerXp = user && !user.isGuest && viewedTeam !== null
+    ? (battle.mode === "auction" && isDraw ? AUCTION_DRAW_XP : viewedTeam === battle.winner ? (battle.mode === "auction" ? AUCTION_WIN_XP : 100) : (battle.mode === "auction" ? AUCTION_LOSS_XP : 25))
+    : null;
   // Match Completed: real lots closed / pool size — auction battles only.
-  const matchCompleted = battle.mode === "auction" && auction ? `${auction.history.length}/${auction.pool.length}` : null;
-  // The simulator never ties (winner is always "A" or "B" — a tied round
-  // score falls back to team power), so the title is VICTORY / DEFEAT for
-  // a player viewer; a non-player viewer sees VICTORY for the winner.
+  // poolSize is the match total (9); pool itself is only the revealed
+  // prefix in Supabase mode, so it must not be used as the denominator.
+  const matchCompleted = battle.mode === "auction" && auction ? `${auction.history.length}/${auction.poolSize}` : null;
   const viewerWon = viewedTeam !== null && viewedTeam === battle.winner;
-  const resultTitle = viewedTeam === null ? "VICTORY" : viewerWon ? "VICTORY" : "DEFEAT";
+  const resultTitle = isDraw ? "DRAW" : viewedTeam === null ? "VICTORY" : viewerWon ? "VICTORY" : "DEFEAT";
+  // §20 figures for the facts line (auction only): the final team scores
+  // and the universe-based synergy from auction-result.ts. Non-auction
+  // battles keep the simulator points / rating sums above.
+  const auctionScoreA = auctionResult?.scoreA ?? battle.auctionScores?.a ?? null;
+  const auctionScoreB = auctionResult?.scoreB ?? battle.auctionScores?.b ?? null;
+  const auctionSynA = auctionTeamSynergy(teamAChars.map((c) => c.universe));
+  const auctionSynB = auctionTeamSynergy(teamBChars.map((c) => c.universe));
 
   /** Share Result (§23): copies this battle's link — a real clipboard
       action, like the room page's Copy invite link. */
@@ -389,10 +443,11 @@ export default function BattlePage() {
       </div>
       {done && (
         <motion.div
+          ref={victoryRef}
           initial={reduce ? { opacity: 1 } : { opacity: 0, y: 24, scale: 0.94 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ type: "spring", stiffness: 220, damping: 18 }}
-          className={`sdx-victory glass rounded-2xl p-6 mt-8 glow relative overflow-hidden${resultTitle === "DEFEAT" ? " sdx-vic-defeat" : ""}`}
+          className={`sdx-victory glass rounded-2xl p-6 mt-8 glow relative overflow-hidden${isDraw ? " sdx-vic-draw" : resultTitle === "DEFEAT" ? " sdx-vic-defeat" : ""}`}
           data-testid="battle-victory"
         >
           {!reduce && quality !== "low" && <BattleConfetti />}
@@ -411,39 +466,53 @@ export default function BattlePage() {
             </motion.span>
           ))}
           <span className="sdx-vic-season">❀ SAKURA SEASON IN THE MULTIVERSE</span>
-          <h2 className="sdx-vic-title">{resultTitle}</h2>
-          <p className="sdx-vic-pill">❀ {winnerName} WINS ❀</p>
+          <div className="sdx-vic-title-row">
+            <Laurel />
+            <h2 className="sdx-vic-title" data-testid="victory-heading">{resultTitle}</h2>
+            <Laurel flip />
+          </div>
+          <p className="sdx-vic-pill">{isDraw ? "❀ DRAW ❀" : `❀ ${winnerName} WINS ❀`}</p>
           {/* Kept verbatim for the suites that assert it ("Team A Wins — X",
-              /Wins —/): the winner line under the pill. */}
-          <p className="sdx-vic-winsline">Team {battle.winner} Wins — {winnerName}</p>
+              /Wins —/): the winner line under the pill. A draw gets the
+              equal-scores line instead — never "Team D Wins". */}
+          {isDraw ? (
+            <p className="sdx-vic-winsline">Draw — both teams finish level{auctionScoreA !== null && auctionScoreB !== null ? ` on ${auctionScoreA} vs ${auctionScoreB}` : ""}</p>
+          ) : (
+            <p className="sdx-vic-winsline">Team {battle.winner} Wins — {winnerName}</p>
+          )}
           <p className="sdx-vic-sub">— {battle.mode === "auction" ? "ANIME AUCTION • POWER SCALING" : `${battle.mode.toUpperCase()} BATTLE`} —</p>
           {viewerLost && <p className="sdx-vic-lost">Your team fell this time — rematch and take it back.</p>}
+          {isDraw && <p className="sdx-vic-lost" style={{ color: "var(--color-text)" }}>Equal Power Scaling scores — the match is a draw, +50 XP each.</p>}
           {/* Both teams' drafted lists (real portraits + price paid per
               character when the room's auction prices are known), golden
-              trophy centre. Prices/totals are omitted entirely when the
-              auction data is missing — the panel works for every mode. */}
+              Sakura trophy centre. Prices/totals are omitted entirely when
+              the auction data is missing — the panel works for every mode.
+              Winner panel: golden highlight. Loser: muted. Draw: equal. */}
           <div className="sdx-vic-grid">
-            <VictoryTeamPanel name={battle.teamA.name} chars={teamAChars} prices={aPrices} spent={aSpent} isWinner={battle.winner === "A"} hasPrices={hasAuctionPrices} />
-            <div className="sdx-vic-trophy" aria-hidden><Trophy size={120} /></div>
-            <VictoryTeamPanel name={battle.teamB.name} chars={teamBChars} prices={bPrices} spent={bSpent} isWinner={battle.winner === "B"} hasPrices={hasAuctionPrices} />
+            <VictoryTeamPanel name={battle.teamA.name} chars={teamAChars} prices={aPrices} spent={aSpent} isWinner={battle.winner === "A"} isDraw={isDraw} hasPrices={hasAuctionPrices} />
+            <div className="sdx-vic-trophy"><SakuraTrophy /></div>
+            <VictoryTeamPanel name={battle.teamB.name} chars={teamBChars} prices={bPrices} spent={bSpent} isWinner={battle.winner === "B"} isDraw={isDraw} hasPrices={hasAuctionPrices} />
           </div>
-          {/* MVP strip — all real: MVP from the simulator result, Best Value
-              = highest rating-per-dollar on the winning team, XP = the real
-              +100/+25 rule for the viewer's outcome (signed-in players
-              only; guests earn no XP), Match Completed = real lots closed /
-              pool size (auction battles only). No coins — SPYDEX has none. */}
+          {/* MVP strip — all real: MVP from the §20 result (auction) or the
+              simulator (other modes), Best Value = highest rating-per-dollar
+              (draw pool = both teams), XP = the real +100/+25/+50 rule for
+              the viewer's outcome (signed-in players only; guests earn no
+              XP), Match Completed = real lots closed / pool size (auction
+              battles only). No coins — SPYDEX has none. */}
           <div className="sdx-vic-strip">
-            <span><Crown size={16} /> MVP: <b>{mvpName}</b></span>
+            <span><Crown size={16} /> MVP: <b>{displayMvpName}</b></span>
             {bestValue && <span><Gem size={16} /> Best Value: <b>{bestValue.c.name} (${bestValue.price})</b></span>}
             {highestPurchase && <span><CircleDollarSign size={16} /> Highest Purchase: <b>{highestPurchase.c.name} (${highestPurchase.price})</b></span>}
             {viewerXp !== null && <span><Star size={16} /> XP <b>+{viewerXp}</b></span>}
             {matchCompleted && <span><Check size={16} /> Match Completed <b>{matchCompleted}</b></span>}
           </div>
-          <p className="sdx-vic-facts">Final score {battle.aPoints}–{battle.bPoints} · Team power {aPower} – {bPower} · Synergy {aSyn}/10 – {bSyn}/10 · Rounds {battle.aPoints}–{battle.bPoints}</p>
+          <p className="sdx-vic-facts">{battle.mode === "auction" && auctionScoreA !== null && auctionScoreB !== null
+            ? <>Power Scaling score {auctionScoreA} – {auctionScoreB} · Synergy {auctionSynA}/10 – {auctionSynB}/10 · Match Completed {matchCompleted ?? "9/9"}</>
+            : <>Final score {battle.aPoints}–{battle.bPoints} · Team power {aPower} – {bPower} · Synergy {aSyn}/10 – {bSyn}/10 · Rounds {battle.aPoints}–{battle.bPoints}</>}</p>
           <p className="sdx-vic-explain">{battle.explanation}</p>
           <p className="sdx-vic-disclaimer">Fictional simulation for fun — cross-universe battles are not objective canonical outcomes.</p>
           <div className="sdx-vic-actions">
-            <Link href="/create" className="sdx-vic-btn sdx-vic-btn-ghost"><RotateCcw size={18} /> Rematch — New Room</Link>
+            <Link href="/create" className="sdx-vic-btn sdx-vic-btn-darkgreen"><RotateCcw size={18} /> Rematch — New Room</Link>
             <Link href="/games" className="sdx-vic-btn sdx-vic-btn-green"><Gamepad2 size={18} /> PLAY AGAIN</Link>
             <Link href={`/room/${battle.roomCode}`} className="sdx-vic-btn sdx-vic-btn-pink"><Home size={18} /> RETURN TO LOBBY</Link>
             <Link href={`/results/${battle.id}`} className="sdx-vic-btn sdx-vic-btn-grad">VIEW RESULTS &amp; VOTE</Link>

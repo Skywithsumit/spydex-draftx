@@ -12,6 +12,26 @@ export interface Character {
   image?: string;
   /** $20 Draft Challenge price ($2–$9, from rating — see priceOf in rating.ts). */
   price: number;
+  // ---------- §18 expansion (Worker 3, 2026-12-10) ----------
+  /** Real Defense rating (0–100) — §20 "Defense and Durability" uses this
+   * instead of durability when present. Absent = durability (fallback). */
+  defense?: number;
+  /** Real Hax rating (0–100) — §20 "Abilities and Hax" averages abilities
+   * + hax when present. Absent = abilities alone (fallback). */
+  hax?: number;
+  /** Power tier (Common/Rare/Epic/Legendary/Mythic). Derived from the
+   * overall rating when absent (see powerTierOf below). */
+  powerTier?: string;
+  /** Rarity (Common/Rare/Epic/Legendary/Mythic, §18). Derived from the
+   * overall rating when absent (see rarityNameOf below). */
+  rarity?: "Common" | "Rare" | "Epic" | "Legendary" | "Mythic";
+  /** Team synergy attributes — tags the §20 synergy + team-building UI
+   * can match on (e.g. "Wind Magic", "Leadership"). Absent = universe +
+   * ability keywords (the existing teamSynergy fallback). */
+  synergy?: string[];
+  /** Character thumbnail — the same original portrait file as `image`,
+   * rendered small (portraits are square; no separate crop is stored). */
+  thumbnail?: string;
 }
 
 export const UNIVERSES: Universe[] = [
@@ -37,6 +57,14 @@ export const UNIVERSES: Universe[] = [
   { id: "assassination-classroom", name: "Assassination Classroom", color: "#65A30D", tagline: "A classroom, an unkillable teacher and 3-E." },
   { id: "berserk", name: "Berserk", color: "#991B1B", tagline: "Swords, demons and the Brand of Sacrifice." },
   { id: "jojos-bizarre-adventure", name: "JoJo's Bizarre Adventure", color: "#DB2777", tagline: "Stands, Hamon and bizarre adventures." },
+  // --- §18 expansion (Worker 3, 2026-12-10): the 7 missing spec universes ---
+  { id: "boruto", name: "Boruto", color: "#38BDF8", tagline: "The next generation of shinobi — Karma, Otsutsuki and the new Team 7." },
+  { id: "fate", name: "Fate Series", color: "#F59E0B", tagline: "Heroic Spirits, Masters and the Holy Grail War." },
+  { id: "magi", name: "Magi", color: "#F97316", tagline: "Djinn, kings and the labyrinths of Sindria." },
+  { id: "umineko", name: "Umineko", color: "#8B5CF6", tagline: "Witches, the endless witch's game and red truth." },
+  { id: "re-zero", name: "Re:Zero", color: "#EC4899", tagline: "Return by Death, spirits and the royal selection." },
+  { id: "overlord", name: "Overlord", color: "#7C3AED", tagline: "The undead king and the Great Tomb of Nazarick." },
+  { id: "mob-psycho-100", name: "Mob Psycho 100", color: "#22C55E", tagline: "Psychic power, 100% explosion and self-control." },
 ];
 
 type Row = [id: string, name: string, universe: string, form: string, desc: string, atk: number, spd: number, dur: number, abl: number, int: number, exp: number, abilities: string, strengths: string, weaknesses: string];
@@ -133,6 +161,20 @@ const ROWS: Row[] = [
   ["itachi", "Itachi Uchiha", "naruto", "Base", "The prodigy who carried the Uchiha's burden alone.", 92, 92, 82, 96, 98, 95, "Tsukuyomi, Amaterasu, Susanoo", "Genjutsu beyond measure", "Dying body, failing eyes"],
   ["beerus", "Beerus", "dragon-ball", "Base", "The God of Destruction, who naps between universes.", 99, 96, 95, 97, 90, 99, "Hakai, God Ki, Destruction", "Can erase anything", "Lazy, loves good food"],
   ["ace", "Portgas D. Ace", "one-piece", "Base", "The fire-fist pirate, Whitebeard's second division commander.", 90, 88, 84, 90, 82, 86, "Flame-Flame Fruit, Fire Fist, Haki", "Burning logia power", "Reckless loyalty"],
+  // --- §18 expansion: the 5 reference-video/image characters first ---
+  // (Magi/Sinbad, Umineko/Featherine, Fate/Artoria, HxH/Chrollo,
+  // Bleach/Ichibe — all appear in the supplied auction video/images),
+  // then one anchor character per remaining missing universe.
+  ["sinbad", "Sinbad", "magi", "Base", "The King of Sindria — the man who conquered seven labyrinths and commands seven Djinn.", 93, 90, 88, 96, 95, 94, "Djinn Equip, Magoi Manipulation, Bararaq Saiqa", "Seven Djinn, unmatched charisma", "Overuses Magoi in long wars"],
+  ["featherine", "Featherine Augustus Aurora", "umineko", "Witch of Theatergoing", "The Witch of Theatergoing — an author-god who edits the story itself.", 99, 95, 92, 100, 100, 100, "Plot Manipulation, Red Truth, Memory Device", "Rewrites the narrative itself", "Boredom is her only weakness"],
+  ["artoria", "Artoria Pendragon", "fate", "Saber", "The King of Knights — Excalibur's light, a sword sworn to protect Britain.", 94, 90, 90, 95, 88, 95, "Excalibur, Mana Burst, Instinct", "Holy sword, peerless honour", "Mana-hungry Noble Phantasm"],
+  ["chrollo", "Chrollo Lucilfer", "hunter-x-hunter", "Base", "Leader of the Phantom Troupe — he steals the Nen of others and turns it against them.", 90, 92, 84, 97, 96, 92, "Skill Hunter, Indoor Fish, Fun Fun Cloth", "Steals any ability he sees", "Needs the book open to use stolen skills"],
+  ["ichibe", "Ichibe Hyosube", "bleach", "Base", "Leader of the Royal Guard — the monk who named all things in the Soul Society.", 95, 93, 90, 98, 94, 99, "Ichimonji, Name Manipulation, Futen Daisatsuryo", "Names and erases power itself", "Power sealed by his own rules"],
+  // --- One anchor per remaining missing universe ---
+  ["boruto", "Boruto Uzumaki", "boruto", "Base", "Naruto's son — a prodigy carrying the Karma seal and the Jogan's hidden eye.", 84, 88, 80, 90, 82, 78, "Karma, Rasengan, Jogan", "Prodigy speed, Karma power", "Karma can take him over"],
+  ["emilia", "Emilia", "re-zero", "Base", "The half-elf royal candidate — spirit arts and the ice of the frozen forest.", 86, 84, 84, 93, 82, 76, "Spirit Arts, Ice Magic, Puck Contract", "Vast mana, spirit bond", "Mana drain in long fights"],
+  ["ainz", "Ainz Ooal Gown", "overlord", "Base", "The undead king of Nazarick — a supreme being wielding death itself.", 96, 88, 94, 99, 96, 97, "The Goal of All Life is Death, Grasp Heart, Time Stop", "Instant-death magic, vast arsenal", "Overthinks every move"],
+  ["mob", "Shigeo Kageyama", "mob-psycho-100", "100% Explosion", "Mob — the quiet psychic whose power erupts at 100%.", 97, 90, 92, 98, 74, 80, "Telekinesis, ???%, Psychic Explosion", "Overwhelming psychic force", "Must never lose control"],
 ];
 
 /** Characters that have a generated portrait in /public/characters/.
@@ -161,18 +203,100 @@ const WITH_IMAGE = new Set([
   "netero", "asta", "yuno", "yami",
   "jinwoo", "denji", "makima", "power",
   "kaneki", "touka", "natsu", "erza", "gray",
+  // §18 expansion (Worker 3): original portraits generated for the 9 new
+  // characters (public/characters/<id>.jpg) — never supplied crops or
+  // copyrighted art.
+  "sinbad", "featherine", "artoria", "chrollo", "ichibe",
+  "boruto", "emilia", "ainz", "mob",
 ]);
+
+// ---------- §18 expansion values (Worker 3) ----------
+// Explicit defense / hax / power tier / rarity / synergy for the 9 new
+// characters. These are configurable game-balancing values (spec §18),
+// NOT fixed auction purchase prices — characters never have a price in
+// auction (lots start at $0). The original 83 characters have NO explicit
+// values here: their defense falls back to durability and their hax to
+// abilities (see defenseOf/haxOf + auctionCharacterScore), their tier /
+// rarity derive from the overall rating (powerTierOf / rarityNameOf),
+// and their synergy derives from universe + ability keywords
+// (teamSynergy in rating.ts). Adding explicit values for the original 83
+// is future work — the fallback keeps every existing score identical.
+export interface CharacterExpansion {
+  defense: number;
+  hax: number;
+  powerTier: string;
+  rarity: "Common" | "Rare" | "Epic" | "Legendary" | "Mythic";
+  synergy: string[];
+}
+
+export const CHARACTER_EXPANSION: Record<string, CharacterExpansion> = {
+  sinbad: { defense: 88, hax: 90, powerTier: "Legendary", rarity: "Legendary", synergy: ["Wind Magic", "King's Vessel", "Leadership"] },
+  featherine: { defense: 92, hax: 100, powerTier: "Mythic", rarity: "Mythic", synergy: ["Reality Warping", "Story Control", "Witchcraft"] },
+  artoria: { defense: 90, hax: 85, powerTier: "Legendary", rarity: "Legendary", synergy: ["Holy Sword", "Mana Burst", "Knight's Honour"] },
+  chrollo: { defense: 84, hax: 92, powerTier: "Legendary", rarity: "Legendary", synergy: ["Ability Theft", "Troupe Tactics", "Nen Mastery"] },
+  ichibe: { defense: 90, hax: 95, powerTier: "Legendary", rarity: "Legendary", synergy: ["Name Power", "Royal Guard", "Kido Mastery"] },
+  boruto: { defense: 80, hax: 82, powerTier: "Epic", rarity: "Epic", synergy: ["Karma", "Prodigy", "Team 7"] },
+  emilia: { defense: 84, hax: 88, powerTier: "Epic", rarity: "Epic", synergy: ["Spirit Arts", "Ice Magic", "Royal Candidate"] },
+  ainz: { defense: 94, hax: 96, powerTier: "Mythic", rarity: "Mythic", synergy: ["Death Magic", "Undead Army", "Supreme Being"] },
+  mob: { defense: 92, hax: 90, powerTier: "Mythic", rarity: "Mythic", synergy: ["Psychic Power", "100% Explosion", "Self-Control"] },
+};
+
+/** Power tier from the overall rating (§18; unified scale — the audit's
+ * Phase 1 calls for Common/Rare/Epic/Legendary/Mythic, so rarity and
+ * tier share these cutoffs). */
+export function powerTierOf(rating: number): string {
+  if (rating >= 95) return "Mythic";
+  if (rating >= 90) return "Legendary";
+  if (rating >= 85) return "Epic";
+  if (rating >= 78) return "Rare";
+  return "Common";
+}
+
+/** Rarity name from the overall rating (same cutoffs as powerTierOf). */
+export function rarityNameOf(rating: number): "Common" | "Rare" | "Epic" | "Legendary" | "Mythic" {
+  return powerTierOf(rating) as "Common" | "Rare" | "Epic" | "Legendary" | "Mythic";
+}
+
+/** Resolved Defense rating: explicit §18 value, else durability. */
+export function defenseOf(c: Character): number {
+  return c.defense ?? c.stats.durability;
+}
+
+/** Resolved Hax rating: explicit §18 value, else abilities. */
+export function haxOf(c: Character): number {
+  return c.hax ?? c.stats.abilities;
+}
+
+/** Resolved power tier: explicit value, else derived from the rating. */
+export function resolvedPowerTier(c: Character): string {
+  return c.powerTier ?? powerTierOf(ratingOf(c));
+}
+
+/** Resolved rarity: explicit value, else derived from the rating. */
+export function resolvedRarity(c: Character): "Common" | "Rare" | "Epic" | "Legendary" | "Mythic" {
+  return c.rarity ?? rarityNameOf(ratingOf(c));
+}
 
 export const CHARACTERS: Character[] = ROWS.map(([id, name, universe, form, description, attack, speed, durability, abilities, intelligence, experience, ab, st, wk]) => {
   const stats: Stats = { attack, speed, durability, abilities, intelligence, experience };
+  const ext = CHARACTER_EXPANSION[id];
+  if (ext) {
+    // §18 ratings live ON the stats object too, so every consumer that
+    // already passes c.stats through (room page fighters, §20 scoring)
+    // picks them up with no call-site change.
+    stats.defense = ext.defense;
+    stats.hax = ext.hax;
+  }
   return {
     id, name, universe, form, description,
     image: WITH_IMAGE.has(id) ? `/characters/${id}.jpg` : undefined,
+    thumbnail: WITH_IMAGE.has(id) ? `/characters/${id}.jpg` : undefined,
     price: priceOfStats(stats),
     stats,
     abilities: ab.split(", ").map((s) => s.trim()),
     strengths: st.split(", ").map((s) => s.trim()),
     weaknesses: wk.split(", ").map((s) => s.trim()),
+    ...(ext ? { defense: ext.defense, hax: ext.hax, powerTier: ext.powerTier, rarity: ext.rarity, synergy: ext.synergy } : {}),
   };
 });
 

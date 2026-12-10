@@ -81,10 +81,25 @@ export function validateCompleteBattleArgs(battleId: string, winner: string, aPo
   return null;
 }
 
+/** Auction §20 result args (complete_auction_result, migration 0029).
+ * Winner may be "D" (draw — equal scores); scores are the 0–100 §20 team
+ * scores at 0.1 precision, so they need not be integers. */
+export function validateCompleteAuctionResultArgs(battleId: string, winner: string, aScore: number, bScore: number, mvp: string | null): RpcError {
+  if (!isUuid(battleId)) return "invalid-battle-id";
+  if (!["A", "B", "D"].includes(winner)) return "invalid-winner";
+  if (!Number.isFinite(aScore) || !Number.isFinite(bScore) || aScore < 0 || bScore < 0 || aScore > 100 || bScore > 100) return "invalid-points";
+  if (mvp !== null && (typeof mvp !== "string" || mvp.length === 0)) return "invalid-mvp";
+  return null;
+}
+
 export function validateCreateBattleArgs(roomCode: string, mode: string, teamA: string[], teamB: string[], charsA: string[], charsB: string[]): RpcError {
   if (!validateRoomCode(roomCode)) return "invalid-room-code";
   if (!["draft", "1v1", "team", "budget", "auction"].includes(mode)) return "invalid-mode";
-  if (!teamA.length || !teamB.length || !charsA.length || !charsB.length) return "empty-team";
+  if (!teamA.length || !teamB.length) return "empty-team";
+  // Auction only: a team may legitimately hold ZERO characters — one
+  // player can win all 9 lots (the other scores 0 and loses). Every other
+  // mode still needs a non-empty team on both sides.
+  if (mode !== "auction" && (!charsA.length || !charsB.length)) return "empty-team";
   if ([...teamA, ...teamB, ...charsA, ...charsB].some((x) => typeof x !== "string" || x.length === 0)) return "invalid-character";
   return null;
 }
@@ -105,10 +120,13 @@ export function validateRoundsArgs(battleId: string, rounds: BattleRoundInput[])
   return null;
 }
 
-/** Team size a room mode allows. 1v1 is one character each; budget and
- * auction are fixed 5-pick teams; draft/team take the requested size
- * (clamped 1–5). Used by the create page so a "1v1" room can never draft
- * a 5-character team (audit defect, Phase 0). */
+/** Team size a room mode allows. 1v1 is one character each; budget is a
+ * fixed 5-pick team. Auction rooms still carry teamSize 5 as a legacy
+ * room field (the rooms.team_size column requires 1–5) — but the Classic
+ * auction engine itself has NO team cap: a player may win any number of
+ * the 9 lots. Draft/team take the requested size (clamped 1–5). Used by
+ * the create page so a "1v1" room can never draft a 5-character team
+ * (audit defect, Phase 0). */
 export function resolveTeamSizeForMode(mode: string, requested: number): number {
   if (mode === "budget" || mode === "auction") return BUDGET_TEAM_SIZE;
   if (mode === "1v1") return 1;

@@ -3,13 +3,14 @@
 //   mv .env.local .env.local.keep && npm run build && npm start -- -p 3102   (one shell)
 //   node scripts/e2e-animated-auction.mjs                                     (another)
 //   kill the server by PID; mv .env.local.keep .env.local && npm run build (restore Supabase mode)
-// Verifies, in a real browser: the $1 starting bid + fixed $20 balance
-// (no picker), the lot pop animation, a human $1 bid winning a lot and the
+// Verifies, in a real browser: the $0 starting price ($1 first bid) +
+// fixed $20 balance (no picker), the lot pop animation, a human $1 bid
+// winning a lot and the
 // "YOU GOT!" celebration (desktop + mobile), the bot outbidding the human
 // ("Outbid!" banner) and then winning the lot ("SOLD" stamp), the sound
 // toggle in Settings + the mute button in the auction room, and the battle
-// page (VS clash intro, round-by-round reveal, skip to result, winner
-// celebration). Desktop 1440 + mobile 390, 0 overflow, 0 app console/page
+// page (VS clash intro, the single §20 summary round, skip to result,
+// winner celebration). Desktop 1440 + mobile 390, 0 overflow, 0 app console/page
 // errors. Screenshots + a screen recording land in
 // docs/live-preview/animated-auction/.
 import { chromium } from "playwright-core";
@@ -31,7 +32,7 @@ const seedUser = `(() => {
   localStorage.setItem("sdx_votes", "[]");
 })();`;
 
-const POOL = ["beerus", "goku-ui", "gojo", "saitama", "sukuna", "naruto-kcm", "luffy-gear5", "ichigo-bankai", "goku-base", "light-yagami"];
+const POOL = ["beerus", "goku-ui", "gojo", "saitama", "sukuna", "naruto-kcm", "luffy-gear5", "ichigo-bankai", "goku-base"];
 
 const mkRoom = (code, extra) => ({
   code, name: "Animated Auction Test", hostId: "demo-user", hostName: "DemoDrafter",
@@ -48,7 +49,7 @@ const soloRoom = mkRoom("ANIM01", {
     players: ["demo-user"], pool: POOL, index: 0, status: "running", current: "beerus",
     endsAt: 0, highBid: null, bids: [],
     balances: { "demo-user": 20 }, wins: { "demo-user": [] }, unsold: [], history: [],
-    startedAt: 0,
+    startedAt: 0, poolSize: 9, turnPlayerId: "demo-user", openingPlayerId: "demo-user", version: 0,
   },
 });
 const seedSolo = seedUser.replace(`localStorage.setItem("sdx_rooms", "[]");`, `localStorage.setItem("sdx_rooms", JSON.stringify([${JSON.stringify(soloRoom)}]));`) +
@@ -62,24 +63,24 @@ const botRoom = mkRoom("ANIM02", {
     players: ["demo-user", "bot-1"], pool: POOL, index: 0, status: "running", current: "beerus",
     endsAt: 0, highBid: null, bids: [],
     balances: { "demo-user": 20, "bot-1": 20 }, wins: { "demo-user": [], "bot-1": [] }, unsold: [], history: [],
-    startedAt: 0,
+    startedAt: 0, poolSize: 9, turnPlayerId: "demo-user", openingPlayerId: "demo-user", version: 0,
   },
 });
 const seedBot = seedUser.replace(`localStorage.setItem("sdx_rooms", "[]");`, `localStorage.setItem("sdx_rooms", JSON.stringify([${JSON.stringify(botRoom)}]));`) +
   `(() => { const rooms = JSON.parse(localStorage.getItem("sdx_rooms")); const r = rooms[0]; const now = Date.now(); r.auction.endsAt = now + 20000; r.auction.startedAt = now; localStorage.setItem("sdx_rooms", JSON.stringify(rooms)); })();`;
 
-// Auction-complete room: 5 wins each, ready to battle.
+// Auction-complete room: 9 lots, 5 wins user / 4 wins bot, ready to battle.
 const doneRoom = mkRoom("ANIM03", {
   status: "lobby",
   players: [{ id: "demo-user", name: "DemoDrafter" }, bot1],
   auction: {
-    players: ["demo-user", "bot-1"], pool: POOL, index: 10, status: "done", current: null,
+    players: ["demo-user", "bot-1"], pool: POOL, poolSize: 9, index: 9, status: "done", current: null,
     endsAt: 0, highBid: null, bids: [],
-    balances: { "demo-user": 5, "bot-1": 8 },
-    wins: { "demo-user": ["beerus", "goku-ui", "gojo", "saitama", "sukuna"], "bot-1": ["naruto-kcm", "luffy-gear5", "ichigo-bankai", "goku-base", "light-yagami"] },
+    balances: { "demo-user": 5, "bot-1": 9 },
+    wins: { "demo-user": ["beerus", "goku-ui", "gojo", "saitama", "sukuna"], "bot-1": ["naruto-kcm", "luffy-gear5", "ichigo-bankai", "goku-base"] },
     unsold: [],
-    history: POOL.map((id, i) => ({ characterId: id, winnerId: i < 5 ? "demo-user" : "bot-1", amount: i < 5 ? [5, 4, 3, 2, 1][i] : [4, 3, 2, 2, 1][i - 5] })),
-    startedAt: 0,
+    history: POOL.map((id, i) => ({ characterId: id, winnerId: i < 5 ? "demo-user" : "bot-1", amount: i < 5 ? [5, 4, 3, 2, 1][i] : [4, 3, 2, 2][i - 5] })),
+    startedAt: 0, turnPlayerId: null, openingPlayerId: "demo-user", version: 9,
   },
 });
 const seedDone = seedUser.replace(`localStorage.setItem("sdx_rooms", "[]");`, `localStorage.setItem("sdx_rooms", JSON.stringify([${JSON.stringify(doneRoom)}]));`);
@@ -131,13 +132,15 @@ const browser = await chromium.launch({ executablePath: exe });
   const page = await ctx.newPage();
   trackErrors(page, "yougot-desktop");
   await page.goto(`${BASE}/room/ANIM01`, { waitUntil: "networkidle" });
-  await page.getByText(/Lot 1\/10/).waitFor({ timeout: 10000 });
+  await page.getByText(/Lot 1\/9/).waitFor({ timeout: 10000 });
   check("yougot: lot 1 shows Beerus", (await page.getByText("Beerus").first().count()) > 0);
   const balanceText = await page.locator("div.glass", { hasText: "YOUR AUCTION BALANCE" }).textContent();
   check("yougot: balance is the fixed $20", (balanceText || "").includes("$20"), balanceText?.slice(0, 160) || "");
-  check("yougot: starting bid chip shows $1", (await page.getByText("Starting bid").count()) > 0 && (await page.textContent("body") || "").includes("Starting bid"));
-  const bidInput = page.locator('input[type="number"]');
-  check("yougot: bid input defaults to $1", (await bidInput.inputValue()) === "1", await bidInput.inputValue());
+  // The Starting-bid chip was REMOVED (Worker 2, 2026-12-10 — the bid pill
+  // already says UP FOR AUCTION $0, so the chip was redundant): assert the
+  // removal, not the old chip.
+  check("yougot: no Starting-bid badge (auction starts at $0)", (await page.getByText("Starting bid").count()) === 0 && ((await page.locator(".sdx-auc-bidpill").textContent()) || "").includes("$0"));
+  check("yougot: no bid-amount input (bids are exactly +$1)", (await page.locator('input[type="number"]').count()) === 0);
   // Room mute button: off then on again (ends ON, so the win fanfare path runs).
   const mute = page.getByRole("button", { name: "Mute sound effects" });
   await mute.waitFor({ timeout: 5000 });
@@ -145,17 +148,18 @@ const browser = await chromium.launch({ executablePath: exe });
   check("yougot: room mute button turns sound off", (await page.evaluate(() => localStorage.getItem("sdx-sound"))) === "false");
   await page.getByRole("button", { name: "Unmute sound effects" }).click();
   check("yougot: room mute button turns sound back on", (await page.evaluate(() => localStorage.getItem("sdx-sound"))) === "true");
-  await page.getByRole("button", { name: "BID", exact: true }).click();
+  await page.getByRole("button", { name: "+$1", exact: true }).click();
   await page.getByText("You are winning this lot at $1.").waitFor({ timeout: 5000 });
   check("yougot: human $1 bid accepted, winning at $1", true);
-  // Lot closes ~12s after load; the winner pays $1 and the celebration fires.
-  await page.getByText("YOU GOT!").waitFor({ timeout: 15000 });
+  // The $1 bid reset the timer to 20s, so the lot closes ~20s after the
+  // bid; the winner pays $1 and the celebration fires.
+  await page.getByText("YOU GOT!").waitFor({ timeout: 30000 });
   check("yougot: YOU GOT! celebration appears on a local win", true);
   await page.waitForTimeout(600);
   await page.screenshot({ path: path.join(OUT, "01-you-got-desktop.png") });
   check("yougot: celebration shows the character + $1 paid", (await page.textContent("body") || "").includes("won for"));
   await page.getByRole("button", { name: "Next lot →" }).click();
-  await page.getByText(/Lot 2\/10/).waitFor({ timeout: 10000 });
+  await page.getByText(/Lot 2\/9/).waitFor({ timeout: 10000 });
   check("yougot: next lot starts after dismissing", true);
   await page.waitForTimeout(900); // let the balance count-down animation finish
   const afterText = await page.locator("div.glass", { hasText: "YOUR AUCTION BALANCE" }).textContent();
@@ -171,10 +175,10 @@ const browser = await chromium.launch({ executablePath: exe });
   const page = await ctx.newPage();
   trackErrors(page, "yougot-mobile");
   await page.goto(`${BASE}/room/ANIM01`, { waitUntil: "networkidle" });
-  await page.getByText(/Lot 1\/10/).waitFor({ timeout: 10000 });
-  await page.getByRole("button", { name: "BID", exact: true }).click();
+  await page.getByText(/Lot 1\/9/).waitFor({ timeout: 10000 });
+  await page.getByRole("button", { name: "+$1", exact: true }).click();
   await page.getByText("You are winning this lot at $1.").waitFor({ timeout: 5000 });
-  await page.getByText("YOU GOT!").waitFor({ timeout: 15000 });
+  await page.getByText("YOU GOT!").waitFor({ timeout: 30000 });
   check("yougot-mobile: YOU GOT! celebration appears", true);
   await page.waitForTimeout(600);
   await page.screenshot({ path: path.join(OUT, "02-you-got-mobile.png") });
@@ -189,9 +193,9 @@ const browser = await chromium.launch({ executablePath: exe });
   const page = await ctx.newPage();
   trackErrors(page, "outbid");
   await page.goto(`${BASE}/room/ANIM02`, { waitUntil: "networkidle" });
-  await page.getByText(/Lot 1\/10/).waitFor({ timeout: 10000 });
+  await page.getByText(/Lot 1\/9/).waitFor({ timeout: 10000 });
   // Bid $1 fast, before the bot's 1.5–4s counter-bid.
-  await page.getByRole("button", { name: "BID", exact: true }).click();
+  await page.getByRole("button", { name: "+$1", exact: true }).click();
   await page.getByText("You are winning this lot at $1.").waitFor({ timeout: 5000 });
   check("outbid: human $1 bid accepted first", true);
   // The bot counters at $2 — the human must notice it.
@@ -232,20 +236,19 @@ const browser = await chromium.launch({ executablePath: exe });
   await page.getByText("Battle Rounds").waitFor({ timeout: 10000 });
   check("battle: VS clash intro shows both teams", (await page.textContent("body") || "").includes("VS"));
   check("battle: Skip to result button is offered while rounds reveal", (await page.getByRole("button", { name: "Skip to result" }).count()) === 1);
-  // Let at least one round reveal on its own, then skip the rest. The first
-  // card lands ~3.9s+ after the heading (2.8s intro + 1.1s reveal at high
-  // quality, plus load overhead — probed at +5.4s), so wait for the card
-  // instead of a fixed 2.5s sleep: the fixed wait failed this check 29/30
-  // on the PRISTINE tree too (verified 2026-12-10 by stashing the battle
-  // page, rebuilding and re-running). Same intent, no weakening — the
-  // count below still requires a round to have revealed on its own.
+  // Auction battles record ONE §20 summary round (not the simulator's
+  // 6 rounds), so the rounds phase lasts ~1.7–3s: the single round must
+  // reveal on its own, and Skip may already be gone by the time the
+  // screenshot lands — click it only if it is still there, otherwise the
+  // battle advanced to victory on its own (both paths end at "Wins —").
   await page.locator(".glass.rounded-xl").first().waitFor({ timeout: 15000 });
   const revealedBefore = await page.locator(".glass.rounded-xl").count();
-  check("battle: rounds reveal one at a time (at least one shown)", revealedBefore >= 1, String(revealedBefore));
+  check("battle: the §20 summary round reveals (Power Scaling result)", revealedBefore >= 1 && ((await page.textContent("body")) || "").includes("Power Scaling"), String(revealedBefore));
   await page.screenshot({ path: path.join(OUT, "05-battle-reveal-desktop.png") });
-  await page.getByRole("button", { name: "Skip to result" }).click();
+  const skip = page.getByRole("button", { name: "Skip to result" });
+  if (await skip.count()) await skip.click();
   await page.getByText(/Wins —/).waitFor({ timeout: 5000 });
-  check("battle: winner celebration appears after skipping to the result", true);
+  check("battle: winner celebration appears after the single-round result", true);
   await page.waitForTimeout(600);
   await page.screenshot({ path: path.join(OUT, "06-battle-winner-desktop.png") });
   check("battle: no horizontal overflow (desktop)", await overflow(page));

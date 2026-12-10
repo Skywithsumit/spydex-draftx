@@ -2,7 +2,14 @@
 // Overall = Attack*0.25 + Speed*0.15 + Durability*0.15 + Abilities*0.20 + Intelligence*0.10 + Experience*0.15
 // These are game-balancing estimates, not official canonical anime power measurements.
 
-export interface Stats { attack: number; speed: number; durability: number; abilities: number; intelligence: number; experience: number; }
+export interface Stats { attack: number; speed: number; durability: number; abilities: number; intelligence: number; experience: number;
+  /** §18 (Anime Auction): real Defense rating when present — the §20
+   * "Defense and Durability" component uses this instead of durability.
+   * Absent = durability (the documented fallback; see auction-result.ts). */
+  defense?: number;
+  /** §18: real Hax rating when present — the §20 "Abilities and Hax"
+   * component averages abilities + hax. Absent = abilities alone. */
+  hax?: number; }
 
 export const WEIGHTS: Stats = { attack: 0.25, speed: 0.15, durability: 0.15, abilities: 0.20, intelligence: 0.10, experience: 0.15 };
 

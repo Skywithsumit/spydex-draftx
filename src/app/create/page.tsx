@@ -7,10 +7,18 @@ import { Swords, Globe, Users, Timer, Eye, Pencil, ArrowRight, Coins, Shuffle, Z
 import { getSession, genRoomCode, upsertRoom, useBrowserValue, type Room, type User } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
 import { createRoomInDb } from "@/lib/supabase";
-import { UNIVERSES } from "@/lib/data";
+import { UNIVERSES, CHARACTERS } from "@/lib/data";
 import { BUDGET_AMOUNT } from "@/lib/rating";
-import { AUCTION_BALANCE, AUCTION_POOL_SIZE, AUCTION_TEAM_SIZE } from "@/lib/auction";
+import { AUCTION_BALANCE, AUCTION_POOL_SIZE } from "@/lib/auction";
 import { resolveTeamSizeForMode } from "@/lib/mode";
+import {
+  AUCTION_MODE_LABELS,
+  DEFAULT_CUSTOM_CONFIG,
+  resolveAuctionConfig,
+  validateCustomConfig,
+  type AuctionCustomConfig,
+  type AuctionModeId,
+} from "@/lib/auction-modes";
 
 // ---------- Quick presets (real: applying one rewrites the form) ----------
 // Standard Draft = the reference defaults (3 rounds, 2 players, 60s, public).
@@ -39,6 +47,27 @@ export default function CreatePage() {
     [mode, authUser, localUser],
   );
   const [form, setForm] = useState({ name: "", mode: "draft" as Room["mode"], universe: "all", teamSize: 3, playerLimit: 2, timerSec: 60, isPublic: true });
+  // Anime Auction variant (§27) + host Custom settings (§28). Default is
+  // Classic ($20 / 9 lots / 20 s, no abilities) — see resolveAuctionConfig.
+  const [auctionVariant, setAuctionVariant] = useState<AuctionModeId>("classic");
+  const [customConfig, setCustomConfig] = useState<AuctionCustomConfig>({ ...DEFAULT_CUSTOM_CONFIG });
+  const resolvedAuction = useMemo(() => {
+    try {
+      return resolveAuctionConfig(
+        auctionVariant,
+        auctionVariant === "custom" ? customConfig : null,
+        auctionVariant === "single" ? customConfig.singleUniverse ?? null : null,
+      );
+    } catch {
+      return null;
+    }
+  }, [auctionVariant, customConfig]);
+  const customProblems = auctionVariant === "custom" ? validateCustomConfig(customConfig) : [];
+  // Single Anime: most series hold fewer than 9 characters (Dragon Ball:
+  // 7, Bleach: 6) — the match auctions every character in the series, so
+  // the displayed lot count is the series size, not 9.
+  const singleUniverseCount = customConfig.singleUniverse ? CHARACTERS.filter((c) => c.universe === customConfig.singleUniverse).length : 0;
+  const displayLots = auctionVariant === "single" && singleUniverseCount > 0 ? Math.min(resolvedAuction?.lots ?? 9, singleUniverseCount) : resolvedAuction?.lots ?? AUCTION_POOL_SIZE;
   // Auction starting balance: fixed $20 per player — no picker, no choice
   // (Sumit confirmed 2026-12-08; migration 0017 enforces it server-side).
   const [err, setErr] = useState("");
@@ -94,14 +123,57 @@ export default function CreatePage() {
     const budget = isBudget ? BUDGET_AMOUNT : null;
     const auctionBalanceValue = isAuction ? AUCTION_BALANCE : null;
     const playerLimit = isAuction ? 2 : isBudget ? Math.min(form.playerLimit, 5) : form.playerLimit;
+    // Anime Auction variant (§27–§28): resolve the mode config now so an
+    // invalid Custom setup (or a Single Anime match with no series) fails
+    // here with a plain message instead of creating a broken room.
+    const isPractice = isAuction && auctionVariant === "practice";
+    let auctionCfg: AuctionCustomConfig | null = null;
+    if (isAuction) {
+      try {
+        resolveAuctionConfig(
+          auctionVariant,
+          auctionVariant === "custom" ? customConfig : null,
+          auctionVariant === "single" ? customConfig.singleUniverse ?? null : null,
+        );
+        auctionCfg = auctionVariant === "custom" ? customConfig : auctionVariant === "single" ? { ...DEFAULT_CUSTOM_CONFIG, animePool: "single", singleUniverse: customConfig.singleUniverse ?? null } : null;
+      } catch (err) {
+        setBusy(false);
+        setErr(err instanceof Error ? err.message : "Invalid auction settings.");
+        return;
+      }
+      if (auctionVariant === "custom") {
+        const problems = validateCustomConfig(customConfig).filter(
+          (p) => !p.startsWith("Custom anime selection") && !p.startsWith("Custom character pool"),
+        );
+        if (problems.length > 0) { setBusy(false); setErr(problems.join(" ")); return; }
+      }
+    }
+    // Practice Auction is LOCAL-MODE ONLY (the bot opponent lives in this
+    // browser; Supabase rooms have no bot player and no fake opponent is
+    // ever created server-side). A Practice room is therefore always a
+    // local room with the bot already added — even when the app is in
+    // Supabase mode — and the room page labels the bot everywhere.
+    if (isPractice) {
+      const botName = "KiraBot";
+      const room: Room = {
+        code, name, hostId: user.id, hostName: user.username, mode: "auction", universe: "all",
+        teamSize, rounds: teamSize, timerSec: form.timerSec, playerLimit: 2, isPublic: form.isPublic,
+        budget: null, auctionBalance: AUCTION_BALANCE, status: "lobby",
+        players: [{ id: user.id, name: user.username }, { id: `bot-${Date.now()}`, name: botName, isBot: true }],
+        draft: null, auctionMode: "practice", auctionConfig: null, isPractice: true,
+        createdAt: new Date().toISOString(),
+      };
+      upsertRoom(room); setBusy(false); router.push(`/room/${code}`);
+      return;
+    }
     if (mode === "supabase") {
-      const res = await createRoomInDb({ code, name, hostId: user.id, mode: form.mode, universe, teamSize, playerLimit, timerSec: form.timerSec, isPublic: form.isPublic, budget, auctionBalance: auctionBalanceValue });
+      const res = await createRoomInDb({ code, name, hostId: user.id, mode: form.mode, universe, teamSize, playerLimit, timerSec: form.timerSec, isPublic: form.isPublic, budget, auctionBalance: auctionBalanceValue, auctionMode: isAuction ? auctionVariant : undefined, auctionConfig: auctionCfg ? (auctionCfg as unknown as Record<string, unknown>) : undefined, isPractice: false });
       setBusy(false);
       if (!res.ok) { setErr(res.error || "Could not create the room in Supabase."); return; }
       router.push(`/room/${code}`);
       return;
     }
-    const room: Room = { code, name, hostId: user.id, hostName: user.username, mode: form.mode, universe, teamSize, rounds: teamSize, timerSec: form.timerSec, playerLimit, isPublic: form.isPublic, budget, auctionBalance: auctionBalanceValue, status: "lobby", players: [{ id: user.id, name: user.username }], draft: null, createdAt: new Date().toISOString() };
+    const room: Room = { code, name, hostId: user.id, hostName: user.username, mode: form.mode, universe, teamSize, rounds: teamSize, timerSec: form.timerSec, playerLimit, isPublic: form.isPublic, budget, auctionBalance: auctionBalanceValue, status: "lobby", players: [{ id: user.id, name: user.username }], draft: null, auctionMode: isAuction ? auctionVariant : undefined, auctionConfig: auctionCfg, isPractice: false, createdAt: new Date().toISOString() };
     upsertRoom(room); setBusy(false); router.push(`/room/${code}`);
   };
   const field = "w-full mt-1 bg-[#506e53] border border-[#58765a] rounded-lg px-3 py-2.5 text-white placeholder:text-white/40 focus:border-[#e49ab2] focus:ring-2 focus:ring-[#e49ab2]/40 focus:outline-none";
@@ -197,10 +269,59 @@ export default function CreatePage() {
             {is1v1 && <p className="text-xs text-accent bg-[#f2a0bc]/10 border border-[#f2a0bc]/30 rounded-lg px-3 py-2">1v1 Character Battle — one character each, head to head. The winner of the single round takes the battle.</p>}
             {isBudget && <p className="text-xs text-gold bg-amber-400/10 border border-amber-400/30 rounded-lg px-3 py-2">$20 Draft Challenge — each player builds a 5-character team within a ${BUDGET_AMOUNT} budget (2–5 players). Character prices ($2–$9) come from their ratings; picks that break the budget are blocked, and the draft can never deadlock.</p>}
             {isAuction && <div>
-              <p className="text-sm font-bold flex items-center gap-1.5"><Coins size={14} className="text-accent" /> Starting balance per player: ${AUCTION_BALANCE} (fixed)</p>
-              <p className="text-xs text-muted mt-1.5">Every auction player gets $20 — no choice, same for both friends.</p>
+              <label className={label} htmlFor="auction-variant"><Sparkles size={14} className="text-accent" /> Auction Variant</label>
+              <select id="auction-variant" value={auctionVariant} onChange={(e) => setAuctionVariant(e.target.value as AuctionModeId)} className={field}>
+                {(Object.keys(AUCTION_MODE_LABELS) as AuctionModeId[]).map((m) => (
+                  <option key={m} value={m}>{AUCTION_MODE_LABELS[m]}</option>
+                ))}
+              </select>
+              <p className="text-sm font-bold flex items-center gap-1.5 mt-3"><Coins size={14} className="text-accent" /> Starting balance per player: ${resolvedAuction?.budget ?? AUCTION_BALANCE} · {displayLots} lots · {resolvedAuction?.lotSeconds ?? 20}s per lot</p>
+              <p className="text-xs text-muted mt-1.5">
+                {auctionVariant === "classic" && "Classic Auction — 2 players, $20 each, 9 lots, 20s per lot, starting price $0, bids rise by exactly +$1, turns alternate. No special abilities. After the auction the winner is decided by Power Scaling."}
+                {auctionVariant === "chaos" && "Chaos Auction — Classic rules plus Steal (1 per match), +5 Draft Cash (1 per match, max $25 total) and the funny interactions (Flashbang, Tomato, Fat Seal, Filter — cosmetic only, they never affect the timer, budgets or result)."}
+                {auctionVariant === "speed" && "Speed Auction — Classic rules with a 5-second decision timer. Same $20, 9 lots, +$1 bids and turns — just much faster."}
+                {auctionVariant === "mega" && "Mega Auction — $50 starting budget and 15 auction lots for bigger teams. Same +$1 bids, turns and Power Scaling result."}
+                {auctionVariant === "legendary" && "Legendary Auction — the pool is high power-tier characters only (overall rating 90+). Same $20, 9 lots and 20s timer."}
+                {auctionVariant === "single" && "Single Anime Auction — every character comes from one selected anime series. Same $20, 9 lots and 20s timer."}
+                {auctionVariant === "custom" && "Custom Auction — you set the budget, lots, timer, pools, abilities and result method below. Defaults are Classic ($20, 9 lots, 20s)."}
+                {auctionVariant === "ranked" && "Ranked Auction — standardized competitive rules: $20, 9 lots, 20s, no abilities, server-validated Power Scaling result. Counts toward the leaderboard."}
+                {auctionVariant === "practice" && "Practice Auction — play against a bot opponent (clearly labelled BOT everywhere). Practice matches award no XP and never count as ranked matches. Local-mode only: the room is created in this browser."}
+              </p>
             </div>}
-            {isAuction && <p className="text-xs text-gold bg-amber-400/10 border border-amber-400/30 rounded-lg px-3 py-2">Character Auction — 2 players, ${AUCTION_BALANCE} each. {AUCTION_POOL_SIZE} characters are auctioned one by one (20s per lot, starting bid $1, minimum raise +$1). Highest bidder wins the character; first to {AUCTION_TEAM_SIZE} wins a full team. After the auction both teams battle.</p>}
+            {isAuction && auctionVariant === "single" && (
+              <div>
+                <label className={label} htmlFor="single-universe"><Globe size={14} className="text-secondary" /> Anime series</label>
+                <select id="single-universe" value={customConfig.singleUniverse ?? ""} onChange={(e) => setCustomConfig({ ...customConfig, singleUniverse: e.target.value || null })} className={field}>
+                  <option value="">Select a series…</option>
+                  {UNIVERSES.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+                </select>
+              </div>
+            )}
+            {isAuction && auctionVariant === "custom" && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-xl border border-white/10 bg-white/5 p-4">
+                <div><label className={label} htmlFor="custom-budget">Starting budget ($)</label><select id="custom-budget" value={customConfig.budget} onChange={(e) => setCustomConfig({ ...customConfig, budget: Number(e.target.value) })} className={field}>{[10, 20, 30, 50, 100].map((b) => <option key={b} value={b}>${b}</option>)}</select></div>
+                <div><label className={label} htmlFor="custom-lots">Auction lots</label><select id="custom-lots" value={customConfig.lots} onChange={(e) => setCustomConfig({ ...customConfig, lots: Number(e.target.value) })} className={field}>{[5, 9, 12, 15, 20].map((n) => <option key={n} value={n}>{n} lots</option>)}</select></div>
+                <div><label className={label} htmlFor="custom-timer">Decision timer (s)</label><select id="custom-timer" value={customConfig.lotSeconds} onChange={(e) => setCustomConfig({ ...customConfig, lotSeconds: Number(e.target.value) })} className={field}>{[5, 10, 15, 20, 30, 60].map((s) => <option key={s} value={s}>{s}s</option>)}</select></div>
+                <div><label className={label} htmlFor="custom-result">Result method</label><select id="custom-result" value={customConfig.resultMethod} onChange={(e) => setCustomConfig({ ...customConfig, resultMethod: e.target.value as AuctionCustomConfig["resultMethod"] })} className={field}><option value="power-scaling">Power Scaling</option><option value="player-voting">Player Voting</option><option value="host-judging">Host Judging</option></select></div>
+                <div><label className={label} htmlFor="custom-anime-pool">Anime pool</label><select id="custom-anime-pool" value={customConfig.animePool} onChange={(e) => setCustomConfig({ ...customConfig, animePool: e.target.value as AuctionCustomConfig["animePool"] })} className={field}><option value="all">All Anime</option><option value="single">Single Anime</option></select></div>
+                {customConfig.animePool === "single" && (
+                  <div><label className={label} htmlFor="custom-single-universe">Series</label><select id="custom-single-universe" value={customConfig.singleUniverse ?? ""} onChange={(e) => setCustomConfig({ ...customConfig, singleUniverse: e.target.value || null })} className={field}><option value="">Select a series…</option>{UNIVERSES.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></div>
+                )}
+                <div><label className={label} htmlFor="custom-char-pool">Character pool</label><select id="custom-char-pool" value={customConfig.characterPool} onChange={(e) => setCustomConfig({ ...customConfig, characterPool: e.target.value as AuctionCustomConfig["characterPool"] })} className={field}><option value="random">Random</option><option value="balanced">Balanced</option><option value="legendary">Legendary</option></select></div>
+                <div className="flex items-center gap-2 pt-6">
+                  <input id="custom-abilities" type="checkbox" checked={customConfig.abilitiesEnabled} onChange={(e) => setCustomConfig({ ...customConfig, abilitiesEnabled: e.target.checked })} className="accent-[#f2a0bc] w-4 h-4" />
+                  <label htmlFor="custom-abilities" className="text-sm font-bold text-white/90">Special abilities (Steal, +5 Cash)</label>
+                </div>
+                <div className="flex items-center gap-2 pt-6">
+                  <input id="custom-interactions" type="checkbox" checked={customConfig.interactionsEnabled} onChange={(e) => setCustomConfig({ ...customConfig, interactionsEnabled: e.target.checked })} className="accent-[#f2a0bc] w-4 h-4" />
+                  <label htmlFor="custom-interactions" className="text-sm font-bold text-white/90">Cosmetic interactions (cosmetic only)</label>
+                </div>
+                {customProblems.filter((p) => !p.startsWith("Custom anime selection") && !p.startsWith("Custom character pool")).map((p) => (
+                  <p key={p} className="text-xs text-[#fecaca] sm:col-span-2">{p}</p>
+                ))}
+              </div>
+            )}
+            {isAuction && <p className="text-xs text-gold bg-amber-400/10 border border-amber-400/30 rounded-lg px-3 py-2">Character Auction — 2 players, ${resolvedAuction?.budget ?? AUCTION_BALANCE} each. {displayLots} characters are auctioned one by one ({resolvedAuction?.lotSeconds ?? 20}s per lot, starting price $0, bids rise by exactly +$1, turns alternate). Highest bidder wins the character; no team cap — every lot goes to a player. After the auction the winner is decided by {resolvedAuction?.resultMethod === "host-judging" ? "Host Judging" : resolvedAuction?.resultMethod === "player-voting" ? "Player Voting" : "Power Scaling"}.</p>}
             {err && <p className="text-sm text-[#fecaca]" role="alert">{err}</p>}
             {/* aria-label keeps the accessible name "CREATE ROOM" so the
                 existing budget/auction E2E suites keep finding it, and the

@@ -12,7 +12,7 @@
 //   Supabase mode passwords go ONLY to supabase.auth — never to localStorage,
 //   never to our own tables.
 import { createClient, type SupabaseClient, type User as SupabaseUser } from "@supabase/supabase-js";
-import { isRealSupabaseConfig, resolveMode, type BackendMode, validateRoomCode, validatePickArgs, validateVoteArgs, validateCompleteBattleArgs, validateCreateBattleArgs, validateRoundsArgs, validateAuctionBidArgs, type BattleRoundInput } from "./mode";
+import { isRealSupabaseConfig, resolveMode, type BackendMode, validateRoomCode, validatePickArgs, validateVoteArgs, validateCompleteBattleArgs, validateCompleteAuctionResultArgs, validateCreateBattleArgs, validateRoundsArgs, validateAuctionBidArgs, type BattleRoundInput } from "./mode";
 import type { Room, BattleRecord, Vote } from "./store";
 import type { Character } from "./data";
 import { priceOfStats } from "./rating";
@@ -325,13 +325,14 @@ export async function fetchAuctionState(code: string, playerIds: string[]): Prom
   return dbAuctionToState(data as DbAuctionStateRow, playerIds);
 }
 
-/** Start the auction (host only) — creates the auction_states row with the
- * shuffled 10-character pool and sets the room to drafting, atomically. */
-export async function rpcStartAuction(roomCode: string, pool: string[]): Promise<RpcResult> {
+/** Start the auction (host only) — the SERVER picks the 9-character
+ * sequence (migration 0029) and stores it in auction_secrets; the client
+ * never supplies or sees the pool. Creates the auction_states row + sets
+ * the room to drafting, atomically. */
+export async function rpcStartAuction(roomCode: string): Promise<RpcResult> {
   if (!validateRoomCode(roomCode)) return { ok: false, error: "invalid-room-code" };
-  if (!Array.isArray(pool) || pool.length !== 10) return { ok: false, error: "invalid-pool" };
   const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
-  const { data, error } = await sb.rpc("start_auction", { p_room: roomCode, p_pool: pool });
+  const { data, error } = await sb.rpc("start_auction", { p_room: roomCode });
   if (error) return { ok: false, error: rpcError(error) };
   const d = data as { ok?: boolean; error?: string } | null;
   if (!d || d.ok !== true) return { ok: false, error: d?.error || "rpc-failed" };
@@ -339,20 +340,73 @@ export async function rpcStartAuction(roomCode: string, pool: string[]): Promise
 }
 
 /** Place a bid — validated + enforced server-side by place_auction_bid
- * (minimum bid, balance, team-full, already-highest, lot still open). */
-export async function rpcPlaceAuctionBid(roomCode: string, amount: number): Promise<RpcResult<{ amount?: number }>> {
+ * (exact +$1, turn, balance, lot still open, lot index + version match).
+ * `idempotencyKey` is a fresh uuid per click: a retried request replays
+ * the stored result instead of placing a second bid. `lotIndex` /
+ * `expectedVersion` guard against acting on a lot that already moved on. */
+export async function rpcPlaceAuctionBid(roomCode: string, amount: number, idempotencyKey: string, lotIndex: number, expectedVersion?: number | null): Promise<RpcResult<{ amount?: number; version?: number }>> {
   const localErr = validateAuctionBidArgs(roomCode, amount);
   if (localErr) return { ok: false, error: localErr };
+  if (!idempotencyKey || idempotencyKey.length < 8) return { ok: false, error: "invalid-idempotency-key" };
   const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
-  const { data, error } = await sb.rpc("place_auction_bid", { p_room: roomCode, p_amount: amount });
+  const { data, error } = await sb.rpc("place_auction_bid", { p_room: roomCode, p_amount: amount, p_idempotency_key: idempotencyKey, p_lot_index: lotIndex, p_expected_version: expectedVersion ?? null });
   if (error) return { ok: false, error: rpcError(error) };
-  const d = data as { ok?: boolean; error?: string; amount?: number } | null;
+  const d = data as { ok?: boolean; error?: string; amount?: number; version?: number } | null;
   if (!d || d.ok !== true) return { ok: false, error: d?.error || "rpc-failed" };
   return { ok: true, data: d };
 }
 
-/** Close the current lot once its timer has expired — the winner pays and
- * takes the character (or it goes unsold) and the next lot starts. Either
+/** PASS — settles the current lot at once (highest bidder wins, or the
+ * opponent takes it for $0 with no bids). Same idempotency / lot-index /
+ * version guards as a bid: a retried PASS replays instead of settling a
+ * second lot. */
+export async function rpcPassAuctionLot(roomCode: string, idempotencyKey: string, lotIndex: number, expectedVersion?: number | null): Promise<RpcResult<{ done?: boolean; winner?: string | null; amount?: number | null }>> {
+  if (!validateRoomCode(roomCode)) return { ok: false, error: "invalid-room-code" };
+  if (!idempotencyKey || idempotencyKey.length < 8) return { ok: false, error: "invalid-idempotency-key" };
+  const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
+  const { data, error } = await sb.rpc("pass_auction_lot", { p_room: roomCode, p_idempotency_key: idempotencyKey, p_lot_index: lotIndex, p_expected_version: expectedVersion ?? null });
+  if (error) return { ok: false, error: rpcError(error) };
+  const d = data as { ok?: boolean; error?: string; done?: boolean; winner?: string | null; amount?: number | null } | null;
+  if (!d || d.ok !== true) return { ok: false, error: d?.error || "rpc-failed" };
+  return { ok: true, data: d };
+}
+
+/** Complete an auction match with the §20 Power Scaling result
+ * (migration 0029). The server RECOMPUTES both team scores from the
+ * stored teams + character_ratings and rejects a submission that does
+ * not match — the client proposes, the server decides. Winner "D" is a
+ * draw (+50 XP each). XP is awarded exactly once (the battle_results row
+ * is the token, 0022 pattern). */
+export async function rpcCompleteAuctionResult(battleId: string, winner: "A" | "B" | "D", aScore: number, bScore: number, mvp: string | null, explanation: string): Promise<RpcResult<{ winner?: string; score_a?: number; score_b?: number; mvp?: string | null }>> {
+  const localErr = validateCompleteAuctionResultArgs(battleId, winner, aScore, bScore, mvp);
+  if (localErr) return { ok: false, error: localErr };
+  const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
+  const { data, error } = await sb.rpc("complete_auction_result", {
+    p_battle: battleId, p_winner: winner, p_a_score: aScore, p_b_score: bScore, p_mvp: mvp, p_explanation: explanation,
+  });
+  if (error) return { ok: false, error: rpcError(error) };
+  const d = data as { ok?: boolean; error?: string; winner?: string; score_a?: number; score_b?: number; mvp?: string | null } | null;
+  if (!d || d.ok !== true) return { ok: false, error: d?.error || "rpc-failed" };
+  return { ok: true, data: d };
+}
+
+/** Rematch — creates a FRESH room (new code = new match session) for the
+ * same two players after an auction finishes, and records its code on the
+ * old room so the other player can find it. Old room, auction state and
+ * battle history are untouched. */
+export async function rpcRematchAuction(roomCode: string): Promise<RpcResult<{ new_code?: string }>> {
+  if (!validateRoomCode(roomCode)) return { ok: false, error: "invalid-room-code" };
+  const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
+  const { data, error } = await sb.rpc("rematch_auction", { p_room: roomCode });
+  if (error) return { ok: false, error: rpcError(error) };
+  const d = data as { ok?: boolean; error?: string; new_code?: string } | null;
+  if (!d || d.ok !== true) return { ok: false, error: d?.error || "rpc-failed" };
+  return { ok: true, data: d };
+}
+
+/** Close the current lot once its timer has expired — timer expiry is an
+ * automatic PASS by the active player (highest bidder wins, or the
+ * opponent takes it for $0 with no bids) and the next lot starts. Either
  * player's client may call it; the RPC is naturally idempotent (the second
  * caller sees the new lot still open and gets 'lot-open'). */
 export async function rpcCloseAuctionLot(roomCode: string): Promise<RpcResult<{ done?: boolean; winner?: string | null; amount?: number | null }>> {
@@ -361,6 +415,73 @@ export async function rpcCloseAuctionLot(roomCode: string): Promise<RpcResult<{ 
   const { data, error } = await sb.rpc("close_auction_lot", { p_room: roomCode });
   if (error) return { ok: false, error: rpcError(error) };
   const d = data as { ok?: boolean; error?: string; done?: boolean; winner?: string | null; amount?: number | null } | null;
+  if (!d || d.ok !== true) return { ok: false, error: d?.error || "rpc-failed" };
+  return { ok: true, data: d };
+}
+
+/** Use a special ability — server-validated by use_auction_ability
+ * (migration 0030). Steal: `targetCharacterId` must be in the opponent's
+ * drafted wins; ownership transfers, the original purchase stays in
+ * history, no cash moves. +5 Cash: +$5, total capped at starting budget
+ * + $5. Same idempotency / version guards as a bid. */
+export async function rpcUseAuctionAbility(roomCode: string, ability: "steal" | "plus5", targetCharacterId: string | null, idempotencyKey: string, expectedVersion?: number | null): Promise<RpcResult<{ ability?: string; granted?: number; balance?: number; character?: string; originalPrice?: number | null; version?: number }>> {
+  if (!validateRoomCode(roomCode)) return { ok: false, error: "invalid-room-code" };
+  if (!idempotencyKey || idempotencyKey.length < 8) return { ok: false, error: "invalid-idempotency-key" };
+  const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
+  const { data, error } = await sb.rpc("use_auction_ability", { p_room: roomCode, p_ability: ability, p_target_character: targetCharacterId, p_idempotency_key: idempotencyKey, p_expected_version: expectedVersion ?? null });
+  if (error) return { ok: false, error: rpcError(error) };
+  const d = data as { ok?: boolean; error?: string; ability?: string; granted?: number; balance?: number; character?: string; originalPrice?: number | null; version?: number } | null;
+  if (!d || d.ok !== true) return { ok: false, error: d?.error || "rpc-failed" };
+  return { ok: true, data: d };
+}
+
+/** Log a cosmetic interaction — validated by log_auction_interaction
+ * (migration 0030): 15 s cooldown per item per player, 3 uses per match,
+ * 4 s effect. Cosmetic only — the RPC can never change the timer, a
+ * balance, wins or the result. */
+export async function rpcLogAuctionInteraction(roomCode: string, kind: "flashbang" | "tomato" | "fat-seal" | "filter", idempotencyKey: string): Promise<RpcResult<{ effect?: { id?: string; kind?: string; fromPlayerId?: string; at?: number; expiresAt?: number }; version?: number }>> {
+  if (!validateRoomCode(roomCode)) return { ok: false, error: "invalid-room-code" };
+  if (!idempotencyKey || idempotencyKey.length < 8) return { ok: false, error: "invalid-idempotency-key" };
+  const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
+  const { data, error } = await sb.rpc("log_auction_interaction", { p_room: roomCode, p_kind: kind, p_idempotency_key: idempotencyKey });
+  if (error) return { ok: false, error: rpcError(error) };
+  const d = data as { ok?: boolean; error?: string; effect?: { id?: string; kind?: string; fromPlayerId?: string; at?: number; expiresAt?: number }; version?: number } | null;
+  if (!d || d.ok !== true) return { ok: false, error: d?.error || "rpc-failed" };
+  return { ok: true, data: d };
+}
+
+/** Cast a Player Voting vote (§21) — one vote per player per battle. */
+export async function rpcSubmitAuctionVote(battleId: string, choice: "A" | "B"): Promise<RpcResult<{ choice?: string }>> {
+  const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
+  const { data, error } = await sb.rpc("submit_auction_vote", { p_battle: battleId, p_choice: choice });
+  if (error) return { ok: false, error: rpcError(error) };
+  const d = data as { ok?: boolean; error?: string; choice?: string } | null;
+  if (!d || d.ok !== true) return { ok: false, error: d?.error || "rpc-failed" };
+  return { ok: true, data: d };
+}
+
+/** Complete an auction match with an alternative result method (§21):
+ * Host Judging (host picks A/B/DRAW) or Player Voting (votes decide, a
+ * split 1–1 falls back to the §20 score). The server recomputes the §20
+ * scores and validates the winner against the method's rule — the client
+ * proposes, the server decides. XP is the same +100/+25/+50, exactly once. */
+export async function rpcCompleteAuctionResultAlternate(battleId: string, method: "host-judging" | "player-voting", winner: "A" | "B" | "D", explanation: string): Promise<RpcResult<{ winner?: string; score_a?: number; score_b?: number; mvp?: string | null; method?: string }>> {
+  const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
+  const { data, error } = await sb.rpc("complete_auction_result_alternate", {
+    p_battle: battleId, p_method: method, p_winner: winner, p_explanation: explanation,
+  });
+  if (error) return { ok: false, error: rpcError(error) };
+  const d = data as { ok?: boolean; error?: string; winner?: string; score_a?: number; score_b?: number; mvp?: string | null; method?: string } | null;
+  if (!d || d.ok !== true) return { ok: false, error: d?.error || "rpc-failed" };
+  return { ok: true, data: d };
+}
+
+/** Read the Player Voting votes for a battle (§21) — room members only. */
+export async function rpcGetAuctionVotes(battleId: string): Promise<RpcResult<{ votes?: { voter_id?: string; choice?: string }[] }>> {
+  const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
+  const { data, error } = await sb.rpc("get_auction_votes", { p_battle: battleId });
+  if (error) return { ok: false, error: rpcError(error) };
+  const d = data as { ok?: boolean; error?: string; votes?: { voter_id?: string; choice?: string }[] } | null;
   if (!d || d.ok !== true) return { ok: false, error: d?.error || "rpc-failed" };
   return { ok: true, data: d };
 }
@@ -456,6 +577,10 @@ export interface DbRoomRow {
   paused: boolean; current_turn_index: number; current_round: number; created_at: string;
   budget: number | null;
   auction_balance: number | null;
+  /** Modes (migration 0030): null on rows written before modes existed (= Classic). */
+  auction_mode?: string | null;
+  auction_config?: Record<string, unknown> | null;
+  is_practice?: boolean | null;
 }
 export interface DbRoomPlayerRow { user_id: string; joined_at: string; username?: string; }
 export interface DbPickRow { user_id: string; character_id: string; pick_order: number; }
@@ -508,6 +633,10 @@ export function dbRoomToRoom(db: DbRoomRow, players: DbRoomPlayerRow[], hostName
     timerSec: db.timer_sec, playerLimit: db.player_limit, isPublic: db.is_public,
     budget: db.budget ?? null,
     auctionBalance: db.auction_balance ?? null,
+    rematchCode: (db as { rematch_code?: string | null }).rematch_code ?? null,
+    auctionMode: ((db.auction_mode as Room["auctionMode"]) || "classic"),
+    auctionConfig: (db.auction_config as Room["auctionConfig"]) ?? null,
+    isPractice: db.is_practice ?? false,
     status: db.status, players: players.map((p) => ({ id: p.user_id, name: p.username || "Player" })),
     draft: null, auction: null, createdAt: db.created_at,
   };
@@ -518,6 +647,10 @@ export async function createRoomInDb(input: {
   universe: string; teamSize: number; playerLimit: number; timerSec: number; isPublic: boolean;
   budget?: number | null;
   auctionBalance?: number | null;
+  /** Anime Auction mode (§27) + host Custom settings (§28). */
+  auctionMode?: string | null;
+  auctionConfig?: Record<string, unknown> | null;
+  isPractice?: boolean | null;
 }): Promise<{ ok: boolean; error?: string }> {
   const sb = getSupabase(); if (!sb) return { ok: false, error: "supabase-not-configured" };
   const { error } = await sb.from("rooms").insert({
@@ -526,6 +659,9 @@ export async function createRoomInDb(input: {
     team_size: input.teamSize, player_limit: input.playerLimit, timer_sec: input.timerSec,
     is_public: input.isPublic, status: "lobby", budget: input.budget ?? null,
     auction_balance: input.auctionBalance ?? null,
+    auction_mode: input.auctionMode ?? "classic",
+    auction_config: input.auctionConfig ?? {},
+    is_practice: input.isPractice ?? false,
   });
   if (error) return { ok: false, error: error.message };
   const { error: joinErr } = await sb.from("room_players").insert({ room_code: input.code, user_id: input.hostId });
@@ -612,11 +748,11 @@ export async function fetchBattlesForUser(userId: string): Promise<BattleRecord[
   return out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-export interface DbLeaderboardRow { userId: string; username: string; battles: number; wins: number; losses: number; xp: number; avatarUrl?: string | null; }
+export interface DbLeaderboardRow { userId: string; username: string; battles: number; wins: number; losses: number; draws: number; xp: number; avatarUrl?: string | null; }
 
 export async function fetchLeaderboard(): Promise<DbLeaderboardRow[]> {
   const sb = getSupabase(); if (!sb) return [];
-  const { data, error } = await sb.from("player_statistics").select("user_id, battles, wins, losses, xp").order("xp", { ascending: false }).limit(100);
+  const { data, error } = await sb.from("player_statistics").select("user_id, battles, wins, losses, draws, xp").order("xp", { ascending: false }).limit(100);
   if (error || !data) return [];
   const ids = data.map((r: { user_id: string }) => r.user_id);
   const names = new Map<string, string>();
@@ -625,9 +761,9 @@ export async function fetchLeaderboard(): Promise<DbLeaderboardRow[]> {
     const { data: profiles } = await sb.from("profiles").select("id, username, avatar_url").in("id", ids);
     for (const p of (profiles ?? []) as { id: string; username: string; avatar_url: string | null }[]) { names.set(p.id, p.username); avatars.set(p.id, p.avatar_url); }
   }
-  return data.map((r: { user_id: string; battles: number; wins: number; losses: number; xp: number }) => ({
+  return data.map((r: { user_id: string; battles: number; wins: number; losses: number; draws?: number | null; xp: number }) => ({
     userId: r.user_id, username: names.get(r.user_id) || "Player",
-    battles: r.battles, wins: r.wins, losses: r.losses, xp: r.xp,
+    battles: r.battles, wins: r.wins, losses: r.losses, draws: r.draws ?? 0, xp: r.xp,
     avatarUrl: avatars.get(r.user_id) ?? null,
   }));
 }

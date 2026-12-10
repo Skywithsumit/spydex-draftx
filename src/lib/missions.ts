@@ -52,7 +52,7 @@ export function computeMissionProgress(
       [...b.teamA.playerIds, ...b.teamB.playerIds].includes(userId) &&
       dailyDateKey(new Date(b.createdAt)) === todayKey,
   );
-  const wins = today.filter((b) => (b.winner === "A" ? b.teamA : b.teamB).playerIds.includes(userId));
+  const wins = today.filter((b) => b.winner !== "D" && (b.winner === "A" ? b.teamA : b.teamB).playerIds.includes(userId)); // a draw is not a win
   const drafted = new Set<string>();
   for (const b of today) {
     const team = b.teamA.playerIds.includes(userId) ? b.teamA : b.teamB;

@@ -206,8 +206,8 @@ export default function DashboardPage() {
   // 0 XP / Level 1 flash).
   const sbStatsLoading = mode === "supabase" && !sbLoaded;
   const stats = mode === "supabase"
-    ? sbStats || { userId: user?.id ?? "", username: user?.username ?? "", battles: 0, wins: 0, losses: 0, xp: 0 }
-    : user ? statsForUser(user.id) : { userId: "", username: "", battles: 0, wins: 0, losses: 0, xp: 0 };
+    ? sbStats || { userId: user?.id ?? "", username: user?.username ?? "", battles: 0, wins: 0, losses: 0, draws: 0, xp: 0 }
+    : user ? statsForUser(user.id) : { userId: "", username: "", battles: 0, wins: 0, losses: 0, draws: 0, xp: 0 };
   const lvl = user?.isGuest ? null : levelForXp(stats.xp);
   const winPct = stats.battles ? Math.round((stats.wins / stats.battles) * 100) : 0;
   const myBattles = user ? battles.filter((b) => [...b.teamA.playerIds, ...b.teamB.playerIds].includes(user.id)).slice(0, 5) : [];
@@ -518,7 +518,11 @@ export default function DashboardPage() {
                 </div>
               ) : (
                 <div className="mt-2">{myBattles.map((b) => {
-                  const won = (b.winner === "A" ? b.teamA : b.teamB).playerIds.includes(user.id);
+                  // A draw (winner "D") is neither a win nor a loss — it
+                  // used to render as a loss for one side (team B won the
+                  // ternary). DRAW in amber, +50 XP each (§26).
+                  const isDraw = b.winner === "D";
+                  const won = !isDraw && (b.winner === "A" ? b.teamA : b.teamB).playerIds.includes(user.id);
                   const opp = opponentChar(b);
                   return (
                     <Link key={b.id} href={`/results/${b.id}`} className="history-entry">
@@ -529,7 +533,7 @@ export default function DashboardPage() {
                           <span className="block text-xs opacity-80">{b.mode} · {new Date(b.createdAt).toLocaleDateString()}</span>
                         </span>
                       </span>
-                      <span style={{ color: won ? "#4ade80" : "#f87171", fontWeight: 800, whiteSpace: "nowrap" }}>{won ? "WIN" : "LOSS"} {b.aPoints}–{b.bPoints}</span>
+                      <span style={{ color: isDraw ? "#fcd34d" : won ? "#4ade80" : "#f87171", fontWeight: 800, whiteSpace: "nowrap" }}>{isDraw ? "DRAW" : won ? "WIN" : "LOSS"} {b.aPoints}–{b.bPoints}</span>
                     </Link>);
                 })}</div>
               )}
@@ -640,12 +644,14 @@ export default function DashboardPage() {
             ) : (
               <div className="entries">
                 {liveBattles.slice(0, 5).map((b) => {
+                  // A draw has no winner — it used to read as a team B win.
+                  const isDraw = b.winner === "D";
                   const winnerTeam = b.winner === "A" ? b.teamA : b.teamB;
                   return (
                     <Link key={b.id} href={`/results/${b.id}`} className="entry">
                       <span className="entry-icon gold"><Trophy size={15} /></span>
                       <span className="entry-copy">
-                        <strong><b>{winnerTeam.name}</b> won a battle</strong>
+                        <strong>{isDraw ? <><b>{b.teamA.name}</b> drew with <b>{b.teamB.name}</b></> : <><b>{winnerTeam.name}</b> won a battle</>}</strong>
                         <small>{b.mode} · {b.aPoints}–{b.bPoints}</small>
                       </span>
                       <time>{relTime(b.createdAt, now.getTime())}</time>
